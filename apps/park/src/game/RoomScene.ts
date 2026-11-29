@@ -742,6 +742,8 @@ export class RoomScene extends Phaser.Scene {
   /** Asking the street who lives behind its doors (one question at a time). */
   private askingStreet = false;
   private streetSigns: StreetDoors | null = null;
+  /** The signs by doorways at the room's ends ("← To the nests", "To the park →"), held whole on screen (OP-505). */
+  private edgeSigns: Phaser.GameObjects.Text[] = [];
   private decor: NestDecor | null = null;
   /** The fit overlay (OP-127, `?boxes=1`). */
   private fitOverlay: FitOverlay | null = null;
@@ -1384,8 +1386,7 @@ export class RoomScene extends Phaser.Scene {
       });
       this.events.once(Phaser.Scenes.Events.SHUTDOWN, stop);
     }
-    addNestsSign(this, room);
-    addParkSign(this, room);
+    this.edgeSigns = [...addNestsSign(this, room), ...addParkSign(this, room)];
     if (isStreetRoom(room.id)) {
       this.streetSigns = new StreetDoors(this, room);
       this.streetSigns.show(this.street, nestLook(this.look));
@@ -2996,6 +2997,8 @@ export class RoomScene extends Phaser.Scene {
     signShown: string | null;
     /** Where that sign's words stand (room px), if one shows. */
     signBox: { left: number; right: number; top: number; bottom: number } | null;
+    /** The signs by doorways at the room's ends, where they stand (room px) and how shown (OP-505). */
+    edgeSigns: Array<{ words: string; left: number; right: number; alpha: number }>;
     /** The words of the course's tip showing now (OP-344), if any. */
     tipShown: string | null;
     /** The showing tip's words as drawn (room px), and the visitor's own owl as drawn (OP-512). */
@@ -3142,6 +3145,10 @@ export class RoomScene extends Phaser.Scene {
       signsOnScreen: (this.doorSigns?.showing() ?? []).filter((id) => this.doorSigns?.onScreen(id)),
       firstWays: [...this.firstNamed],
       signBox: this.doorSigns?.shownBox() ?? null,
+      edgeSigns: this.edgeSigns.map((t) => {
+        const b = t.getBounds();
+        return { words: t.text, left: b.left, right: b.right, alpha: t.alpha };
+      }),
       tipShown: this.tips?.shown() ?? null,
       tipBox: this.tips?.shownBox() ?? null,
       owlBox: this.ownOwlBox(),
