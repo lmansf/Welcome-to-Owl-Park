@@ -143,6 +143,8 @@ test.describe('a narrow window: the bottom row stays still when an action comes 
       await expect.poll(async () => (await state(page)).actions, { timeout: 10_000, intervals: [50] }).toContain('escape-door');
       const action = page.locator('#hud [data-actions] > button[data-action="escape-door"]');
       await expect(action).toBeVisible();
+      // Slid in and still (it comes up 8 px as it appears).
+      await expect.poll(() => action.evaluate((el) => el.getAnimations().length), { timeout: 3_000 }).toBe(0);
       // Before, Say dropped to a line of its own and Menu and Emotes jumped up over it.
       await expect.poll(() => rowButtons(page), { timeout: 3_000 }).toEqual(before);
       const a = (await action.boundingBox())!;

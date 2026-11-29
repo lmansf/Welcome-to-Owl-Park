@@ -585,6 +585,12 @@ export function createHud(parent: HTMLElement, initialLook: OwlLook, settings: S
       liftToasts();
     });
     for (const el of [$<HTMLElement>('.bar'), $<HTMLElement>('.bottom .left'), actionsEl]) if (el) sizes.observe(el);
+    // An action button slides in from 8 px lower (hud-in): measured as it comes, the row read 8 px short, and
+    // with the action now up a line of its own the room's front edge was left under it (OP-500). Again once it is in place.
+    actionsEl.addEventListener('animationend', () => {
+      for (const cb of [...coverWatchers]) cb();
+      liftToasts();
+    });
   }
   const hintsEl = $<HTMLElement>('[data-hints]');
   const hintEls = new Map<string, HTMLButtonElement>();
