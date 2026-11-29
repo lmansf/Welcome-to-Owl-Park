@@ -2,7 +2,7 @@ import type { Page } from '@playwright/test';
 import { ESCAPE_DOOR } from '../../../packages/shared/src/escape';
 import { GROVE_PLAZA, MARKET_PLAZA } from '../../../packages/shared/rooms/index';
 import { expect, test } from './fixtures';
-import { openPark, settleCamera, state, toScreen, walkAndStop } from './helpers';
+import { frames, openPark, settleCamera, state, toScreen, walkAndStop } from './helpers';
 
 /**
  * A computer's window narrower than it is tall (OP-496): Menu, Emotes and Say make a row right across
@@ -105,4 +105,60 @@ test.describe('a narrow window: the room’s front edge above Menu, Emotes and S
     expect((await state(page)).objects.find((o) => o.id === 'market-leaves-middle')?.here).toBe(true);
     await page.screenshot({ path: `e2e-screenshots/${test.info().project.name}-row-pile-360.png` });
   });
+});
+
+/** Menu, Emotes and Say on the screen now (CSS px), by name. */
+async function rowButtons(page: Page): Promise<Record<string, Box>> {
+  return page.evaluate(() => {
+    const out: Record<string, { left: number; top: number; right: number; bottom: number }> = {};
+    for (const [name, sel] of [
+      ['Menu', '[data-menu-btn]'],
+      ['Emotes', '[data-emotes-btn]'],
+      ['Say', '[data-say-btn]'],
+    ] as const) {
+      const r = document.querySelector(`#hud ${sel}`)!.getBoundingClientRect();
+      out[name] = { left: Math.round(r.left), top: Math.round(r.top), right: Math.round(r.right), bottom: Math.round(r.bottom) };
+    }
+    return out;
+  });
+}
+
+test.describe('a narrow window: the bottom row stays still when an action comes (OP-500)', () => {
+  test.skip(({ isMobile }) => isMobile, 'a phone keeps Menu and Say at the top and its actions above the pad (OP-242)');
+
+  for (const size of [
+    { width: 500, height: 860 },
+    { width: 360, height: 740 },
+  ]) {
+    test(`at ${size.width} wide, Menu, Emotes and Say keep their places and the action stands on one line clear of them`, async ({ page }) => {
+      await page.setViewportSize(size);
+      await openPark(page, { collector: `e2e-row-still-${size.width}`, tz: 'UTC', room: ESCAPE_DOOR.room });
+      await expect.poll(async () => (await state(page)).actions, { timeout: 10_000 }).not.toContain('escape-door');
+      await frames(page, 2);
+      const before = await rowButtons(page);
+      // All three on one line along the foot of the screen.
+      expect(new Set(Object.values(before).map((b) => b.bottom)).size, JSON.stringify(before)).toBe(1);
+
+      await walkAndStop(page, ESCAPE_DOOR.at.x, ESCAPE_DOOR.at.y);
+      await expect.poll(async () => (await state(page)).actions, { timeout: 10_000, intervals: [50] }).toContain('escape-door');
+      const action = page.locator('#hud [data-actions] > button[data-action="escape-door"]');
+      await expect(action).toBeVisible();
+      // Slid in and still (it comes up 8 px as it appears).
+      await expect.poll(() => action.evaluate((el) => el.getAnimations().length), { timeout: 3_000 }).toBe(0);
+      // Before, Say dropped to a line of its own and Menu and Emotes jumped up over it.
+      await expect.poll(() => rowButtons(page), { timeout: 3_000 }).toEqual(before);
+      const a = (await action.boundingBox())!;
+      // One line (a button's own height, not two lines of words), and whole on the screen.
+      expect(a.height, 'the action is one line').toBeLessThanOrEqual(52);
+      expect(a.x).toBeGreaterThanOrEqual(0);
+      expect(a.x + a.width).toBeLessThanOrEqual(size.width + 0.5);
+      for (const [name, b] of Object.entries(before)) {
+        const apart = a.x >= b.right || a.x + a.width <= b.left || a.y >= b.bottom || a.y + a.height <= b.top;
+        expect(apart, `the action clear of ${name}`).toBe(true);
+      }
+      // Its words whole on its title, whatever the line shows.
+      await expect(action).toHaveAttribute('title', 'Enter the sealed hollow');
+      await page.screenshot({ path: `e2e-screenshots/${test.info().project.name}-row-still-${size.width}.png` });
+    });
+  }
 });
