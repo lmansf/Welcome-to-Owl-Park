@@ -342,7 +342,14 @@ const CSS = `
 #hud .dot{width:8px;height:8px;border-radius:50%;background:#C9A227;box-shadow:0 0 8px #C9A227}
 #hud .dot.offline{background:#999;box-shadow:none}
 #hud .dot.connecting{background:#F6F1E3;opacity:.6}
-#hud .bottom{position:absolute;left:max(12px,env(safe-area-inset-left));right:max(12px,env(safe-area-inset-right));bottom:max(12px,env(safe-area-inset-bottom));display:flex;justify-content:space-between;align-items:flex-end;gap:8px}
+/*
+ * The bottom row stays still (OP-500). Where an action button does not fit beside Menu, Emotes and Say (a
+ * narrow window), the row wraps upward (wrap-reverse): the action goes up a line, to the right, and Menu,
+ * Emotes and Say keep their places on the bottom line, where they were before it came. Under wrap-reverse
+ * the bottom of a line is its start, hence flex-start. Before, the action shared the line and squeezed the
+ * row: Say dropped to a line of its own in the corner and Menu and Emotes jumped up over it, under a thumb.
+ */
+#hud .bottom{position:absolute;left:max(12px,env(safe-area-inset-left));right:max(12px,env(safe-area-inset-right));bottom:max(12px,env(safe-area-inset-bottom));display:flex;flex-wrap:wrap-reverse;justify-content:space-between;align-items:flex-start;gap:8px}
 #hud button{pointer-events:auto;cursor:pointer;font:inherit;color:#0C1E36;background:#C9A227;border:0;border-radius:999px;padding:10px 16px;font-weight:700;font-size:14px;box-shadow:0 2px 8px rgba(0,0,0,.35);min-height:44px}
 #hud button.ghost{background:rgba(12,30,54,.72);color:#F6F1E3;border:1px solid rgba(246,241,227,.18)}
 #hud .menu-btn{position:relative;display:flex;align-items:center;gap:10px;min-height:52px;padding:10px 20px 10px 16px;font-size:16px;border-radius:999px;background:rgba(12,30,54,.86);color:#F6F1E3;border:1px solid rgba(255,211,106,.55);box-shadow:0 4px 14px rgba(0,0,0,.45)}
@@ -375,7 +382,11 @@ const CSS = `
 #hud .actions button{animation:hud-in .25s ease-out}
 #hud kbd{display:none;margin-left:8px;padding:0 6px;border:1px solid currentColor;border-radius:5px;font:700 11px/1.5 system-ui,sans-serif;opacity:.7;vertical-align:1px}
 @media (hover:hover) and (pointer:fine){#hud kbd{display:inline-block}}
-#hud .actions{display:flex;gap:8px;align-items:flex-end}
+#hud .actions{display:flex;gap:8px;align-items:flex-end;margin-left:auto;min-width:0;max-width:100%}
+/* An action's words keep one line, ending in '…' where the screen is too narrow for them all (OP-500); the button's title has them whole. */
+#hud .actions button{display:inline-flex;align-items:center;min-width:0;max-width:100%}
+#hud .actions .act-words{min-width:0;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+#hud .actions kbd{flex:none}
 #hud .actions,#objective-strip{transition:opacity .2s ease-out}
 .room-dark #hud .actions,.room-dark #objective-strip{opacity:0}
 #hud .left{display:flex;gap:8px;align-items:flex-end;flex-wrap:wrap}
@@ -420,7 +431,7 @@ const CSS = `
   #hud .say-btn svg{width:24px;height:24px}
   #hud .say-reply{position:absolute;top:calc(100% + 6px);right:0}
   /* The row of further actions keeps above the face buttons, stick or no stick. */
-  #hud .bottom .actions,#hud.no-stick .bottom .actions{position:absolute;right:0;bottom:146px;flex-direction:column;align-items:flex-end}
+  #hud .bottom .actions,#hud.no-stick .bottom .actions{position:absolute;right:0;bottom:146px;flex-direction:column;align-items:flex-end;margin-left:0}
   #hud .toasts{bottom:calc(max(12px,env(safe-area-inset-bottom)) + 186px)}
   /* A game played on the pad (OP-137): its Interact over the arcade screen, lit, the rest of the pad away. */
   #hud.arcade-pad .controller-pad{visibility:visible;z-index:25}
@@ -570,6 +581,8 @@ export function createHud(parent: HTMLElement, initialLook: OwlLook, settings: S
   if (typeof ResizeObserver === 'function') {
     const sizes = new ResizeObserver(() => {
       for (const cb of [...coverWatchers]) cb();
+      // A tip up while the row grows or shrinks (an action coming or going) moves with it (OP-500).
+      liftToasts();
     });
     for (const el of [$<HTMLElement>('.bar'), $<HTMLElement>('.bottom .left'), actionsEl]) if (el) sizes.observe(el);
   }
@@ -1050,6 +1063,12 @@ export function createHud(parent: HTMLElement, initialLook: OwlLook, settings: S
     const column = { left: r.left, right: r.right, top: r.top + lift, bottom: r.bottom + lift };
     const chips: Box[] = [...hintEls.values()].map((el) => el.getBoundingClientRect());
     if (owlAt) chips.push(owlAt);
+    // The bottom row too (OP-500): in a narrow window it can stand two lines tall, an action above Menu,
+    // Emotes and Say, and a tip at its usual height lay over them (the phone-width walk, Nov 26).
+    for (const el of root.querySelectorAll<HTMLElement>('[data-menu-btn], [data-emotes-btn], [data-say-btn], [data-actions] > button')) {
+      const r = el.getBoundingClientRect();
+      if (r.width > 0 && r.height > 0) chips.push(r);
+    }
     const next = toasts.childElementCount ? toastLift(column, chips, TOASTS_TOP) : 0;
     if (Math.abs(next - lift) >= 0.5) toasts.style.setProperty('--toasts-lift', `${next.toFixed(1)}px`);
   };
@@ -1424,7 +1443,12 @@ export function createHud(parent: HTMLElement, initialLook: OwlLook, settings: S
       list.forEach((a, i) => {
         const b = document.createElement('button');
         b.dataset['action'] = a.id;
-        b.textContent = a.label;
+        // The words in a span of their own, so a narrow window ends them in '…' on one line (OP-500).
+        const words = document.createElement('span');
+        words.className = 'act-words';
+        words.textContent = a.label;
+        b.title = a.label;
+        b.append(words);
         if (i === 0) {
           // E and the pad's Interact run the first action: it wears their '!', and the key cap shows only where there is a keyboard.
           const bang = document.createElement('span');
