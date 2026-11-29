@@ -45,6 +45,8 @@ async function lyingOver(page: Page): Promise<string[]> {
       '.bar .brand', '.bar .feathers', '.bar .pill', '[data-ribbon]', '.spectator.show', '.welcome.show', '.nest-welcome.show', '#objective-strip',
       '.notices > *', '.cards > *', '[data-toasts] > *', '[data-menu-btn]', '[data-emotes-btn]', '[data-say-btn]', '[data-say-reply]', '[data-actions] > *',
       '[data-pad-interact]', '[data-pad-jump]', '[data-pad-dash]', '.fb-bug', '.fb-card',
+      // Feather tag's Start button in the Great Hollow (OP-501: on a phone it lay over the ribbon's ×).
+      '.tag-btn',
       // The home screen.
       '[data-home] .h-mascot', '[data-home] h1', '[data-home-lead]', '[data-home-note]', '[data-home-btn]', '[data-home-sub]', '[data-home-info]', '[data-home-welcome]',
     ];
