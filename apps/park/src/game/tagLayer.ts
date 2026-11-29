@@ -155,6 +155,9 @@ export class TagLayer {
   private lookedAt = 0;
   /** When the button was last placed against the activity cards (the frame clock). */
   private placedAt = 0;
+  /** The button's top at its own place in the CSS (HUD px), and the window size it was read at (OP-501). */
+  private ownTop: number | null = null;
+  private ownFor = '';
   private askedJoin = 0;
   /** Until when a Start or Join pressed is asked again, should it be lost on a line that dropped (OP-434). */
   private joinUntil = 0;
@@ -291,12 +294,23 @@ export class TagLayer {
     }
   }
 
-  /** The button under an activity card showing in its corner, or at its own place (OP-466, tagButtonTop). */
+  /**
+   * The button under an activity card showing in its corner or the keepers' ribbon, or at its own place
+   * (OP-466, OP-501, tagButtonTop). All in the HUD's own px (its offsets), as the button's top is, at any text size.
+   */
   private placeButton(): void {
     const btn = this.btn;
     if (!btn) return;
-    const cards = this.o.hudRoot()?.querySelector<HTMLElement>('.cards');
-    const top = tagButtonTop(cards && cards.offsetParent ? { top: cards.offsetTop, height: cards.offsetHeight } : null);
+    // Its own place, read while it stands there; kept until the window changes size.
+    if (btn.style.top === '' || this.ownTop === null || this.ownFor !== `${innerWidth}x${innerHeight}`) {
+      btn.style.top = '';
+      this.ownTop = btn.offsetTop;
+      this.ownFor = `${innerWidth}x${innerHeight}`;
+    }
+    const above = [...(this.o.hudRoot()?.querySelectorAll<HTMLElement>('.cards, [data-ribbon], .spectator.show, .welcome.show, .nest-welcome.show') ?? [])]
+      .filter((el) => el.offsetParent !== null)
+      .map((el) => ({ left: el.offsetLeft, right: el.offsetLeft + el.offsetWidth, top: el.offsetTop, bottom: el.offsetTop + el.offsetHeight }));
+    const top = tagButtonTop({ left: btn.offsetLeft, top: this.ownTop, width: btn.offsetWidth, height: btn.offsetHeight }, above);
     const want = top === null ? '' : `${top}px`;
     if (btn.style.top !== want) btn.style.top = want;
   }

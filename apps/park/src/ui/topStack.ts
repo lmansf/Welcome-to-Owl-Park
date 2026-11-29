@@ -46,8 +46,11 @@ export function clearTop(chip: { left: number; wide: number; tall: number }, bas
   return top;
 }
 
-/** What stands down the left of the top area (and, on a computer, an activity's cards at its right): whatever of these is on screen. */
-const STANDING = '[data-ribbon], .spectator.show, .welcome.show, .nest-welcome.show, .cards > *';
+/**
+ * What stands down the left of the top area (and, on a computer, an activity's cards at its right): whatever of these is on screen.
+ * Feather tag's Start button too, in the top-right corner of the Great Hollow, which on a phone stands under the ribbon (OP-501).
+ */
+const STANDING = '[data-ribbon], .spectator.show, .welcome.show, .nest-welcome.show, .cards > *, .tag-btn';
 /** What is placed in the middle, in the order it is placed: the course's objective strip, then the notices. */
 const STRIP = '#objective-strip';
 const NOTICES = '.notices';
@@ -91,12 +94,15 @@ export function watchTopStack(root: HTMLElement): { place(): void } {
   };
 
   const sizes = new ResizeObserver(place);
+  // Feather tag's button moves without changing size (its top set to clear the ribbon, OP-501): watched for that too.
+  const moves = new MutationObserver(place);
   const watched = new Set<Element>();
   const watch = () => {
-    for (const el of root.querySelectorAll(`.bar, [data-ribbon], .spectator, .welcome, .nest-welcome, .cards, ${STRIP}, ${NOTICES}`)) {
+    for (const el of root.querySelectorAll(`.bar, [data-ribbon], .spectator, .welcome, .nest-welcome, .cards, .tag-btn, ${STRIP}, ${NOTICES}`)) {
       if (watched.has(el)) continue;
       watched.add(el);
       sizes.observe(el);
+      if (el.classList.contains('tag-btn')) moves.observe(el, { attributes: true, attributeFilter: ['style'] });
     }
     place();
   };
