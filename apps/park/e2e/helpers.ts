@@ -101,6 +101,8 @@ export interface ParkState {
   firstWays: string[];
   /** Where that sign's words stand (room px), if one shows. */
   signBox: { left: number; right: number; top: number; bottom: number } | null;
+  /** The signs by doorways at the room's ends, where they stand (room px) and how shown (OP-505). */
+  edgeSigns: Array<{ words: string; left: number; right: number; alpha: number }>;
   /** The words of the course's tip showing now (OP-344), if any. */
   tipShown: string | null;
   /** The showing tip's words as drawn, and the visitor's own owl as drawn (room px, OP-512). */
