@@ -1,10 +1,42 @@
 /** The collection, the shop, and the nests (the owl's own, and the day's furniture gift). */
 import { EGG_CODE_TRIES, LOCAL_EGG_CODE_PUBLIC_KEY, hashForLog, isVariantId, verifyEggCode, type EggRedeemReply } from '@owl-park/shared';
 import { admitted } from '../gate';
+import { isLocalHost } from '../guard';
+import type { AddressFull } from '../giftAddresses';
 import { Counter, limitsOn } from '../limits';
+import { addressKey, requireSecret } from '../pass';
 import { CORS, clientIp, json, passFrom, readJson, visitOf } from './http';
 import { collections, gateOf } from './park';
 import type { RouteCtx } from './router';
+
+// ---- The daily gifts per address (giftAddresses.ts): a script minting fresh passes can't farm them ----
+
+/** Which addresses this copy of the Worker has logged as full this hour: one line each, not one per refused claim. */
+let fullLogged = new Counter({ limit: 0, windowMs: 3_600_000 });
+
+/** For tests: every address forgotten. */
+export function forgetGiftLogs(): void {
+  fullLogged = new Counter({ limit: 0, windowMs: 3_600_000 });
+}
+
+/** The caller's address as the gift count keeps it (keyed, never the address), or none with the limits off, no address known, or on this machine (the browser tests). */
+async function giftAddress(c: RouteCtx): Promise<string | undefined> {
+  const ip = clientIp(c.request, c.env);
+  if (!limitsOn(c.env) || ip === 'unknown' || isLocalHost(c.url.hostname)) return undefined;
+  return addressKey(requireSecret(c.env, c.url), ip);
+}
+
+/** A gift's answer: the gift as before, or 429 with Retry-After once its address has had its share today. */
+function giftAnswer<T extends object>(c: RouteCtx, kind: 'shop' | 'nest', addr: string | undefined, r: T | AddressFull): Response {
+  if (!('full' in r)) return json(r);
+  if (addr && fullLogged.take(`${kind}:${addr}`, Date.now())?.first)
+    c.log.warn('worker.guard', 'rate_limited', 'Owls on one address took their share of daily gifts: refused until the day turns.', {
+      route: kind === 'shop' ? '/api/shop/gift' : '/api/nest/gift',
+      limit: 'gift-address',
+      retry_after_s: r.wait,
+    });
+  return Response.json({ error: 'too-many' }, { status: 429, headers: { ...CORS, 'Retry-After': String(r.wait) } });
+}
 
 export async function collection(c: RouteCtx): Promise<Response> {
   const { request, env, url, log } = c;
@@ -23,7 +55,10 @@ export async function collection(c: RouteCtx): Promise<Response> {
     if (!body || !isVariantId(body['variant'])) return json({ error: 'bad request' }, 400);
     return json(await stub.buy(pass.cid, body['variant'], visit));
   }
-  if (url.pathname === '/api/shop/gift' && request.method === 'POST') return json(await stub.claimGift(pass.cid, visit));
+  if (url.pathname === '/api/shop/gift' && request.method === 'POST') {
+    const addr = await giftAddress(c);
+    return giftAnswer(c, 'shop', addr, await stub.claimGift(pass.cid, visit, addr));
+  }
   return json({ error: 'not found' }, 404);
 }
 
@@ -47,7 +82,8 @@ export async function nestGift(c: RouteCtx): Promise<Response> {
   const pass = await passFrom(request, env, log);
   if (!pass) return json({ error: 'bad-pass' }, 401);
   if (!pass.cid) return json({ error: 'no-collector' }, 401);
-  return json(await collections(env).claimFurnitureGift(pass.cid, visitOf(pass, request)));
+  const addr = await giftAddress(c);
+  return giftAnswer(c, 'nest', addr, await collections(env).claimFurnitureGift(pass.cid, visitOf(pass, request), addr));
 }
 
 // ---- Egg codes (OP-260): a code from the portfolio site's SQL console, for the painted egg. Outside the

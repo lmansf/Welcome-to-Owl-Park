@@ -3,9 +3,10 @@ import { type OwlAccount, type TravelState, entryMap, hashForLog, isTimeZone, tr
 import { TREE_ARRIVAL } from '@owl-park/shared/rooms';
 import { accountsOn } from '../accounts';
 import { beforeRestart, mayEnter, spectatorsOn } from '../gate';
-import { REPORT_BODY_MAX, noteViolation, violationOf } from '../guard';
+import { REPORT_BODY_MAX, isLocalHost, noteViolation, tooMany, violationOf } from '../guard';
 import { GUEST_PASS_TTL_S, type PassPayload, mintCollector, mintPass, randomCollectorId, randomVisitorId, readCollector, requireSecret } from '../pass';
-import { CORS, json, passFrom, readJson } from './http';
+import { limitsOn, newOwlOver } from '../limits';
+import { CORS, clientIp, json, passFrom, readJson } from './http';
 import { collections, gateOf, overflowOf } from './park';
 import type { RouteCtx } from './router';
 
@@ -27,6 +28,15 @@ export async function guestPass(c: RouteCtx): Promise<Response> {
   // The collector token the browser keeps; a missing or forged one starts a new collection.
   const given = request.headers.get('X-Collector') ?? url.searchParams.get('collector');
   const known = await readCollector(secret, given);
+  // A new owl (OP-514): counted per address, so a script can't mint owls by the hundred for their daily gifts.
+  // Not on this machine, where the browser tests start a new owl in every test.
+  if (!known && limitsOn(env) && !isLocalHost(url.hostname)) {
+    const over = newOwlOver(clientIp(request, env), Date.now());
+    if (over) {
+      if (over.first) log.warn('worker.guard', 'rate_limited', 'New owls came too fast from one address: refused until the window is out.', { route: '/api/pass', limit: 'newOwl', retry_after_s: over.wait });
+      return tooMany(false, over.wait);
+    }
+  }
   const cid = known?.cid ?? randomCollectorId();
   let collector = known && given ? given : null;
   // With accounts on (OP-139) the token names this screen's device: the first to ask holds the

@@ -1,7 +1,7 @@
 /**
  * Rate limits on the Worker's API and its room sockets (OP-142): calls are counted a minute at a
- * time per address, per owl, and for the few calls that move tickets or send mail, more tightly per
- * owl. A call past a limit is answered 429 with Retry-After (the seconds left in its minute).
+ * time per address, per owl, and for the few calls that move tickets or send mail, give or spend
+ * (OP-514), or wait in the line, more tightly per owl; new owls are counted per address. A call past a limit is answered 429 with Retry-After (the seconds left in its minute).
  *
  * The counts are kept in the Worker's own memory. Cloudflare's rate limiting binding would share them
  * across a location's machines, but nothing this could check says it is free on the Workers Free plan,
@@ -33,6 +33,16 @@ export const API_LIMITS = {
   visitor: { limit: 120, windowMs: 60_000 },
   /** A claim, a share, a scan at the gate, the pass link, the gate's checkout link and the account links, by owl (or address). */
   ticket: { limit: 10, windowMs: 60_000 },
+  /** A buy or a gift at the shop, the nest's gift, a note for the keepers, by owl (or address): a tap a second or two at most. */
+  action: { limit: 30, windowMs: 60_000 },
+  /** The line (OP-075), by owl (or address): a page polls it every 5 s and joins it once a visit. */
+  line: { limit: 30, windowMs: 60_000 },
+  /**
+   * New owls by address: a pass asked for with no collector token the Worker takes starts a new collection.
+   * A browser keeps its token, so a player starts one owl and keeps it; this leaves room for a class of 30
+   * opening the park for the first time together, and stops a script minting owls for their daily gifts.
+   */
+  newOwl: { limit: 40, windowMs: 600_000 },
 } as const satisfies Record<string, Limit>;
 
 export type LimitName = keyof typeof API_LIMITS;
@@ -56,6 +66,11 @@ export function isPublicCall(pathname: string): boolean {
 /** The calls the `ticket` limit counts. */
 export function isTicketCall(pathname: string): boolean {
   return ['/api/tickets/claim', '/api/tickets/take', '/api/tickets/share', '/api/tickets/scan', '/api/tickets/pass', '/api/tickets/checkout'].includes(pathname) || pathname.startsWith('/api/account/');
+}
+
+/** The calls the `action` limit counts: the ones that give or spend (OP-514). */
+export function isActionCall(pathname: string): boolean {
+  return ['/api/shop/buy', '/api/shop/gift', '/api/nest/gift', '/api/feedback'].includes(pathname);
 }
 
 /** One call over a limit: wait this many seconds; `first` when it is the first over in its window (the one the log tells). */
@@ -102,6 +117,9 @@ const counters = (): Record<LimitName, Counter> => ({
   refused: new Counter(API_LIMITS.refused),
   visitor: new Counter(API_LIMITS.visitor),
   ticket: new Counter(API_LIMITS.ticket),
+  action: new Counter(API_LIMITS.action),
+  line: new Counter(API_LIMITS.line),
+  newOwl: new Counter(API_LIMITS.newOwl),
 });
 let counts = counters();
 
@@ -116,11 +134,18 @@ export interface Caller {
 export function overLimit(caller: Caller, now: number): (Over & { limit: LimitName }) | null {
   const checks: Array<[LimitName, string]> = [['address', caller.ip], caller.visitor ? ['visitor', caller.visitor] : [isPublicCall(caller.path) ? 'public' : 'refused', caller.ip]];
   if (isTicketCall(caller.path)) checks.push(['ticket', caller.visitor ?? `ip:${caller.ip}`]);
+  if (isActionCall(caller.path)) checks.push(['action', caller.visitor ?? `ip:${caller.ip}`]);
+  if (caller.path === '/api/line') checks.push(['line', caller.visitor ?? `ip:${caller.ip}`]);
   for (const [limit, key] of checks) {
     const over = counts[limit].take(key, now);
     if (over) return { limit, ...over };
   }
   return null;
+}
+
+/** A pass is about to start a new collection for this address: null while it may, else how long to wait (`newOwl`). */
+export function newOwlOver(ip: string, now: number): Over | null {
+  return counts.newOwl.take(ip, now);
 }
 
 /** Whether the limits are on (RATE_LIMITS "off" only for a load test's throwaway copy). */
