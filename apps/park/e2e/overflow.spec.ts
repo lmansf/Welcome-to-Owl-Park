@@ -186,6 +186,8 @@ test.describe('busy nights (OP-075)', () => {
   });
   test('the home screen asks for the ribbon once as it comes up, not in a burst (OP-517)', async ({ browser }) => {
     const context = await browser.newContext(PHONE);
+    // A kept owl, as visitor() has: a fresh browser opens on the owl builder, with no Play yet.
+    await context.addInitScript((look) => localStorage.setItem('owl-park:look', JSON.stringify(look)), LOOK);
     const page = await context.newPage();
     const asks: number[] = [];
     page.on('request', (r) => {
