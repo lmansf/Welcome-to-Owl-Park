@@ -1,6 +1,6 @@
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { CLOSE, EDGE_PROTOCOL_VERSION, RESTART_NOTICE, type PlayerState, type Vec2, type Walk } from '@owl-park/shared';
-import { EdgeTransport } from './edge';
+import { EdgeTransport, NOTICE_FRESH_MS } from './edge';
 import { EMOTE_SEND_EVERY_MS } from './budget';
 import type { RoomHandlers } from './transport';
 
@@ -367,5 +367,41 @@ describe('a glide lane’s carry on the page (OP-287)', () => {
     ]);
     // A walk that is no carry says nothing of a lane, so it is timed at a walk's pace.
     expect(vi.mocked(heard.onPeerMove).mock.calls[1]![1]).not.toHaveProperty('lane');
+  });
+});
+
+describe('the ribbon’s words, as the home screen asks (OP-517)', () => {
+  const ribbonSays = (words: string | null) =>
+    vi.stubGlobal(
+      'fetch',
+      vi.fn(async (url: string) => {
+        asked.push(new URL(url).pathname);
+        return Response.json({ words });
+      }),
+    );
+
+  it('asks the park once for a burst of asks, and again only once the answer is old', async () => {
+    const park = new EdgeTransport('https://park.example');
+    ribbonSays('Map is Under Construction!');
+    const burst = await Promise.all(Array.from({ length: 40 }, () => park.line.notice()));
+    expect(new Set(burst)).toEqual(new Set(['Map is Under Construction!']));
+    expect(await park.line.notice()).toBe('Map is Under Construction!');
+    expect(asked).toEqual(['/api/notice']);
+    ribbonSays(null);
+    vi.advanceTimersByTime(NOTICE_FRESH_MS - 1);
+    expect(await park.line.notice()).toBe('Map is Under Construction!');
+    expect(asked).toEqual(['/api/notice']);
+    vi.advanceTimersByTime(1);
+    expect(await park.line.notice()).toBeNull();
+    expect(asked).toEqual(['/api/notice', '/api/notice']);
+  });
+
+  it('is no words when the park is out of reach, and asks again after a while', async () => {
+    const park = new EdgeTransport('https://park.example');
+    vi.stubGlobal('fetch', vi.fn(async () => Promise.reject(new TypeError('offline'))));
+    expect(await park.line.notice()).toBeNull();
+    ribbonSays('Back soon');
+    vi.advanceTimersByTime(NOTICE_FRESH_MS);
+    expect(await park.line.notice()).toBe('Back soon');
   });
 });

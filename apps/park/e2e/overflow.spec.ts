@@ -184,4 +184,19 @@ test.describe('busy nights (OP-075)', () => {
     await phone.context().close();
     await second.context().close();
   });
+  test('the home screen asks for the ribbon once as it comes up, not in a burst (OP-517)', async ({ browser }) => {
+    const context = await browser.newContext(PHONE);
+    const page = await context.newPage();
+    const asks: number[] = [];
+    page.on('request', (r) => {
+      if (new URL(r.url()).pathname === '/api/notice') asks.push(Date.now());
+    });
+    await page.goto('/?transport=edge');
+    await expect(page.locator('[data-home-btn="play"]')).toBeVisible({ timeout: 20_000 });
+    await page.waitForTimeout(5_000);
+    // The ticket's bar is at most 2 in the first minute; the home screen's minute poll is the second.
+    expect(asks.length).toBeGreaterThanOrEqual(1);
+    expect(asks.length).toBeLessThanOrEqual(2);
+    await context.close();
+  });
 });
