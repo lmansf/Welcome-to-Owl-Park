@@ -3288,15 +3288,16 @@ export class RoomScene extends Phaser.Scene {
       if (!close || this.piles.get(def.id)?.here === false) continue;
       out.push({ id: `use:${def.id}`, label: def.label ?? rules.label, run: () => void this.use(def.id) });
     }
-    // In the snow, standing on the ground with another owl near enough (OP-074): one more thing to do.
-    if (this.snowing && this.flier.air.s === GROUNDED && this.snowballTarget()) {
-      out.push({ id: 'act:snowball', label: SNOWBALL_LABEL, run: () => void this.throwSnowball() });
-    }
     // Lanterns, fishing and the robot owl's game where the owl stands.
     if (this.play) out.push(...this.play.actions(pos));
     if (this.party) out.push(...this.party.actions(pos));
     if (this.tag) out.push(...this.tag.actions(pos));
     if (this.bowl) out.push(...this.bowl.actions(pos));
+    // In the snow, standing on the ground with another owl near enough (OP-074): one more thing to do,
+    // after the games, so two owls lighting the beam together still light it with E, not throw snow.
+    if (this.snowing && this.flier.air.s === GROUNDED && this.snowballTarget()) {
+      out.push({ id: 'act:snowball', label: SNOWBALL_LABEL, run: () => void this.throwSnowball() });
+    }
     if (Date.now() < this.swapUntil && canSwapPet(this.myPets())) out.push({ id: 'pet:swap', label: PET_SWAP_WORDS.swap, run: () => this.swapPet() });
     return out;
   }
