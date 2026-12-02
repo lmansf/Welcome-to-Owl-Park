@@ -9,6 +9,9 @@ patchedDependencies:
 overrides:
   # Miniflare's development HTTP client: remove once the pinned Wrangler resolves a patched version.
   'miniflare>undici': 7.30.1
+  # Stryker's execa pulls cross-spawn 7.0.x (GHSA-ghv9-86vm-4v8m, critical, Windows batch files only): take the
+  # patched 7.1 line. Remove once @stryker-mutator/core resolves cross-spawn >=7.1.0 by itself.
+  'execa>cross-spawn': ^7.1.0
 
 auditConfig:
   ignoreGhsas:
