@@ -253,6 +253,7 @@ import { OWL_SCALE, OWL_W, Owl } from './Owl';
 import { QuestItemMarker, RisingLight, SpotGlow } from './QuestItem';
 import { PuzzleMarker, markKey, type PuzzleMarkKind, type PuzzleMarkLook } from './PuzzleMarker';
 import { StreetDoors, addNestsSign, addParkSign } from './street';
+import { NO_NESTS_WORDS, roomWithoutNests, startWithoutNests } from './noNests';
 import { FOLLOW_EASE, cameraBounds, followEaseAt, followLead, rowAcross, type CoveredEdges } from './hudInset';
 import { RISE_HEAD, lookBetween, openingAt, restAt, riseBack, screenZoom, townZoom, wholeLook, wholeZoom, type Look } from './townView';
 import { SizeLabels } from './sizeLabels';
@@ -665,6 +666,8 @@ export class RoomScene extends Phaser.Scene {
   private riseWaits = false;
   /** The movers (OP-287, movers.ts): played and drawn on this page only behind its flag (flags.ts). Without it nothing below is touched. */
   private readonly moversOn = flagOn('movers');
+  /** Nests out (the New Year's plan): behind its flag, no nest, no nests' street, and Your owl where the owl stands. */
+  private readonly nestsGone = flagOn('nonests');
   private moversView: MoversView | null = null;
   /** How the owl came into this room, if by a mover of the room it left. */
   private cameBy: CameBy | null = null;
@@ -820,10 +823,13 @@ export class RoomScene extends Phaser.Scene {
   }
 
   init(data: RoomStart): void {
+    // With the nests gone, a start in a nest or on the nests' street lands in the lobby instead.
+    if (this.nestsGone) data = startWithoutNests(data, walkingMap());
     // On the new map a realm whose idol now stands in the Great Hollow has none of its own (roomOnMap).
     this.room = roomOnMap(getRoom(data.room), walkingMap());
     // With the movers on (OP-287), the set pieces they stand in place of (the hatch's art) are not the room's.
     if (this.moversOn) this.room = roomWithMovers(this.room);
+    if (this.nestsGone) this.room = roomWithoutNests(this.room);
     this.ownRoom = this.room;
     this.painter = null;
     enteredRoom(this.room);
@@ -1386,8 +1392,8 @@ export class RoomScene extends Phaser.Scene {
       });
       this.events.once(Phaser.Scenes.Events.SHUTDOWN, stop);
     }
-    this.edgeSigns = [...addNestsSign(this, room), ...addParkSign(this, room)];
-    if (isStreetRoom(room.id)) {
+    this.edgeSigns = this.nestsGone ? addParkSign(this, room) : [...addNestsSign(this, room), ...addParkSign(this, room)];
+    if (isStreetRoom(room.id) && !this.nestsGone) {
       this.streetSigns = new StreetDoors(this, room);
       this.streetSigns.show(this.street, nestLook(this.look));
     }
@@ -2315,6 +2321,10 @@ export class RoomScene extends Phaser.Scene {
    */
   async goHome(spawn = 'default', fadeMs = LEAVE_FADE_MS): Promise<boolean> {
     if (!this.built || this.leaving) return false;
+    if (this.nestsGone) {
+      this.hud.toast(NO_NESTS_WORDS.gone, 3500);
+      return false;
+    }
     const nestId = await this.collection.service.homeNest();
     if (!this.built || this.leaving) return false;
     const home = nestId ? nestRoomId(nestId) : null;
@@ -2713,6 +2723,12 @@ export class RoomScene extends Phaser.Scene {
   /** Q (OP-077): to the mirror. In a nest the owl walks up to it and looks in; anywhere else it goes home, landing before its own mirror. */
   toMirror(): boolean {
     if (!this.built || this.leaving || this.decorating) return false;
+    // With the nests gone there is no mirror to walk to: Your owl opens where the owl stands.
+    if (this.nestsGone) {
+      if (this.hud.isBlocking()) return false;
+      this.hud.toggleOwl();
+      return true;
+    }
     if (this.mirror) return this.goDo({ kind: 'mirror', id: 'mirror' });
     void this.goHome('mirror');
     return true;
@@ -4480,6 +4496,7 @@ export class RoomScene extends Phaser.Scene {
       if (up) this.upAt = 0;
       const nestDoor = isStreetRoom(this.room.id) ? nestDoorIndex(door.id) : null;
       if (nestDoor !== null) {
+        if (this.nestsGone) continue;
         if ((up || takesDoorway(doorRects(door), this.me.walk?.to ?? null, this.keyWalk, this.errand !== null, side)) && this.enterNest(nestDoor, said)) return;
         continue;
       }

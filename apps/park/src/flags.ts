@@ -25,6 +25,7 @@ export const FLAGS = {
   snow: { param: 'snow', note: 'The first snow (OP-074): snow falling in every room open to the sky and lying thin on the floors seen from above, drawn in code; on for everyone from Dec 1 (snowSeason), so the flag only shows it before then' },
   share: { param: 'share', note: 'Share my owl (OP-392): a button on the Which owl are you result that shares a link to that owl’s own page' },
   golink: { param: 'golink', note: 'Activity links (OP-392): /?go=<place> from a /play/<place> page flies the owl on to that place once it has walked through the turnstiles' },
+  nonests: { param: 'nonests', note: 'Nests out (the New Year’s plan): every owl starts in the lobby, the nests and the lane to their street are gone, and Q or Your owl changes the owl’s look where it stands; saved nests stay on the server' },
   eggcode: { param: 'eggcode', note: 'Egg codes (OP-260): the Redeem a code card in the Menu’s Settings tab, for a code from the portfolio site’s SQL console' },
 } as const satisfies Record<string, FlagSpec>;
 

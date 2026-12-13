@@ -21,6 +21,7 @@ import { closeFeedbackCard, feedbackRewards, sendFeedbackNote } from './net/feed
 import { storedKeeper } from './net/keeper';
 import { readAccountLink, readGoogleNote, withoutAccountLink } from './net/accountLinks';
 import { flagOn } from './flags';
+import { playLandingWithoutNests } from './game/noNests';
 import { readTicketLink, withoutTicketLink } from './net/ticketLinks';
 import { HOME_WORDS, createHomeScreen, walletSummary } from './ui/home';
 import { createHud } from './ui/hud';
@@ -450,6 +451,11 @@ async function playStart(): Promise<RoomStart> {
   const entry = newMapTab() ? 3 : transport.entryMap ? await transport.entryMap().catch(() => 1 as const) : 1;
   const map = entry === 2 && !cfg.oldMap ? 3 : entry;
   startWalking(map);
+  // Nests out (the New Year's plan, behind its flag): every owl starts in the lobby, and nothing waits on a nest.
+  if (flagOn('nonests')) {
+    cameToLook = false;
+    return playLandingWithoutNests(map);
+  }
   if (cameToLook) {
     cameToLook = false;
     // Its nest is asked for all the same, so it is there when the owl goes home; the owl does not wait on it.
