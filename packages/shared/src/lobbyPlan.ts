@@ -98,8 +98,8 @@ export const LOBBY3_PIECES: readonly LobbyPiece[] = [
   at('rising-air', 2200, 880, 400, 400, 'flat'),
   // The ring of roots every owl lands in.
   at('arrival', 2050, 1440, 700, 420, 'flat'),
-  // A few steps west of the arrival: the pool in a root hollow where an owl changes its look.
-  at('mirror', 1500, 1380, 240, 360),
+  // The pool in a root hollow by the west trunks, where an owl changes its look (where the painting has it).
+  at('mirror', 260, 1520, 240, 360),
   // A few steps east: root seats for a crowd waiting on friends, and the leaves blown up against them.
   at('benches', 2900, 1560, 520, 180),
   at('leaves', 3540, 1500, 420, 260, 'flat'),
