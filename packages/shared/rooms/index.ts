@@ -14,6 +14,7 @@ import { CANOPY_COURSE, CANOPY_ROOMS } from './updraftCanopy';
 import { BRUSH_COURSE, BRUSH_ROOMS } from './brushstrokeBridges';
 import { CIRCUIT_COURSE, CIRCUIT_ROOMS } from './neonCourse';
 import { HALL_ANCHORS, HALL_ID, HALL_ROOM, fromRealm } from './hollowHall';
+import { LOBBY3_ROOM } from './newLobby';
 import { growToPlaza } from './plaza';
 export { PLAZA_SKIRT } from './plaza';
 import { GLIDE_SLOPE } from '../src/flight';
@@ -27,6 +28,7 @@ export { STREET_DOORS, STREET_ROOM } from '../src/homes';
 export { PARTY_ROOM } from './party';
 export { NEW_MAP } from '../src/newMap';
 export { HALL_KNOT_HOLE, HALL_MIDDLE, HALL_ROOM, ROOT_RUNS, RUN_HALF, RUN_Y, rootId, type HallLevel, type RootRun } from './hollowHall';
+export { LOBBY3_FROM_HALL, LOBBY3_GATE, LOBBY3_ID, LOBBY3_MIRROR_SPOT, LOBBY3_ROOM, LOBBY3_THERMAL, LOBBY3_TO_HALL } from './newLobby';
 
 /**
  * Room registry shared by the browser client and the room server, so both clamp walks
@@ -1898,6 +1900,13 @@ ROOMS[ESCAPE_DOOR.room]!.spawns[ESCAPE_BACK_SPAWN] = { ...ESCAPE_DOOR.spawn };
 // way around"), in place of the tall hall seen from the side with a Commons behind a door on each landing.
 
 ROOMS[HALL_ROOM.id] = HALL_ROOM;
+
+// ---- The new lobby (newLobby.ts) ----
+//
+// Where every owl walking the new map starts once the nests are gone (the New Year's plan, behind the
+// page's `nonests` flag): seen from above, its gate into the Great Hollow. No doorway of any other room
+// leads into it; the page turns the Great Hollow's knothole round to it while the flag is on.
+ROOMS[LOBBY3_ROOM.id] = LOBBY3_ROOM;
 
 /** The realms whose idols stand in the Great Hollow now, each over its Realm Vote spot there. */
 export const HALL_IDOL_REALMS: ReadonlySet<string> = new Set(idolRealms(HALL_ROOM));

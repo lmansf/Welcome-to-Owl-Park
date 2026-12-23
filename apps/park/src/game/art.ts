@@ -17,7 +17,7 @@ import { DENSE_SCALE, FLIGHT_LAYERS, OWL_LAYERS, SPECIES_FLIGHT_LAYERS, SPECIES_
 import { ART_BYTES, PUBLISHED_ART, versioned } from './publishedArt';
 import { drawKitOps } from './kitView';
 import { loadSvgTexture } from './svgLoader';
-import { boxable, paintSizeBox } from './sizeBoxes';
+import { artStatus, boxable, boxedUntilArt, paintSizeBox } from './sizeBoxes';
 import { fitTrialArt, setTrialBackdropVeil, trialFilesOf, updraftBitsKey } from './skinTrial';
 import { allLookKeys } from './artLooks';
 import { IDOL_PARTS, PARTS, partKey, partKeys, type IdolKey } from './idolParts';
@@ -697,6 +697,20 @@ export const ART: Record<string, ArtSpec> = {
   'kit-landmark-hall-root-market-log': { w: 400, h: 120, kind: 'piece' },
   'kit-landmark-hall-root-market-knot': { w: 200, h: 200, kind: 'piece' },
   'kit-landmark-hall-root-market-stump': { w: 320, h: 400, kind: 'piece' },
+  // The new lobby (m3-lobby, lobbyPlan.ts), at the plan's sizes: each a size box until its art comes (sizeBoxes.ts boxedUntilArt).
+  'm3-lobby-gate': { w: 640, h: 360, kind: 'piece' },
+  'm3-lobby-eye-1': { w: 360, h: 200, kind: 'piece' },
+  'm3-lobby-eye-2': { w: 360, h: 200, kind: 'piece' },
+  'm3-lobby-eye-3': { w: 360, h: 200, kind: 'piece' },
+  'm3-lobby-notice-board': { w: 320, h: 240, kind: 'piece' },
+  'm3-lobby-park-map': { w: 320, h: 240, kind: 'piece' },
+  'm3-lobby-rising-air': { w: 400, h: 400, kind: 'piece' },
+  'm3-lobby-arrival': { w: 700, h: 420, kind: 'piece' },
+  'm3-lobby-mirror': { w: 240, h: 360, kind: 'piece' },
+  'm3-lobby-benches': { w: 520, h: 180, kind: 'piece' },
+  'm3-lobby-leaves': { w: 420, h: 260, kind: 'piece' },
+  'm3-lobby-crate': { w: 260, h: 200, kind: 'piece' },
+  'm3-lobby-way-out': { w: 400, h: 120, kind: 'piece' },
   'kit-glass-sign-hanging': { w: 240, h: 200, kind: 'piece' },
   'kit-glass-sign-arrow': { w: 240, h: 200, kind: 'piece' },
   'kit-glass-signpost': { w: 160, h: 300, kind: 'piece' },
@@ -1313,10 +1327,11 @@ async function streamImage(url: string, onBytes: (n: number) => void): Promise<H
   }
 }
 
-/** Whether this page draws `key` as its size box. */
-export function drawnAsSizeBox(key: string): boolean {
+/** Whether this page draws `key` as its size box: every piece of map art with `?sizes=1`, and a piece laid out as a box until its art comes (boxedUntilArt) on any page. */
+export function drawnAsSizeBox(key: string, published: ReadonlyMap<string, string> = PUBLISHED_ART): boolean {
   const spec = ART[key];
-  return sizeBoxes && !!spec && boxable(spec.kind);
+  if (!spec || !boxable(spec.kind)) return false;
+  return sizeBoxes || (boxedUntilArt(key) && artStatus(key, published) === 'none');
 }
 
 /** A key's size box (sizeBoxes.ts) as its texture, at its logical size: true when it was made. */

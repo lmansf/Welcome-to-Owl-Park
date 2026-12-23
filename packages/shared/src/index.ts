@@ -58,6 +58,7 @@ export * from './perches';
 export * from './masks';
 export * from './treeSpots';
 export * from './newMap';
+export * from './lobbyPlan';
 export * from './routes';
 export * from './sprites';
 export * from './owlFacts';

@@ -156,6 +156,9 @@ function doorGlow(scene: Phaser.Scene, m: { x: number; y: number }, to: string):
 }
 
 /** Large set pieces (guardian, giant robot owl, blockades) sorted into the owl depth range. */
+/** Where a set piece that lies flat on the floor is drawn (RoomPiece.flat): over the floor and its edge line (walkFloor.ts, -0.6), under every owl. */
+export const FLAT_PIECE_DEPTH = -0.5;
+
 export function addSetPieces(
   scene: Phaser.Scene,
   room: RoomDef,
@@ -285,11 +288,13 @@ export function addSetPieces(
   // A realm start's pieces (OP-276): its quest post, trading nest and decor, each standing at its foot among the owls.
   for (const p of room.pieces ?? []) {
     if (!scene.textures.exists(p.key)) continue;
-    const img = piece(scene, p.x, p.y, p.key).setDepth(p.y).setFlipX(!!p.flip);
+    // One that lies flat on the floor (the new lobby's arrival ring) is under every owl, and no owl stands behind it.
+    const img = piece(scene, p.x, p.y, p.key).setDepth(p.flat ? FLAT_PIECE_DEPTH : p.y).setFlipX(!!p.flip);
     if (p.scale) img.setDisplaySize(img.displayWidth * p.scale, img.displayHeight * p.scale);
     if (p.tint !== undefined) tintImage(scene, img, p.key, p.tint);
     // Named by its piece, so a painting of the whole room that already shows it can put it away (artTrial.ts).
     img.setName(p.id);
+    if (p.flat) continue;
     standing.push(img);
     // A notice board standing in for the quest post has its lines written on it (OP-478).
     writeNotices(scene, room.id, p, img);

@@ -15,6 +15,7 @@
  * docs/GLOSSARY.md's Interactable and docs/ARCHITECTURE.md's spectator notes drop "the moonbeam".
  */
 import { HALL_LEAVES } from './hollowOval';
+import { LOBBY3_ID, LOBBY3_LEAVES } from './lobbyPlan';
 import type { Raised } from './perches';
 import { FLOOR_INTERACTABLES } from './plazaFloor';
 import type { Vec2 } from './protocol';
@@ -114,6 +115,8 @@ export const INTERACTABLES: readonly InteractableDef[] = [
   // turns up nothing (OP-243).
   { id: 'lobby-leaves-bench', kind: 'leaf-pile', room: 'lobby', pos: { x: 1100, y: 775 } },
   { id: 'lobby-leaves-booth', kind: 'leaf-pile', room: 'lobby', pos: { x: 1650, y: 765 } },
+  // The new lobby (lobbyPlan.ts): the leaves blown up against the benches, a pile to hop into for an owl with nothing to do yet.
+  { id: 'm3-lobby-leaves', kind: 'leaf-pile', room: LOBBY3_ID, pos: { ...LOBBY3_LEAVES } },
   // The arcade (OP-306, OP-417): leaves fall down the hatch from the Great Hollow and pile at the foot of
   // the stair; the draught carries a few along the wet tiles until something stops them: the chrome pillar
   // in the passage past Hoot & Hop and the wall under the scoreboard. None out on the hall's open floor.

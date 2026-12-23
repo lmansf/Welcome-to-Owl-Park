@@ -260,6 +260,8 @@ export interface RoomPiece {
   scale?: number;
   /** A colour its art is multiplied by (OP-348): the room's own light on a piece painted in another, so it sits in the room. */
   tint?: number;
+  /** Lies flat on the floor (the new lobby's arrival ring, its leaves): drawn under every owl and walked across, not stood behind. */
+  flat?: true;
 }
 
 export interface RoomKit {
