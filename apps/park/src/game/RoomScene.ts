@@ -253,7 +253,7 @@ import { OWL_SCALE, OWL_W, Owl } from './Owl';
 import { QuestItemMarker, RisingLight, SpotGlow } from './QuestItem';
 import { PuzzleMarker, markKey, type PuzzleMarkKind, type PuzzleMarkLook } from './PuzzleMarker';
 import { StreetDoors, addNestsSign, addParkSign } from './street';
-import { NO_NESTS_WORDS, roomWithoutNests, startWithoutNests } from './noNests';
+import { NO_NESTS_WORDS, roomWithNewLobby, roomWithoutNests, startWithoutNests } from './noNests';
 import { FOLLOW_EASE, cameraBounds, followEaseAt, followLead, rowAcross, type CoveredEdges } from './hudInset';
 import { RISE_HEAD, lookBetween, openingAt, restAt, riseBack, screenZoom, townZoom, wholeLook, wholeZoom, type Look } from './townView';
 import { SizeLabels } from './sizeLabels';
@@ -269,7 +269,7 @@ import { airCues, type CueName } from './sfxCues';
 import { sideEdges, walkAim } from './sideEdges';
 import { drawWalkFloor } from './walkFloor';
 import { BOWL_BEYOND, BOWL_SHADOW, drawBowl } from './bowlView';
-import { artTrialFor, drawArtTrial, hidePaintedPieces } from './artTrial';
+import { artTrialFor, drawArtTrial, hidePaintedPieces, trialBeyond } from './artTrial';
 import { drawEdges } from './edgeView';
 import { drawSkirts } from './plazaSkirt';
 import { setVignette } from './vignette';
@@ -829,7 +829,8 @@ export class RoomScene extends Phaser.Scene {
     this.room = roomOnMap(getRoom(data.room), walkingMap());
     // With the movers on (OP-287), the set pieces they stand in place of (the hatch's art) are not the room's.
     if (this.moversOn) this.room = roomWithMovers(this.room);
-    if (this.nestsGone) this.room = roomWithoutNests(this.room);
+    // And on the new map the Great Hollow's knothole leads back to the new lobby, where every owl now starts.
+    if (this.nestsGone) this.room = roomWithNewLobby(roomWithoutNests(this.room), walkingMap());
     this.ownRoom = this.room;
     this.painter = null;
     enteredRoom(this.room);
@@ -1354,7 +1355,8 @@ export class RoomScene extends Phaser.Scene {
     this.snowing = ambience.snowing;
     // What owls say shows in bubbles over everything in the room, the words the same size on any screen.
     this.bubbles = new SpeechBubbles(this, room.size.h + 150, () => this.cfg.pixelRatio / this.cameras.main.zoom);
-    if (this.cfg.sizes) this.sizeLabels = new SizeLabels(this, room.size.h + 140, () => this.cfg.pixelRatio / this.cameras.main.zoom);
+    // Labelled with ?sizes=1, and in a room laid out in size boxes until its art comes (the new lobby, sizeBoxes.ts boxedUntilArt).
+    if (this.cfg.sizes || roomArtKeys(room.id, art).some((k) => drawnAsSizeBox(k))) this.sizeLabels = new SizeLabels(this, room.size.h + 140, () => this.cfg.pixelRatio / this.cameras.main.zoom);
     this.doorSigns = new DoorSigns(this, room, () => this.cfg.pixelRatio / this.cameras.main.zoom, this.walking(), (id) => this.realmClosed(id), () => this.me.pos);
     // A course's tips for this room (OP-344), over everything in it: the one nearest the owl shows, where the thing it is about is.
     const courseDef = courseOfRoom(room, COURSES);
@@ -2720,15 +2722,18 @@ export class RoomScene extends Phaser.Scene {
     return true;
   }
 
+  /** Your owl, opened where the owl stands (the nests gone, and the new lobby's mirror): over any screen already open, nothing. */
+  private owlHere(): boolean {
+    if (!this.built || this.leaving || this.decorating || this.hud.isBlocking()) return false;
+    this.hud.toggleOwl();
+    return true;
+  }
+
   /** Q (OP-077): to the mirror. In a nest the owl walks up to it and looks in; anywhere else it goes home, landing before its own mirror. */
   toMirror(): boolean {
     if (!this.built || this.leaving || this.decorating) return false;
     // With the nests gone there is no mirror to walk to: Your owl opens where the owl stands.
-    if (this.nestsGone) {
-      if (this.hud.isBlocking()) return false;
-      this.hud.toggleOwl();
-      return true;
-    }
+    if (this.nestsGone) return this.owlHere();
     if (this.mirror) return this.goDo({ kind: 'mirror', id: 'mirror' });
     void this.goHome('mirror');
     return true;
@@ -2883,7 +2888,8 @@ export class RoomScene extends Phaser.Scene {
     ...Object.fromEntries(CABINETS.filter((c) => c.live).map((c) => [c.spot, { label: `Play ${GAMES[c.game].name}`, run: () => void this.arcade?.play(c.game) }])),
     // The glass realm's portal: the climb, while the keepers' switch has the portal live.
     portal: { label: 'Climb', run: () => (this.realms.portal ? void this.climb?.play() : this.hud.toast(PORTAL_OFF)) },
-    mirror: { label: NEST_WORDS.mirror, run: () => this.lookInMirror() },
+    // A nest's mirror; and the new lobby's (rooms/newLobby.ts), where Your owl opens where the owl stands, as with the nests gone.
+    mirror: { label: NEST_WORDS.mirror, run: () => (this.mirror ? this.lookInMirror() : this.owlHere()) },
     // The sealed hollow's doorway in the grove (OP-310).
     'escape-door': { label: ESCAPE_WORDS.door, run: () => void this.doorway?.open() },
   };
@@ -5459,7 +5465,7 @@ export class RoomScene extends Phaser.Scene {
    * painting ends in.
    */
   private beyond(): string {
-    return artTrialFor(globalThis.location?.search ?? '', this.room.id)?.beyond ?? (this.room.bowl ? BOWL_BEYOND : PLAZA_BEYOND);
+    return trialBeyond(globalThis.location?.search ?? '', this.room.id) ?? (this.room.bowl ? BOWL_BEYOND : PLAZA_BEYOND);
   }
 
   /** The camera's zoom while it follows the owl on a screen this size (the game's own pixels). */

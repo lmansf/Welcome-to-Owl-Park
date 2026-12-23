@@ -14,11 +14,12 @@
  * doorways the room stuck on over the old painting (`paints`) are put away once the new one is drawn.
  */
 import type Phaser from 'phaser';
-import type { RoomDef } from '@owl-park/shared';
+import { LOBBY3_FLOOR_ART, LOBBY3_ID, type RoomDef } from '@owl-park/shared';
 import { publishedArtUrl } from './art';
 import { OLD_ART } from './artLooks';
 import { BOWL_DEPTH } from './bowlView';
 import { tintImage } from './canvasTint';
+import { BOX_LOOK } from './sizeBoxes';
 import { EDGE_DEPTH } from './edgeView';
 
 export interface ArtTrial {
@@ -36,6 +37,12 @@ export interface ArtTrial {
    * does not arrive they stand as before, and every way out still has its doorway.
    */
   paints?: readonly string[];
+  /**
+   * Its picture is still to be painted (the new lobby's floor): until `<key>.webp` ships, the room is drawn
+   * as it is with the picture's box over it, its name and size on it (sizeBoxes.ts), and once the file
+   * ships it is drawn like any other, with no code change.
+   */
+  untilArt?: true;
 }
 
 /**
@@ -72,13 +79,15 @@ export const HOLLOW_PAINTS: readonly string[] = [
 
 export const ART_TRIALS: Record<string, ArtTrial> = {
   hollow: { room: 'm3-hall', key: 'hollow-painted', beyond: '#0e0a06', tint: HOLLOW_LIGHT, paints: HOLLOW_PAINTS },
+  // The new lobby (lobbyPlan.ts, the New Year's plan): its floor painted whole, the warm paper ground of the brief round its edges.
+  lobby: { room: LOBBY3_ID, key: LOBBY3_FLOOR_ART, beyond: '#f5eddf', untilArt: true },
 };
 
 /** Drawn over the room's own floor and wall, under everything drawn on them. */
 export const TRIAL_DEPTH = (BOWL_DEPTH.lines + EDGE_DEPTH.litter) / 2;
 
 /** The trials the owner kept: drawn in their room on every page unless it asks for `?art=old`. */
-export const DEFAULT_ART_TRIALS: readonly string[] = ['hollow'];
+export const DEFAULT_ART_TRIALS: readonly string[] = ['hollow', 'lobby'];
 
 /** The painting this page draws in `room`, if any: the trial `?art=<trial>` names, else a kept one, none on `?art=old`. */
 export function artTrialFor(search: string, room: string): ArtTrial | null {
@@ -88,6 +97,12 @@ export function artTrialFor(search: string, room: string): ArtTrial | null {
   if (named?.room === room) return named;
   const kept = DEFAULT_ART_TRIALS.map((t) => ART_TRIALS[t]).find((t) => t?.room === room);
   return kept ?? null;
+}
+
+/** What shows past the room's edges with this page's painting (ArtTrial.beyond): none for a room without one, or one still waiting for its file. */
+export function trialBeyond(search: string, room: string, shipped: (key: string) => boolean = (key) => publishedArtUrl(key) !== null): string | null {
+  const trial = artTrialFor(search, room);
+  return trial && shipped(trial.key) ? trial.beyond : null;
 }
 
 function loadPicture(url: string): Promise<HTMLImageElement | null> {
@@ -116,6 +131,7 @@ export function hidePaintedPieces(trial: ArtTrial, pieces: readonly Phaser.GameO
 export async function drawArtTrial(scene: Phaser.Scene, room: RoomDef, search: string = globalThis.location?.search ?? ''): Promise<boolean> {
   const trial = artTrialFor(search, room.id);
   const url = trial ? publishedArtUrl(trial.key) : null;
+  if (trial && !url && trial.untilArt) drawTrialBox(scene, trial, room);
   if (!trial || !url) return false;
   const key = `art-trial-${trial.key}`;
   if (!scene.textures.exists(key)) {
@@ -127,6 +143,24 @@ export async function drawArtTrial(scene: Phaser.Scene, room: RoomDef, search: s
   const tint = trialTint(trial, search);
   if (tint !== undefined) tintImage(scene, picture, key, tint);
   return true;
+}
+
+/** The words on a picture's box while it waits for its file: its name and the size it is drawn at. */
+export function trialBoxLabel(trial: Pick<ArtTrial, 'key'>, room: Pick<RoomDef, 'size'>): string {
+  return `${trial.key}  ${room.size.w}×${room.size.h}`;
+}
+
+/** A picture still to be painted (ArtTrial.untilArt): its box round the whole room, as a screen's size box is outlined, and its words in the top left corner. */
+function drawTrialBox(scene: Phaser.Scene, trial: ArtTrial, room: RoomDef): void {
+  const look = BOX_LOOK.screen;
+  scene.add
+    .rectangle(0, 0, room.size.w, room.size.h)
+    .setOrigin(0)
+    .setStrokeStyle(6, Number.parseInt(look.edge.slice(1), 16), 1)
+    .setDepth(TRIAL_DEPTH);
+  scene.add
+    .text(24, 24, trialBoxLabel(trial, room), { fontFamily: 'system-ui, sans-serif', fontSize: '40px', fontStyle: 'bold', color: '#c9d6ee', backgroundColor: 'rgba(7, 18, 42, 0.78)', padding: { x: 10, y: 6 } })
+    .setDepth(TRIAL_DEPTH);
 }
 
 /** The light a trial's picture is drawn in on this page: its own, or one tried from the address (`?arttint=<rrggbb>`, for a look before it is kept). */

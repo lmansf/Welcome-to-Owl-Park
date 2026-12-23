@@ -9,6 +9,7 @@
  * coming back in is the gate's quick scan (C35).
  */
 import { STREET_ROOM, TREE_STREET_ROOM, isNestRoom, isStreetRoom } from './homes';
+import { NEW_MAP_LOBBY } from './newMap';
 
 /** The front gate, outside the turnstiles: an owl that leaves the park is back here (every visit starts in its own nest, OP-105). */
 export const LOBBY_ROOM = 'lobby';
@@ -26,9 +27,13 @@ export const WAY_OUT_WORDS = {
   no: 'Stay',
 } as const;
 
-/** Rooms outside the turnstiles, free to every pass: the lobby, the streets of nests (the tree's too) and the nests. */
+/**
+ * Rooms outside the turnstiles, free to every pass: the lobby, the streets of nests (the tree's too) and the
+ * nests; and the new lobby (the New Year's plan, NEW_MAP_LOBBY), where every owl starts with the nests gone,
+ * so no owl is turned away where it starts whatever the gate takes.
+ */
 export function isFreeRoom(roomId: string): boolean {
-  return roomId === LOBBY_ROOM || isStreetRoom(roomId) || isNestRoom(roomId);
+  return roomId === LOBBY_ROOM || roomId === NEW_MAP_LOBBY || isStreetRoom(roomId) || isNestRoom(roomId);
 }
 
 /** Inside the park, past the turnstiles: where "Leave the park" is offered. */

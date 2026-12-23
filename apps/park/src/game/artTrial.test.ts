@@ -1,8 +1,9 @@
 import { existsSync } from 'node:fs';
 import { join } from 'node:path';
 import { describe, expect, it, vi } from 'vitest';
+import { LOBBY3_ID } from '@owl-park/shared';
 import { ROOMS } from '../rooms';
-import { ART_TRIALS, DEFAULT_ART_TRIALS, HOLLOW_LIGHT, HOLLOW_PAINTS, TRIAL_DEPTH, artTrialFor, hidePaintedPieces, trialTint } from './artTrial';
+import { ART_TRIALS, DEFAULT_ART_TRIALS, HOLLOW_LIGHT, HOLLOW_PAINTS, TRIAL_DEPTH, artTrialFor, hidePaintedPieces, trialBeyond, trialBoxLabel, trialTint } from './artTrial';
 import { BOWL_DEPTH } from './bowlView';
 import { EDGE_DEPTH } from './edgeView';
 
@@ -26,11 +27,27 @@ describe('art trials (?art=hollow)', () => {
     for (const t of DEFAULT_ART_TRIALS) expect(Object.hasOwn(ART_TRIALS, t), t).toBe(true);
   });
 
-  it('paints rooms that exist, from a picture the build ships', () => {
+  it('paints rooms that exist, from a picture the build ships, or one that says it waits for its picture', () => {
     for (const t of Object.values(ART_TRIALS)) {
       expect(ROOMS[t.room], t.room).toBeDefined();
-      expect(existsSync(join(ART, `${t.key}.webp`)), t.key).toBe(true);
+      if (!t.untilArt) expect(existsSync(join(ART, `${t.key}.webp`)), t.key).toBe(true);
     }
+  });
+
+  it('paints the new lobby’s floor whole once its picture ships, its box over the room until then', () => {
+    const lobby = ART_TRIALS['lobby']!;
+    expect(lobby.room).toBe(LOBBY3_ID);
+    expect(lobby.key).toBe('m3-lobby-floor');
+    expect(lobby.untilArt).toBe(true);
+    for (const q of ['', `?room=${LOBBY3_ID}`]) expect(artTrialFor(q, LOBBY3_ID)?.key, q).toBe('m3-lobby-floor');
+    expect(artTrialFor('?art=old', LOBBY3_ID)).toBeNull();
+    // Its box names the picture and the size it is drawn at, the whole room.
+    expect(trialBoxLabel(lobby, ROOMS[LOBBY3_ID]!)).toBe('m3-lobby-floor  4800×2700');
+    // What shows past the room's edges is its picture's own only once the picture ships.
+    expect(trialBeyond('', LOBBY3_ID, () => false)).toBeNull();
+    expect(trialBeyond('', LOBBY3_ID, () => true)).toBe(lobby.beyond);
+    expect(trialBeyond('', 'm3-hall', () => true)).toBe(ART_TRIALS['hollow']!.beyond);
+    expect(trialBeyond('', 'hub', () => true)).toBeNull();
   });
 
   it('lies over the room’s drawn floor and wall, and under its roots, floor edge, pieces and owls', () => {
