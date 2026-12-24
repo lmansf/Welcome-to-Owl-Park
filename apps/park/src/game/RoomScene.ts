@@ -1285,8 +1285,10 @@ export class RoomScene extends Phaser.Scene {
         if (r && this.desk === desk) desk.show(r.month, r.shares);
       });
     }
-    // Seen from above, tall art an owl can stand behind goes see-through while the visitor's own owl is behind it (OP-346).
-    this.seeThrough = this.sideView() ? null : new SeeThrough(this, this.pieces.standing ?? []);
+    // Seen from above, tall art an owl can stand behind goes see-through while the visitor's own owl is behind it (OP-346),
+    // and so does a log or stump an owl walks up against from behind (OP-497).
+    const solidPerches = new Set((room.perches ?? []).filter((p) => p.solid).map((p) => p.id));
+    this.seeThrough = this.sideView() ? null : new SeeThrough(this, this.pieces.standing ?? [], solidPerches);
     this.setRealms(this.transport.kind === 'edge' ? this.realms : { open: [...GATED_ROOMS], portal: true, night: null });
     this.arcade = arcadeFor(room, {
       scene: this,

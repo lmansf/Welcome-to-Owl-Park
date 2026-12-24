@@ -4,7 +4,7 @@
  */
 import Phaser from 'phaser';
 import type { Rect, Vec2 } from '@owl-park/shared';
-import { SEE_THROUGH, hiddenBehind } from './seeThrough';
+import { SEE_THROUGH, goesSeeThrough, hiddenBehind } from './seeThrough';
 
 /**
  * Where in the room a picture's own drawing is (room px): its tap area where it has one hugging the
@@ -45,12 +45,17 @@ interface Tall {
 export class SeeThrough {
   private readonly tall: Tall[] = [];
 
-  /** `standing`: the room's art that stands among the owls, each with its foot as its depth (ambience.ts). */
+  /**
+   * `standing`: the room's art that stands among the owls, each with its foot as its depth (ambience.ts).
+   * `solidPerches`: the ids of the room's solid perches, whose art (named by the same id) counts however
+   * tall it is (goesSeeThrough, OP-497).
+   */
   constructor(
     private readonly scene: Phaser.Scene,
     standing: readonly Phaser.GameObjects.Image[],
+    solidPerches: ReadonlySet<string> = new Set(),
   ) {
-    for (const img of standing) if (img.displayHeight >= SEE_THROUGH.tall) this.tall.push({ img, full: img.alpha, faded: false, tween: null });
+    for (const img of standing) if (goesSeeThrough(img.displayHeight, img.name, solidPerches)) this.tall.push({ img, full: img.alpha, faded: false, tween: null });
   }
 
   /** One frame: where the visitor's own owl stands, and how high it is in the air. */
