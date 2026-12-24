@@ -43,8 +43,10 @@ export const START_SPOTS = {
  * painted (OP-478): a welcome, and where the start's two things to do are. Short, so each line fits the
  * board's face; plain words a young player reads at a glance.
  */
+// The glass realm's board sent owls east to a climb that is not open yet (OP-522); it points to the
+// trading nest instead until the new climb (OP-225) opens, when 'The climb is east.' goes back.
 export const START_NOTICES: Readonly<Record<string, readonly string[]>> = {
-  glass: ['Notices', 'Welcome, friend!', 'Prism has a job.', 'The climb is east.'],
+  glass: ['Notices', 'Welcome, friend!', 'Prism has a job.', 'Trade at the nest.'],
 };
 
 /** The vote spot, front and centre under the guardian: an owl standing in it may vote. */
