@@ -37,7 +37,8 @@ export const COURSE_WORDS = {
     },
     /** Where the walk first ends: what a fall does, by the course (a course with no line of its own says `fall`). */
     pit: {
-      canopy: 'Bramble sends you back to your checkpoint. Cross on the leaves.',
+      // Over the first bramble the footholds are a mossy rock and boughs, with no leaf in reach (OP-525).
+      canopy: 'Bramble sends you back to your checkpoint. Cross on the rock and the branches.',
       brush: 'Water sends you back to your checkpoint. Cross on the stones.',
       circuit: 'A fall to the street sends you back to your checkpoint. Cross on the signs.',
     } as Readonly<Record<string, string>>,
