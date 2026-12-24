@@ -1,6 +1,6 @@
 import type { Page } from '@playwright/test';
 import { expect, test } from './fixtures';
-import { openPark, state } from './helpers';
+import { openPark, state, toScreen } from './helpers';
 
 /**
  * The parkour courses (OP-224), in the test course's first act on the local transport: the dash
@@ -257,4 +257,52 @@ test.describe('a course while the park cannot connect (OP-405)', () => {
     await page.keyboard.up('ArrowRight');
     await expect.poll(async () => Math.abs((await state(page)).pos.x - door.x), { timeout: 5_000 }).toBeLessThan(2);
   });
+});
+
+/**
+ * On a narrow upright window the Next part chip lay over a course tip's words (OP-521): in the
+ * Updraft Canopy over the end of the bramble tip, and in Blackout Circuit over the end of the moves
+ * under the goal. A chip now keeps off the tip showing, so every tip reads in full with its chips.
+ */
+test.describe('a course tip reads in full beside the chips at the screen\'s edge (OP-521)', () => {
+  /** Whether any chip at the screen's edge lies over the tip showing now (CSS px). */
+  async function chipOverTip(page: Page): Promise<string> {
+    const s = await state(page);
+    if (!s.tipBox) return 'no tip';
+    const a = await toScreen(page, s.tipBox.left, s.tipBox.top);
+    const b = await toScreen(page, s.tipBox.right, s.tipBox.bottom);
+    const chips = await page.locator('#hud [data-hint]').evaluateAll((els) =>
+      els
+        .filter((e) => (e as HTMLElement).offsetParent !== null)
+        .map((e) => {
+          const r = e.getBoundingClientRect();
+          return { id: (e as HTMLElement).dataset['hint'] ?? '', left: r.left, top: r.top, right: r.right, bottom: r.bottom };
+        }),
+    );
+    const over = chips.filter((c) => c.left < b.x && c.right > a.x && c.top < b.y && c.bottom > a.y);
+    return over.length ? `chip ${over.map((c) => c.id).join(', ')} over the tip` : 'clear';
+  }
+
+  for (const size of [
+    { width: 500, height: 860 },
+    { width: 390, height: 844 },
+    { width: 360, height: 740 },
+  ]) {
+    test(`at ${size.width} wide, in the Updraft Canopy and Blackout Circuit`, async ({ page }) => {
+      test.slow(); // two courses and a walk
+      await page.setViewportSize(size);
+      await openPark(page, { room: 'canopy-1', spawn: 'from-gate', kit: '1' });
+      await expect.poll(async () => (await state(page)).tipShown, { timeout: 10_000 }).toContain('then reach the finish.');
+      await expect(page.locator('[data-hint="to-trunk"]')).toBeVisible();
+      await expect.poll(() => chipOverTip(page), { timeout: 5_000 }).toBe('clear');
+      await walkTo(page, 1000, 770);
+      await walkTo(page, 1960, 770);
+      await expect.poll(async () => (await state(page)).tipShown, { timeout: 10_000 }).toBe('Bramble sends you back to your checkpoint. Cross on the leaves.');
+      await expect.poll(() => chipOverTip(page), { timeout: 5_000 }).toBe('clear');
+
+      await openPark(page, { room: 'circuit-1', spawn: 'from-gate', kit: '1' });
+      await expect.poll(async () => (await state(page)).tipShown, { timeout: 10_000 }).toContain('then reach the finish.');
+      await expect.poll(() => chipOverTip(page), { timeout: 5_000 }).toBe('clear');
+    });
+  }
 });

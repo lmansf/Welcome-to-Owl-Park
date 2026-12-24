@@ -2252,6 +2252,9 @@ export class RoomScene extends Phaser.Scene {
     const sy = seen ? window.innerHeight / v.height : 0;
     const onScreen = (r: Rect): ScreenRect => ({ left: (r.x - v.x) * sx, top: (r.y - v.y) * sy, right: (r.x + r.w - v.x) * sx, bottom: (r.y + r.h - v.y) * sy });
     if (this.guardian && seen) out.push(...guardianBoxes().map(onScreen));
+    // The course tip showing now (OP-521): on a narrow screen the Next part chip lay over its words.
+    const tip = this.tips?.shownBox();
+    if (tip && seen) out.push(onScreen({ x: tip.left, y: tip.top, w: tip.right - tip.left, h: tip.bottom - tip.top }));
     const card = this.hud.cardsBox();
     if (!card) return out;
     out.push(card);
