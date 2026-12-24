@@ -1,5 +1,6 @@
 import type { Page } from '@playwright/test';
 import { expect, test } from './fixtures';
+import { COURSE_WORDS } from '../src/ui/courseWords';
 import { openPark, state, toScreen } from './helpers';
 
 /**
@@ -297,7 +298,7 @@ test.describe('a course tip reads in full beside the chips at the screen\'s edge
       await expect.poll(() => chipOverTip(page), { timeout: 5_000 }).toBe('clear');
       await walkTo(page, 1000, 770);
       await walkTo(page, 1960, 770);
-      await expect.poll(async () => (await state(page)).tipShown, { timeout: 10_000 }).toBe('Bramble sends you back to your checkpoint. Cross on the leaves.');
+      await expect.poll(async () => (await state(page)).tipShown, { timeout: 10_000 }).toBe(COURSE_WORDS.tips.pit['canopy']);
       await expect.poll(() => chipOverTip(page), { timeout: 5_000 }).toBe('clear');
 
       await openPark(page, { room: 'circuit-1', spawn: 'from-gate', kit: '1' });
