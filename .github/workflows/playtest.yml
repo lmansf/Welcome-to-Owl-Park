@@ -52,7 +52,8 @@ jobs:
 
   walk:
     name: Browser walk (${{ matrix.project }} ${{ matrix.shard }}/2)
-    runs-on: ubuntu-latest
+    # Pinned: Playwright 1.56 has no browser build for ubuntu-latest (26.04) yet, so the install step fails there.
+    runs-on: ubuntu-24.04
     timeout-minutes: 30
     strategy:
       fail-fast: false

@@ -288,7 +288,8 @@ jobs:
   e2e:
     name: Browser suite ${{ matrix.shard }}/20
     needs: build
-    runs-on: ubuntu-latest
+    # Pinned: Playwright 1.56 has no browser build for ubuntu-latest (26.04) yet, so the install step fails there.
+    runs-on: ubuntu-24.04
     # A shard runs a twentieth of the suite, about 13 minutes of tests one at a time (e2e/shard.mjs). Runners in late Nov 2026 took up to two and a half times their
     # measured time, so the limit leaves room for that.
     timeout-minutes: 30
