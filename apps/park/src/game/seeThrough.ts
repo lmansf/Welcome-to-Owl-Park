@@ -12,6 +12,17 @@ import type { Rect, Vec2 } from '@owl-park/shared';
 /** How see-through tall art goes, how quickly (ms), and how tall art must be drawn to count (room px; an owl is about 90). */
 export const SEE_THROUGH = { alpha: 0.35, ms: 160, tall: 170 } as const;
 
+/**
+ * Whether a piece of standing art goes see-through at all: tall art does, and so does the art of a
+ * solid perch whatever its height (OP-497). A log or a stump is a wall to an owl walking on the floor,
+ * so an owl walking straight at it from behind stops at its back edge, right where the art stands over
+ * it: the Great Hollow's logs, 120 px tall, hid the visitor's own owl down to its feet, and holding on
+ * toward them took it no further.
+ */
+export function goesSeeThrough(height: number, name: string, solidPerches: ReadonlySet<string>): boolean {
+  return height >= SEE_THROUGH.tall || solidPerches.has(name);
+}
+
 /** The owl's body over its feet, as far as being hidden goes (room px). */
 export const OWL_BODY = { w: 56, h: 88 } as const;
 
