@@ -147,14 +147,16 @@ export function accountCard(account: OwlAccount, protect: (button: HTMLElement) 
   const code = el('div', 'a-code');
   code.dataset['friendCode'] = account.friendCode;
   const big = el('strong', undefined, account.friendCode);
-  big.style.cssText = 'display:block;font-size:30px;letter-spacing:.2em;color:#FFD36A';
+  // In the Menu's own text colour (OP-520): the park's gold was for the old dark Menu, and on its cream card it all but vanished.
+  big.style.cssText = 'display:block;font-size:30px;letter-spacing:.2em;color:var(--m-text,#FFD36A)';
   code.append(big, el('p', 'mnote', ACCOUNT_WORDS.friendNote));
   const guard = el('div', 'a-guard');
   guard.dataset['protected'] = String(account.protected);
   if (account.protected) guard.appendChild(el('p', 'mnote', ACCOUNT_WORDS.protectedLine));
   else {
     guard.append(el('p', 'mnote', ACCOUNT_WORDS.unprotected), el('p', 'mnote', ACCOUNT_WORDS.unprotectedMore));
-    const b = el('button', 'ghost', ACCOUNT_WORDS.protect);
+    // A Menu button like the others (Retake the quiz, OP-520): the HUD's own ghost button drew dark slate, and the Menu's text on it was dark too.
+    const b = el('button', 'mbtn', ACCOUNT_WORDS.protect);
     b.dataset['protect'] = '';
     b.addEventListener('click', () => protect(b));
     guard.appendChild(b);
