@@ -34,8 +34,13 @@ import { ROOM_DOWN } from './roomDown';
 
 /** The realm whose portal opens the climb. */
 export const CLIMB_ROOM = 'glass';
-/** The approved phrase for a portal the keepers have not switched on. */
-export const PORTAL_OFF = 'Pardon Our Feathers';
+/**
+ * What Climb says at a portal the keepers have not switched on: the approved phrase, then in plain
+ * words that the climb is closed (OP-522), so a young player knows not to keep trying.
+ */
+export const PORTAL_OFF = 'Pardon Our Feathers: the climb is closed for now.';
+/** The portal's button while it is off (OP-522): it says so, rather than inviting a climb. */
+export const PORTAL_CLOSED_LABEL = 'Climb (closed for now)';
 
 /** What the climb needs of the room it is in. */
 export interface ClimbHost {

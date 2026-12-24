@@ -212,7 +212,7 @@ import { flagOn } from '../flags';
 import { LOOK_EMOTE } from './headTurn';
 import { addAmbience, addSetPieces, ensureFxTextures, type SetPieces } from './ambience';
 import { arcadeFor, type Arcade } from './arcade';
-import { PORTAL_OFF, climbFor, type Climb } from './climb';
+import { PORTAL_CLOSED_LABEL, PORTAL_OFF, climbFor, type Climb } from './climb';
 import { UpdraftLeaves } from './updraftLeaves';
 import { WindStreaks } from './windStreaks';
 import { BrushInk } from './brushInk';
@@ -3256,7 +3256,9 @@ export class RoomScene extends Phaser.Scene {
    * Decorate in the owl's own nest, then the nearest NPC, then interactables.
    */
   private actionsHere(spots: string[]): Action[] {
-    const out: Action[] = spots.map((id) => ({ id, label: this.interactions[id]!.label, run: () => this.interactions[id]?.run() }));
+    // The portal says it is closed on its own button while the keepers have it off (OP-522): no promise of a climb.
+    const label = (id: string) => (id === 'portal' && !this.realms.portal ? PORTAL_CLOSED_LABEL : this.interactions[id]!.label);
+    const out: Action[] = spots.map((id) => ({ id, label: label(id), run: () => this.interactions[id]?.run() }));
     if (this.nestMine && this.decor && !this.decorating) out.push({ id: 'decorate', label: NEST_WORDS.decorate, run: () => this.startDecorating() });
     const pos = this.me.pos;
     let nearest: NpcOwl | null = null;
