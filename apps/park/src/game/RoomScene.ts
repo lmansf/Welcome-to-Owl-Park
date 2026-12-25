@@ -5386,7 +5386,11 @@ export class RoomScene extends Phaser.Scene {
     const across = rowAcross({ w: width, h });
     this.rowCovered = across ? covered.bottom : 0;
     const frontUp = across && this.townViewed() ? { viewH: h / cam.zoom } : undefined;
-    const b = cameraBounds(this.room.size, covered, this.cfg.pixelRatio / cam.zoom, frontUp);
+    // In a course on such a screen the objective strip under the bar runs nearly the screen's width: the
+    // view rests high enough to bring the course's seals, bells, breakers and lost feathers out from under it (OP-529).
+    const clear = across && this.sideView() ? this.course?.keepClear() : null;
+    const keep = clear ? { ...clear, ground: groundOf(this.room), viewH: h / cam.zoom } : undefined;
+    const b = cameraBounds(this.room.size, covered, this.cfg.pixelRatio / cam.zoom, frontUp, keep);
     cam.setBounds(b.x, b.y, b.w, b.h);
     // A plaza (seen from above, taller than a screen): the owl stands lower on screen, the back of the room in view (hudInset.ts).
     cam.setFollowOffset(0, this.leadOver(h / cam.zoom));

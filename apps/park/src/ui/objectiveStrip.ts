@@ -11,6 +11,8 @@ import { COURSE_WORDS, clearTime } from './courseWords';
 export interface ObjectiveStrip {
   /** `clock`: when the run under way started (this page's clock, ms) and the course's gold time; null with no run. */
   show(kind: ObjectiveKind, parts: readonly string[], done: ReadonlySet<string>, feathers: number, clock?: RunClock | null): void;
+  /** Its foot on the screen (CSS px from the top), or null while it is not drawn (OP-529). */
+  bottom(): number | null;
   destroy(): void;
 }
 
@@ -83,6 +85,10 @@ export function createObjectiveStrip(parent: HTMLElement): ObjectiveStrip {
         tick();
         root.append(time);
       }
+    },
+    bottom() {
+      const r = root.getBoundingClientRect();
+      return r.height > 0 ? r.bottom : null;
     },
     destroy() {
       clearInterval(timer);

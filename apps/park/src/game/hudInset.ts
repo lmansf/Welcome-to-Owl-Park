@@ -36,15 +36,48 @@ export interface Bounds {
  * a room seen from above whose depth is all on screen rests with its front edge on the HUD's bottom row,
  * the row measured again whenever it changes size (an action button wrapping it onto two lines).
  */
-export function cameraBounds(size: { w: number; h: number }, covered: CoveredEdges, cssToWorld: number, frontUp?: { viewH: number }): Bounds {
+export function cameraBounds(
+  size: { w: number; h: number },
+  covered: CoveredEdges,
+  cssToWorld: number,
+  frontUp?: { viewH: number },
+  keep?: KeepClear,
+): Bounds {
   if (!(cssToWorld > 0)) return { x: 0, y: 0, w: size.w, h: size.h };
   const top = Math.max(0, covered.top) * cssToWorld;
   const bottom = Math.max(0, covered.bottom) * cssToWorld;
   const viewH = frontUp?.viewH ?? 0;
   // Bounds exactly the view's height hold the camera still up and down, the room's front on the row.
   if (bottom > 0 && viewH > 0 && viewH >= size.h - 0.5) return { x: 0, y: size.h + bottom - viewH, w: size.w, h: viewH };
-  return { x: 0, y: -top, w: size.w, h: size.h + top + bottom };
+  let foot = size.h + bottom;
+  if (keep && keep.viewH > 0) {
+    // As high as brings `keep.y` out under the strip, and no higher than keeps the ground line, and a
+    // little under it, above the bottom row; never lower than the view rests already.
+    const want = keep.y - keep.under * cssToWorld - KEEP_GAP;
+    const floor = keep.ground + GROUND_CLEAR + bottom - keep.viewH;
+    foot = Math.max(-top + keep.viewH, Math.min(foot, Math.max(want, floor) + keep.viewH));
+  }
+  return { x: 0, y: -top, w: size.w, h: foot + top };
 }
+
+/**
+ * What a course on a screen narrower than it is tall keeps out from under its objective strip (OP-529):
+ * the strip under the bar runs nearly the screen's width there, and a room seen from the side rested
+ * with its foot on the bottom row, so its top lay under the strip, and with it Brushstroke Bridges'
+ * first seal over the deck. `y`: the highest room y the room's seals, bells, breakers and lost feathers
+ * reach; `under`: the strip's foot (CSS px from the screen's top); `ground`: the room's ground line;
+ * `viewH`: the view's height (room px).
+ */
+export interface KeepClear {
+  y: number;
+  under: number;
+  ground: number;
+  viewH: number;
+}
+
+/** How far under the strip's foot a course's top piece stays, and how far under the ground line stays above the bottom row (room px). */
+export const KEEP_GAP = 8;
+export const GROUND_CLEAR = 60;
 
 /** Whether the HUD's bottom row runs right across a screen this size (CSS or game px): it is narrower than it is tall (OP-496). */
 export function rowAcross(screen: { w: number; h: number }): boolean {

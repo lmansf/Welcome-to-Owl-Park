@@ -2,7 +2,7 @@ import { describe, expect, it } from 'vitest';
 import { LANE_SPEED, ROOM_H, WALK_SPEED } from '@owl-park/shared';
 import { ROOMS } from '../rooms';
 import { ESCAPE_DOOR, interactablesIn } from '@owl-park/shared';
-import { FOLLOW_EASE, cameraBounds, coveredBy, followEaseAt, followLead, keptAbove, rowAcross } from './hudInset';
+import { FOLLOW_EASE, GROUND_CLEAR, KEEP_GAP, cameraBounds, coveredBy, followEaseAt, followLead, keptAbove, rowAcross } from './hudInset';
 import { restAt, townZoom } from './townView';
 
 describe('the HUD safe area (OP-278)', () => {
@@ -186,5 +186,39 @@ describe('the camera in a room taller than a screen (a plaza, Nov 8)', () => {
     // The faster the owl the nearer the camera keeps to it, and never past it.
     expect(followEaseAt(LANE_SPEED * 4)).toBeGreaterThan(lane);
     expect(followEaseAt(LANE_SPEED * 4)).toBeLessThan(1);
+  });
+});
+
+describe("a course on an upright screen keeps its pieces out from under the objective strip (OP-529)", () => {
+  // Brushstroke Bridges at 500x860 (pixel ratio 1): the room 900 tall at zoom 860/900, the bar's pills
+  // 46 px down, the strip's foot 93 px down, Menu, Emotes and Say 60 px up, the ground line at 770.
+  const room = { w: 4800, h: 900 };
+  const zoom = 860 / 900;
+  const css = 1 / zoom;
+  const viewH = 860 / zoom;
+  const covered = { top: 46, bottom: 60 };
+  const restTop = (b: { y: number; h: number }) => b.y + b.h - viewH;
+
+  it('the first seal over the deck, whose top is at 150, rests under the strip, not behind it', () => {
+    const before = cameraBounds(room, covered, css);
+    // As it was: the view's foot on the row, the room's top 63 px under the screen's, and the strip over 63 to 160.
+    expect(restTop(before) + 93 * css).toBeGreaterThan(150);
+    const b = cameraBounds(room, covered, css, undefined, { y: 150, under: 93, ground: 770, viewH });
+    expect(restTop(b) + 93 * css + KEEP_GAP).toBeLessThanOrEqual(150 + 0.01);
+    // The ground line and a little under it still above the row.
+    expect(restTop(b) + viewH - 60 * css).toBeGreaterThanOrEqual(770 + GROUND_CLEAR - 0.01);
+    // Nothing past the room's top shows: the view rests on the room.
+    expect(restTop(b)).toBeGreaterThanOrEqual(0);
+  });
+
+  it('a hanging bell higher up rests as high as keeps the ground line above the row, no higher', () => {
+    const b = cameraBounds(room, covered, css, undefined, { y: 64, under: 93, ground: 770, viewH });
+    expect(restTop(b) + viewH - 60 * css).toBeCloseTo(770 + GROUND_CLEAR, 5);
+    expect(b.y).toBe(-46 * css);
+  });
+
+  it('with its pieces clear of the strip already, the view rests where it did', () => {
+    const before = cameraBounds(room, covered, css);
+    expect(cameraBounds(room, covered, css, undefined, { y: 400, under: 93, ground: 770, viewH })).toEqual(before);
   });
 });
