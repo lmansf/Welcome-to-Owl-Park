@@ -181,10 +181,18 @@ export const atFront = (id: HallWay) => rimNormal(angleAt(wayS(id))).y > 0.7;
 /**
  * The grown-over ways that roots stand over: at the back and the two ends, over the knothole painted there.
  * At the front an owl sees the near wall's top, not its face, and a way there was only an opening in that top
- * (bowl gaps): grown over, the wall's top simply runs on unbroken (the trunk's door, Nov 21), with no roots to
- * stand up over the floor in front of it and no floor cut in round them.
+ * (bowl gaps): grown over, the wall's top simply runs on unbroken, with no roots to stand up over the floor in
+ * front of it and no floor cut in round them. The trunk's door is the one front way with roots (TRUNK_ROOTS).
  */
-export const HALL_ROOTED: readonly HallWay[] = HALL_GROWN.filter((id) => !atFront(id));
+export const HALL_ROOTED: readonly HallWay[] = HALL_GROWN.filter((id) => !atFront(id) || id === 'to-party');
+/**
+ * Except the trunk's door (OP-530): the hollow's painting (the park's artTrial.ts, repainted Nov 15, before
+ * the door grew over on Nov 21) paints it as an open, lit archway on the near wall's top, and an owl walked
+ * into it and nothing happened. Roots stand over the painted arch, their foot on its sill and big enough
+ * to fill its opening, the glow showing through them, and the floor is cut in round them as at the other
+ * grown-over ways.
+ */
+export const TRUNK_ROOTS = { dx: 9, dy: 80, scale: 1.5 } as const;
 /** Whether a way stands at one of the oval's two ends, the rim running up and down beside it. */
 const atEnd = (id: HallWay) => {
   const n = rimNormal(angleAt(wayS(id)));
@@ -332,7 +340,11 @@ const DOORS: DoorDef[] = [
 const PIECES: RoomPiece[] = HALL_WAYS.flatMap((id): RoomPiece[] => {
   const key = wayArt(id);
   // Grown over: the roots stand over the knothole painted there, their foot a little below its point on the rim
-  // (at the front the wall's top runs on over it instead, HALL_ROOTED).
+  // (at the front the wall's top runs on over it instead, HALL_ROOTED), but over the trunk's painted arch (TRUNK_ROOTS).
+  if (!key && id === 'to-party') {
+    const at = wayAt(id);
+    return [{ id: `${id}-grown`, key: GROWN_ART, x: at.x + TRUNK_ROOTS.dx, y: at.y + TRUNK_ROOTS.dy, scale: TRUNK_ROOTS.scale }];
+  }
   if (!key) return HALL_ROOTED.includes(id) ? [{ id: `${id}-grown`, key: GROWN_ART, ...grownFoot(id) }] : [];
   if (id === 'down') {
     const at = wayAt('down', HATCH_IN);
