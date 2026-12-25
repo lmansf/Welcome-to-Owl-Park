@@ -152,7 +152,7 @@ export interface ParkState {
     depth: number;
   } | null;
   /** The vote desk in the Great Hollow (OP-288): null in any other room. */
-  desk: { at: { x: number; y: number }; month: string | null; shares: Record<string, number> | null; lines: string[] } | null;
+  desk: { at: { x: number; y: number }; month: string | null; shares: Record<string, number> | null; lines: string[]; faded: boolean } | null;
   /** The sounds played for the visitor's own owl on this page, the newest last (OP-350). */
   sounds: string[];
   /** The side camera (OP-351): its lead (room px, to the right is positive), the height it holds and where it looks; null in a room seen from above. */
