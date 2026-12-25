@@ -1575,6 +1575,7 @@ export class RoomScene extends Phaser.Scene {
     // The guardian sorted for the owl first (OP-497): an owl it is drawn behind is not one it hides.
     this.guardian?.sortFor(this.me.pos);
     this.seeThrough?.frame(this.me.pos, this.flier.air.z);
+    this.desk?.frame(this.me.pos, this.flier.air.z);
     this.guardian?.frame(now, this.owlsSeen());
     this.frameGuardianCam(now);
     // On a touch screen the thumbstick goes quiet while the owl is under it (OP-349), and on every screen the
