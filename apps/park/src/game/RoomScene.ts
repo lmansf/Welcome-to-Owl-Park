@@ -2175,7 +2175,7 @@ export class RoomScene extends Phaser.Scene {
     const owlAt = `${Math.round(this.me.pos.x / 20)},${Math.round(this.me.pos.y / 20)},${goal ? `${Math.round(goal.x)},${Math.round(goal.y)}` : '-'}`;
     const signSeen = this.signFocused && this.doorSigns?.onScreen(this.signFocused) ? 1 : 0;
     const namedSeen = [...this.firstNamed].map((id) => (this.doorSigns?.onScreen(id) ? 1 : 0)).join('');
-    const keepOut = this.hintsKeepOut(v);
+    const keepOut = [...this.hintsKeepOut(v), ...this.owlKeepOut(v)];
     const keptKey = keepOut.map((r) => `${Math.round(r.left)},${Math.round(r.top)},${Math.round(r.right)},${Math.round(r.bottom)}`).join(';');
     const at = `${v.x},${v.y},${v.width},${v.height},${window.innerWidth},${window.innerHeight},${owlAt},${signSeen},${namedSeen},${keptKey}`;
     if (at === this.hintsFor.at && this.room.doors === this.hintsFor.doors) return;
@@ -5398,6 +5398,20 @@ export class RoomScene extends Phaser.Scene {
    * of its head or hat, and as wide as its body or two thirds of its height, whichever is more. Null
    * before it has one. What a course's tips keep off (OP-512).
    */
+  /**
+   * The visitor's own owl on the screen (CSS px), for the chips to keep off (OP-527): on an upright
+   * phone the arcade's chip at the Great Hollow's top edge lay over the owl arriving at the knothole.
+   * Rounded to 8 px so the chips are not laid again for every pixel the owl moves.
+   */
+  private owlKeepOut(v: Phaser.Geom.Rectangle): ScreenRect[] {
+    const owl = this.ownOwlBox();
+    if (!owl || !(v.width > 0 && v.height > 0)) return [];
+    const sx = window.innerWidth / v.width;
+    const sy = window.innerHeight / v.height;
+    const snap = (n: number) => Math.round(n / 8) * 8;
+    return [{ left: snap((owl.left - v.x) * sx), top: snap((owl.top - v.y) * sy), right: snap((owl.right - v.x) * sx), bottom: snap((owl.bottom - v.y) * sy) }];
+  }
+
   private ownOwlBox(): Box | null {
     if (!this.me) return null;
     const feet = this.me.y - this.me.flightHeight();

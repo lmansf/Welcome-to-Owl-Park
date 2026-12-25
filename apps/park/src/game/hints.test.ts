@@ -118,6 +118,19 @@ describe('chips keep off the stage quiz (OP-435)', () => {
     expect(meets(chipBox(p!, phone.w), across)).toBe(false);
   });
 
+  it('on an upright phone, the arcade chip keeps off the owl when the owl is kept out (OP-527)', () => {
+    const phone: ScreenBox = { w: 500, h: 860, top: 64, bottom: 160, side: 30 };
+    const v: ViewRect = { x: 1000, y: 1000, w: 500, h: 860 };
+    const reach = chipReach('Down to Neon Roost, the arcade');
+    // The arcade's doorway off the top of the view, in line with the owl, which stands just under the top edge.
+    const target = { id: 'down', x: 1250, y: 500, reach };
+    const [natural] = placeHints([target], v, phone);
+    const owl: ScreenRect = { left: natural!.x - 30, top: natural!.y - 20, right: natural!.x + 30, bottom: natural!.y + 60 };
+    expect(meets(chipBox({ ...natural!, reach }, phone.w), owl)).toBe(true);
+    const [p] = placeHints([target], v, phone, 52, [owl]);
+    expect(meets(chipBox({ ...p!, reach }, phone.w), owl)).toBe(false);
+  });
+
   it('with nothing to keep off, every chip is where it always was', () => {
     const ts = [
       { id: 'a', x: 4000, y: 200 },
