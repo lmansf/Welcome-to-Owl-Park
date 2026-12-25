@@ -44,7 +44,7 @@ export interface ParkState {
   dash: { holds: boolean; spent: boolean; dashes: number };
   wind: { currents: number; rides: number };
   /** In a parkour course: the course as the room has it for this owl, and the falls and finishes this page had answered. */
-  course: { course: string; act: number; run: { ms: number; parts: string[]; bench: string | null; practice?: true } | null; feathers: string[]; shortcuts: string[]; cleared: boolean; bestMs: number | null; falls: number; finishes: number } | null;
+  course: { course: string; act: number; run: { ms: number; parts: string[]; bench: string | null; practice?: true } | null; feathers: string[]; shortcuts: string[]; cleared: boolean; bestMs: number | null; falls: number; finishes: number; pieces: Array<{ id: string; left: number; top: number; right: number; bottom: number }> } | null;
   pos: { x: number; y: number };
   /** The depth the visitor's own owl is drawn at among the room's art and owls (OP-497). */
   depth: number;
