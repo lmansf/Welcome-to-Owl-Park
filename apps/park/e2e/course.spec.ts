@@ -289,8 +289,8 @@ test.describe('a course tip reads in full beside the chips at the screen\'s edge
     { width: 390, height: 844 },
     { width: 360, height: 740 },
   ]) {
-    test(`at ${size.width} wide, in the Updraft Canopy and Blackout Circuit`, async ({ page }) => {
-      test.slow(); // two courses and a walk
+    test(`at ${size.width} wide, in all three courses`, async ({ page }) => {
+      test.slow(); // three courses and a walk
       await page.setViewportSize(size);
       await openPark(page, { room: 'canopy-1', spawn: 'from-gate', kit: '1' });
       await expect.poll(async () => (await state(page)).tipShown, { timeout: 10_000 }).toContain('then reach the finish.');
@@ -302,6 +302,11 @@ test.describe('a course tip reads in full beside the chips at the screen\'s edge
       await expect.poll(() => chipOverTip(page), { timeout: 5_000 }).toBe('clear');
 
       await openPark(page, { room: 'circuit-1', spawn: 'from-gate', kit: '1' });
+      await expect.poll(async () => (await state(page)).tipShown, { timeout: 10_000 }).toContain('then reach the finish.');
+      await expect.poll(() => chipOverTip(page), { timeout: 5_000 }).toBe('clear');
+
+      // Brushstroke Bridges too (the QA walk's note on OP-521, Dec 24).
+      await openPark(page, { room: 'brush-1', spawn: 'from-gate', kit: '1' });
       await expect.poll(async () => (await state(page)).tipShown, { timeout: 10_000 }).toContain('then reach the finish.');
       await expect.poll(() => chipOverTip(page), { timeout: 5_000 }).toBe('clear');
     });
