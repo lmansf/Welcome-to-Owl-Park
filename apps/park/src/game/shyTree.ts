@@ -38,7 +38,7 @@ export const HANDS = {
   /** Thrown up: found! */
   up: { x: 128, y: -58, turn: 38 },
   /** On its cheeks, laughing. */
-  cheeks: { x: 82, y: 66, turn: 26 },
+  cheeks: { x: 104, y: 74, turn: 32 },
 } as const satisfies Record<string, Hand>;
 
 export const SHY = {
