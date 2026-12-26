@@ -30,7 +30,8 @@ function flyingLeaf(scene: Phaser.Scene): string {
 
 /**
  * A pile of fallen leaves drawn from leaf shapes (no painted art): flopping into it throws the
- * leaves up in a poof of smoke and the pile is gone for everyone until it blows back together.
+ * leaves up in a poof of smoke and the pile is gone for everyone until it blows back together. A room that
+ * paints its pile (the new lobby's, lobbyView.ts) hands its picture over as `painted`, and that is the pile.
  */
 export class LeafPile {
   private readonly root: Phaser.GameObjects.Container;
@@ -42,8 +43,13 @@ export class LeafPile {
   constructor(
     private readonly scene: Phaser.Scene,
     readonly def: InteractableDef,
+    painted?: Phaser.GameObjects.Image | null,
   ) {
     const { x, y } = def.pos;
+    if (painted) {
+      this.root = scene.add.container(x, y, [painted.setPosition(painted.x - x, painted.y - y)]).setDepth(painted.depth);
+      return;
+    }
     // A pile up on a perch (OP-084) is drawn that much higher, and sorts with the owls by its spot on the plan.
     const lift = def.top ?? 0;
     const rnd = seeded(def.id);

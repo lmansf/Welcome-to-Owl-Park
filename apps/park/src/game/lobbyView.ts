@@ -21,6 +21,7 @@ import { symbolTexture } from './symbols';
 
 /** What shows past the lobby's edges while a camera is drawn back past them: the dark its painting ends in. */
 export const LOBBY3_BEYOND = '#050d1c';
+const FOOT_DARK = 0x050d1c;
 
 /** Depths: behind the ground (the room's tiles, -1), just over it, and over every owl (as a room's overlay). */
 const DEPTH = { far: -1.2, dark: -0.95, welcome: -0.7, motes: LOBBY3_H + 80, near: LOBBY3_H + 100 } as const;
@@ -30,9 +31,13 @@ const STRIPS = 12;
 const CANVAS_STRIPS = 60;
 /** The colour map's cells: one a hundred room px. */
 const CELL = 100;
-/** The welcome's size on the grass (room px). */
-const WELCOME = { w: 560, h: 330 } as const;
+/** The welcome's size on the grass, and its middle (room px): inside the ring, clear of the roots along its front. */
+const WELCOME = { x: 2400, y: 1642, w: 540, h: 262 } as const;
 const GOLD = 0xffce70;
+/** The rising air's light here: the tunnel's gold, and fainter than the moon's over a dark floor. */
+export const LOBBY3_RISING = { tint: 0xffdf9a, shaft: 0.6 } as const;
+/** The foot of the painting eases into the dark past it, this deep (room px), in this many steps. */
+const FOOT = { depth: 260, steps: 13 } as const;
 
 export interface LitOwl {
   /** Where it stands (room px). */
@@ -52,6 +57,8 @@ export class LobbyView {
   private readonly strips: Array<{ img: Phaser.GameObjects.Image; top: number; bottom: number }> = [];
   private readonly lit: GroundColours[];
   private readonly unlit: GroundColours[];
+  /** The painted leaf pile, for the room's own pile to throw up and gather again (LeafPile.ts). */
+  leaves: Phaser.GameObjects.Image | null = null;
   private welcome: Phaser.GameObjects.Image[] = [];
   private welcomeFor = '';
   /** No WebGL on this device: no tints, and no picture fading down its height. */
@@ -88,11 +95,15 @@ export class LobbyView {
     }
     for (const p of LOBBY3_PIECES) {
       if (!p.cutOut || !has(lobbyArt(p.id))) continue;
-      add(p.rect.x, p.rect.y, lobbyArt(p.id), p.lay === 'flat' ? FLAT_PIECE_DEPTH : p.rect.y + p.cutOut.foot)
+      const img = add(p.rect.x, p.rect.y, lobbyArt(p.id), p.lay === 'flat' ? FLAT_PIECE_DEPTH : p.rect.y + p.cutOut.foot)
         .setOrigin(0)
         .setDisplaySize(p.rect.w, p.rect.h)
         .setName(p.id);
+      if (p.id === 'leaves') this.leaves = img;
     }
+    // Past the painting's foot (the camera shows a little of it over the buttons) there is only the dark, not the far forest.
+    const foot = scene.add.graphics().setDepth(DEPTH.dark + 0.01).fillStyle(FOOT_DARK, 1).fillRect(-2000, LOBBY3_H, LOBBY3_W + 4000, 2000);
+    for (let i = 0; i < FOOT.steps; i++) foot.fillStyle(FOOT_DARK, 0.13).fillRect(0, LOBBY3_H - (FOOT.depth * (FOOT.steps - i)) / FOOT.steps, LOBBY3_W, (FOOT.depth * (FOOT.steps - i)) / FOOT.steps);
     if (!this.wasOn && has(LOBBY3_LAYERS.dark)) this.layDark();
     const cells = (key: string, rect: { x: number; y: number; w: number; h: number }) => this.colours(key, rect);
     this.lit = LOBBY3_GROUND.flatMap((t) => cells(t.key, { x: t.x, y: t.y, w: ROOM_W, h: ROOM_H }));
@@ -206,6 +217,11 @@ export class LobbyView {
     return this.landedAt === null ? -1 : now - this.landedAt;
   }
 
+  /** Whether the light has come as far as height `y` of the room. */
+  reached(y: number, now: number): boolean {
+    return litAt(y, this.since(now), this.opts.calm()) > 0.6;
+  }
+
   frame(now: number, owls: readonly LitOwl[]): void {
     const calm = this.opts.calm();
     const since = this.since(now);
@@ -246,10 +262,9 @@ export class LobbyView {
       const key = welcomeTexture(this.scene, species) ?? welcomeTexture(this.scene, DEFAULT_SPECIES);
       if (!key) return;
       for (const img of this.welcome) img.destroy();
-      const c = rectCenter(lobbyPiece('arrival').rect);
       // Two of the one picture: gold laid over the grass, thin enough to leave the blades showing, and a little added light so it glows.
-      const lay = (blend: Phaser.BlendModes) => this.scene.add.image(c.x, c.y, key).setDisplaySize(WELCOME.w, WELCOME.h).setBlendMode(blend).setDepth(DEPTH.welcome);
-      const halo = this.scene.add.image(c.x, c.y, this.coloured('fx-glow', GOLD)).setTint(GOLD).setBlendMode(Phaser.BlendModes.ADD).setDepth(DEPTH.welcome);
+      const lay = (blend: Phaser.BlendModes) => this.scene.add.image(WELCOME.x, WELCOME.y, key).setDisplaySize(WELCOME.w, WELCOME.h).setBlendMode(blend).setDepth(DEPTH.welcome);
+      const halo = this.scene.add.image(WELCOME.x, WELCOME.y, this.coloured('fx-glow', GOLD)).setTint(GOLD).setBlendMode(Phaser.BlendModes.ADD).setDepth(DEPTH.welcome);
       halo.setDisplaySize(WELCOME.w * 1.5, WELCOME.h * 1.5);
       this.welcome = [halo, lay(Phaser.BlendModes.NORMAL), lay(Phaser.BlendModes.ADD)];
       this.welcomeFor = species;

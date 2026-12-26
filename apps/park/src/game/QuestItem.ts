@@ -152,17 +152,19 @@ const MOONLIGHT = 0xbfe4ff;
  * owner's rule), so it is only the rising air's light now, with nothing to press.
  */
 export class RisingLight {
-  private readonly parts: Phaser.GameObjects.GameObject[] = [];
+  private readonly parts: Array<Phaser.GameObjects.Image | Phaser.GameObjects.Particles.ParticleEmitter> = [];
 
   constructor(
     private readonly scene: Phaser.Scene,
-    pos: Vec2,
+    readonly pos: Vec2,
+    /** Its colour, and how strong its shaft is: the moon's, unless the room lights it (the new lobby, by the light from its tunnel). */
+    { tint = MOONLIGHT, shaft: strong = 1 }: { tint?: number; shaft?: number } = {},
   ) {
     const { x, y } = pos;
     const depth = y;
-    const pool = scene.add.image(x, y, 'fx-glow').setTint(MOONLIGHT).setScale(0.6, 0.2).setAlpha(0.22).setBlendMode(Phaser.BlendModes.ADD).setDepth(depth - 3);
-    const shaft = scene.add.image(x, y - 260, 'fx-glow').setTint(MOONLIGHT).setScale(0.45, 2.2).setAlpha(0.16).setBlendMode(Phaser.BlendModes.ADD).setDepth(depth - 4);
-    scene.tweens.add({ targets: shaft, alpha: 0.26, duration: 2600, yoyo: true, repeat: -1, ease: 'Sine.easeInOut' });
+    const pool = scene.add.image(x, y, 'fx-glow').setTint(tint).setScale(0.6, 0.2).setAlpha(0.22 * strong).setBlendMode(Phaser.BlendModes.ADD).setDepth(depth - 3);
+    const shaft = scene.add.image(x, y - 260, 'fx-glow').setTint(tint).setScale(0.45, 2.2).setAlpha(0.16 * strong).setBlendMode(Phaser.BlendModes.ADD).setDepth(depth - 4);
+    scene.tweens.add({ targets: shaft, alpha: 0.26 * strong, duration: 2600, yoyo: true, repeat: -1, ease: 'Sine.easeInOut' });
     const motes = scene.add
       .particles(x, y - 10, symbolTexture(scene, 'dot'), {
         speedY: { min: -40, max: -18 },
@@ -170,13 +172,18 @@ export class RisingLight {
         lifespan: { min: 2200, max: 3400 },
         scale: { start: 0.18, end: 0 },
         alpha: { start: 0.9, end: 0 },
-        tint: [MOONLIGHT, 0xffffff],
+        tint: [tint, 0xffffff],
         blendMode: Phaser.BlendModes.ADD,
         frequency: 380,
         emitZone: { type: 'random', source: new Phaser.Geom.Rectangle(-45, -20, 90, 30) } as Phaser.Types.GameObjects.Particles.EmitZoneData,
       })
       .setDepth(depth + 2);
     this.parts.push(pool, shaft, motes);
+  }
+
+  /** Shown, or not yet: the new lobby's waits for the light to reach it. */
+  setShown(shown: boolean): void {
+    for (const p of this.parts) p.setVisible(shown);
   }
 
   destroy(): void {

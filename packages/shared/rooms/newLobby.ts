@@ -55,8 +55,8 @@ const air = lobbyPiece('rising-air').rect;
 const BEFORE_GATE: Vec2 = { x: gate.x + gate.w / 2, y: LOBBY3_BACK + 240 };
 
 const SPAWNS: Record<string, Vec2> = {
-  // Every owl lands in the middle of the arrival's ring of roots.
-  default: rectCenter(arrival),
+  // Every owl lands in the arrival's ring of roots, a little to the front of its middle: the light in its own shape lies behind it.
+  default: { x: arrival.x + arrival.w / 2, y: arrival.y + arrival.h / 2 + 50 },
   // An owl that came to look around (the old lobby's first-look, OP-363): in the ring too, beside the rising air and outside it.
   'first-look': { x: arrival.x + arrival.w / 2 + 180, y: arrival.y + 170 },
   // Back out of the Great Hollow by the gate, and an owl that left the park (C43): in front of the gate.

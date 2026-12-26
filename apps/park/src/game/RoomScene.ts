@@ -271,7 +271,7 @@ import { drawWalkFloor } from './walkFloor';
 import { BOWL_BEYOND, BOWL_SHADOW, drawBowl } from './bowlView';
 import { artTrialFor, drawArtTrial, hidePaintedPieces, trialBeyond } from './artTrial';
 import { onCanvas } from './canvasTint';
-import { LOBBY3_BEYOND, LobbyView, isPaintedLobby } from './lobbyView';
+import { LOBBY3_BEYOND, LOBBY3_RISING, LobbyView, isPaintedLobby } from './lobbyView';
 import { drawEdges } from './edgeView';
 import { drawSkirts } from './plazaSkirt';
 import { setVignette } from './vignette';
@@ -1637,6 +1637,7 @@ export class RoomScene extends Phaser.Scene {
       // On the Canvas renderer a light is baked into copies of an owl's layers (Owl.setLight): the visitor's own owl only.
       const others = onCanvas(this) ? [] : [...this.peers.values(), ...[...this.npcs.values()].map((n) => n.owl)];
       this.lobbyView.frame(now, [this.me, ...others]);
+      for (const l of this.risingLights) l.setShown(this.lobbyView.reached(l.pos.y, now));
     }
     this.bubbles?.tick(now);
     this.fitOverlay?.draw();
@@ -3230,14 +3231,14 @@ export class RoomScene extends Phaser.Scene {
     const scale = itemScale(this.cfg.pixelRatio);
     for (const def of npcsIn(this.room.id, walkingMap())) this.npcs.set(def.id, new NpcOwl(this, def, scale, (npc, pointer, event) => this.onNpcTap(npc, pointer, event)));
     for (const def of interactablesIn(this.room.id)) {
-      if (def.kind === 'leaf-pile') this.piles.set(def.id, new LeafPile(this, def));
+      if (def.kind === 'leaf-pile') this.piles.set(def.id, new LeafPile(this, def, this.lobbyView?.leaves));
       else if (FLOOR_KINDS.has(def.kind)) {
         const thing = new FloorThing(this, def);
         this.things.set(def.id, thing);
         if (KIND_RULES[def.kind].shared) this.piles.set(def.id, thing);
       } else this.glows.set(def.id, new SpotGlow(this, def));
     }
-    for (const t of this.room.thermals ?? []) this.risingLights.push(new RisingLight(this, t.pos));
+    for (const t of this.room.thermals ?? []) this.risingLights.push(new RisingLight(this, t.pos, this.lobbyView ? LOBBY3_RISING : undefined));
   }
 
   /** Tapping an NPC owl: talk now if close enough, otherwise walk up and talk on arrival. */

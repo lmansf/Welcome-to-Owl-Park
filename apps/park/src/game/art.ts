@@ -14,6 +14,7 @@ import { GAME_ART } from '../arcade/paint';
 import type { ParkConfig } from '../config';
 import { COURSES, ROOMS, TREE_GROUND, roomFor } from '../rooms';
 import { DENSE_SCALE, FLIGHT_LAYERS, OWL_LAYERS, SPECIES_FLIGHT_LAYERS, SPECIES_LAYERS, isFlightLayer, isSpeciesLayer, rasterCandidates, rasterNames, roomScaleCap } from './artFiles';
+import { flagOn } from '../flags';
 import { ART_BYTES, PUBLISHED_ART, versioned } from './publishedArt';
 import { drawKitOps } from './kitView';
 import { loadSvgTexture } from './svgLoader';
@@ -45,9 +46,18 @@ export function useSkinTrial(name: string | null): void {
   setTrialBackdropVeil(!!name);
 }
 
-/** The key whose files a key's art loads from: a skin trial's when this page draws one for it, else kitFilesOf's. */
+/** The painted owls, behind the `nonests` flag with the lobby they were painted for: `painted-<layer>` in place of each owl layer. */
+const paintedOwls = flagOn('nonests');
+
+/** A painted owl's file for one of the owls' layers, on a page with the painted owls and where the build ships it; else null. */
+export function paintedOwlFiles(key: string, on: boolean = paintedOwls, published: ReadonlyMap<string, string> = PUBLISHED_ART): string | null {
+  const painted = `painted-${key}`;
+  return on && key.startsWith('owl-') && published.has(`${painted}.webp`) ? painted : null;
+}
+
+/** The key whose files a key's art loads from: a painted owl's or a skin trial's when this page draws one for it, else kitFilesOf's. */
 function filesOf(key: string, published: ReadonlyMap<string, string> = PUBLISHED_ART): string {
-  return trialFilesOf(key, skin, published) ?? kitFilesOf(key);
+  return paintedOwlFiles(key, paintedOwls, published) ?? trialFilesOf(key, skin, published) ?? kitFilesOf(key);
 }
 
 /**
