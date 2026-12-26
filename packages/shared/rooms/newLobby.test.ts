@@ -56,6 +56,8 @@ describe('the new lobby (m3-lobby, the New Year’s plan)', () => {
   it('has floor for a crowd of 80 more than twice over, inside the painted roots', () => {
     expect(room.walkable).toHaveLength(1);
     expect(area(room.walkable[0]!)).toBeGreaterThan(2.5 * 80 * OWL_ROOM_PX2);
+    // By the strict count too: each owl (100 x 120) with an owl's width of floor to itself.
+    expect(area(room.walkable[0]!)).toBeGreaterThan(80 * 200 * 240);
     expect(area(LOBBY3_FLOOR)).toBe(area(room.walkable[0]!));
   });
 

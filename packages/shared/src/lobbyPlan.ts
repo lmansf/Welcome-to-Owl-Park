@@ -27,7 +27,7 @@ export const LOBBY3_H = 2700;
 /** Where the floor stops at the back: inside the gate's tunnel, before its light. */
 export const LOBBY3_BACK = 620;
 /** Where the floor stops along the front (the way out runs on past it). */
-export const LOBBY3_FRONT = 2620;
+export const LOBBY3_FRONT = 2690;
 
 /**
  * The floor owls walk on, measured off the painting: the grass and the path, the edge running along the
@@ -53,26 +53,26 @@ export const LOBBY3_FLOOR: readonly Vec2[] = [
   { x: 3950, y: 1400 },
   { x: 3790, y: 1500 },
   { x: 4010, y: 1460 },
-  { x: 4200, y: 1450 },
-  { x: 4320, y: 1520 },
+  { x: 4205, y: 1440 },
+  { x: 4335, y: 1520 },
   // Down the great root that closes the clearing on the east.
-  { x: 4280, y: 1720 },
-  { x: 4200, y: 1900 },
-  { x: 4070, y: 2040 },
-  { x: 3880, y: 2130 },
+  { x: 4300, y: 1720 },
+  { x: 4215, y: 1905 },
+  { x: 4085, y: 2050 },
+  { x: 3890, y: 2145 },
   { x: 3690, y: 2210 },
-  { x: 3590, y: 2340 },
-  { x: 3480, y: 2490 },
-  { x: 3380, y: LOBBY3_FRONT },
+  { x: 3630, y: 2335 },
+  { x: 3540, y: 2490 },
+  { x: 3450, y: LOBBY3_FRONT },
   // The front, and up the west roots.
-  { x: 1700, y: LOBBY3_FRONT },
+  { x: 1690, y: LOBBY3_FRONT },
   { x: 1520, y: 2450 },
   { x: 1400, y: 2340 },
-  { x: 1220, y: 2260 },
+  { x: 1210, y: 2265 },
   { x: 1140, y: 2160 },
   { x: 990, y: 2040 },
-  { x: 850, y: 1940 },
-  { x: 760, y: 1830 },
+  { x: 838, y: 1945 },
+  { x: 745, y: 1828 },
   // The pool's shore: under its front root, round its stones.
   { x: 900, y: 1790 },
   { x: 1060, y: 1760 },
@@ -126,6 +126,25 @@ export const LOBBY3_GROUND: readonly RoomTile[] = [0, 1, 2].flatMap((row) => [0,
  */
 export const LOBBY3_LAYERS = { far: lobbyArt('far'), near: lobbyArt('near'), dark: lobbyArt('dark') } as const;
 export const LOBBY3_DARK: Rect = { x: 1500, y: 150, w: 1800, h: 1800 };
+
+/**
+ * The windows' views: each a picture of its own behind its opening in the ground (`x`, `y`, `w`, `h`, room px),
+ * bigger than it by LOBBY3_VIEW_MARGIN on every side, so it can slide a little as an owl walks past.
+ */
+export const LOBBY3_VIEW_MARGIN = 26;
+export const LOBBY3_VIEWS: ReadonlyArray<{ key: string; rect: Rect }> = [
+  { key: lobbyArt('view-meadow'), rect: { x: 712, y: 644, w: 444, h: 241 } },
+  { key: lobbyArt('view-autumn'), rect: { x: 1221, y: 235, w: 455, h: 273 } },
+  { key: lobbyArt('view-hills'), rect: { x: 1479, y: 551, w: 247, h: 232 } },
+  { key: lobbyArt('view-sea'), rect: { x: 3801, y: 876, w: 340, h: 317 } },
+];
+
+/** The two knots either side of the gate that are the tree's eyes (apps/park shyTree.ts): where they are, and a frame of their picture's size. */
+export const LOBBY3_EYE_FRAME = 232;
+export const LOBBY3_EYES: ReadonlyArray<{ key: string; pos: Vec2 }> = [
+  { key: lobbyArt('shy-left'), pos: { x: 1905, y: 318 } },
+  { key: lobbyArt('shy-right'), pos: { x: 2893, y: 306 } },
+];
 
 const at = (id: string, x: number, y: number, w: number, h: number, lay: LobbyPieceLay = 'stands', cutOut?: { foot: number }): LobbyPiece => ({ id, rect: { x, y, w, h }, lay, ...(cutOut ? { cutOut } : {}) });
 

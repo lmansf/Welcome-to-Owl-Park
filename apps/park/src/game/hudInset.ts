@@ -94,9 +94,9 @@ export function coveredBy(rects: ReadonlyArray<{ top: number; bottom: number; wi
  * TODO-DOCS (OP-396): docs/ARCHITECTURE.md's camera notes say where the camera rests: above the owl
  * in a plaza, on it in the Great Hollow, and back at rest after anything that had it (RoomScene's followOwl).
  */
-export function followLead(roomH: number, sideView: boolean, viewH: number, screenH: number, allRound = false): number {
+export function followLead(roomH: number, sideView: boolean, viewH: number, screenH: number, allRound = false, share: number = FOLLOW_LEAD): number {
   if (sideView || allRound || roomH <= screenH || !(viewH > 0)) return 0;
-  return Math.round(viewH * FOLLOW_LEAD);
+  return Math.round(viewH * share);
 }
 
 /** The share of the view the camera centres above the owl in a tall room seen from above. */

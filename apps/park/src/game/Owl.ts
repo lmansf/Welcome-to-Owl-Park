@@ -716,6 +716,11 @@ export class Owl extends Phaser.GameObjects.Container implements FxHost, EmoteHo
     });
   }
 
+  /** Its head is turned right round to its back (the look around, OP-289). */
+  get lookingBack(): boolean {
+    return this.headFrame === 'back';
+  }
+
   facing(): 1 | -1 {
     return this.dir;
   }

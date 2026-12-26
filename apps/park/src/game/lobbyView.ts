@@ -7,16 +7,19 @@
  * - The light the tree left on (lobbyLight.ts): the tunnel and the path are dark until the visitor's own
  *   owl lands in the ring, then their light runs down to it and lies on the grass in that owl's own shape.
  * - Every owl in the room drawn in the light of the ground it stands on.
+ * - The views in the windows, each a little way behind its opening, so they slide as an owl walks past.
+ * - The tree's own two eyes (shyTree.ts), which peek at the visitor's owl from behind its back.
  * - The log, the leaves and the nest, cut out so an owl can walk behind them (or, the leaves, over them).
  *
  * In calm motion the light only comes up, and the leaves and specks in the air are left out.
  */
 import Phaser from 'phaser';
-import { DEFAULT_SPECIES, LOBBY3_DARK, LOBBY3_GROUND, LOBBY3_H, LOBBY3_ID, LOBBY3_LAYERS, LOBBY3_PIECES, LOBBY3_W, ROOM_H, ROOM_W, lobbyArt, lobbyPiece, rectCenter, type OwlLook, type Vec2, speciesOf } from '@owl-park/shared';
+import { DEFAULT_SPECIES, LOBBY3_DARK, LOBBY3_EYES, LOBBY3_EYE_FRAME, LOBBY3_GROUND, LOBBY3_H, LOBBY3_ID, LOBBY3_LAYERS, LOBBY3_PIECES, LOBBY3_VIEWS, LOBBY3_VIEW_MARGIN, LOBBY3_W, ROOM_H, ROOM_W, lobbyArt, lobbyPiece, rectCenter, type OwlLook, type Vec2, speciesOf } from '@owl-park/shared';
 import { OWL_H, OWL_W, SPECIES_FLIGHT_LAYERS, WING_H, WING_W } from './art';
 import { FLAT_PIECE_DEPTH } from './ambience';
 import { FAR_RATE, GroundColours, NEAR_RATE, allLit, farSize, fernHalf, layerCentre, lightOn, lightTint, litAt, welcomeAt } from './lobbyLight';
 import { hexOf, onCanvas, tintedTexture } from './canvasTint';
+import { SHY_SHEET, ShyTree, treeKnows, treeMeets } from './shyTree';
 import { symbolTexture } from './symbols';
 
 /** What shows past the lobby's edges while a camera is drawn back past them: the dark its painting ends in. */
@@ -24,7 +27,7 @@ export const LOBBY3_BEYOND = '#050d1c';
 const FOOT_DARK = 0x050d1c;
 
 /** Depths: behind the ground (the room's tiles, -1), just over it, and over every owl (as a room's overlay). */
-const DEPTH = { far: -1.2, dark: -0.95, welcome: -0.7, motes: LOBBY3_H + 80, near: LOBBY3_H + 100 } as const;
+const DEPTH = { far: -1.2, view: -1.1, dark: -0.95, eyes: -0.9, welcome: -0.7, motes: LOBBY3_H + 80, near: LOBBY3_H + 100 } as const;
 /** The dark layer is drawn in this many strips, each fading down its own height, so the light's front runs smoothly over it. */
 const STRIPS = 12;
 /** The Canvas renderer draws a picture in one strength all over, so there the strips are thinner and each takes its middle's. */
@@ -38,6 +41,18 @@ const GOLD = 0xffce70;
 export const LOBBY3_RISING = { tint: 0xffdf9a, shaft: 0.6 } as const;
 /** The foot of the painting eases into the dark past it, this deep (room px), in this many steps. */
 const FOOT = { depth: 260, steps: 13 } as const;
+
+/** How far a window's view slides for a room px the camera moves past it. */
+const VIEW_SLIDE = 0.024;
+
+/** This device's store, or none where the page may not have one. */
+function store(): Storage | null {
+  try {
+    return localStorage;
+  } catch {
+    return null;
+  }
+}
 
 export interface LitOwl {
   /** Where it stands (room px). */
@@ -59,6 +74,12 @@ export class LobbyView {
   private readonly unlit: GroundColours[];
   /** The painted leaf pile, for the room's own pile to throw up and gather again (LeafPile.ts). */
   leaves: Phaser.GameObjects.Image | null = null;
+  private readonly views: Array<{ img: Phaser.GameObjects.Image; x: number; y: number }> = [];
+  private readonly eyes: Phaser.GameObjects.Image[] = [];
+  private readonly tree: ShyTree;
+  /** Where the visitor's own owl was, for how fast it goes up or down the room. */
+  private last: { at: number; y: number; vy: number } | null = null;
+  private fittedFor = '';
   private welcome: Phaser.GameObjects.Image[] = [];
   private welcomeFor = '';
   /** No WebGL on this device: no tints, and no picture fading down its height. */
@@ -76,6 +97,8 @@ export class LobbyView {
       look: () => OwlLook;
       /** Whether the light waits for the owl to land (it comes in to the ring), or was on already (it comes back by the gate). */
       waits: boolean;
+      /** The tree has just been caught looking. */
+      onCaught?: () => void;
     },
   ) {
     const has = (key: string) => scene.textures.exists(key);
@@ -83,6 +106,27 @@ export class LobbyView {
     this.canvas = onCanvas(scene);
     this.wasOn = !opts.waits;
     this.far = has(LOBBY3_LAYERS.far) ? add(0, 0, LOBBY3_LAYERS.far, DEPTH.far).setScrollFactor(FAR_RATE) : null;
+    for (const { key, rect } of LOBBY3_VIEWS) {
+      if (!has(key)) continue;
+      const c = rectCenter(rect);
+      const img = add(c.x, c.y, key, DEPTH.view).setDisplaySize(rect.w + 2 * LOBBY3_VIEW_MARGIN, rect.h + 2 * LOBBY3_VIEW_MARGIN);
+      this.views.push({ img, x: c.x, y: c.y });
+    }
+    this.tree = new ShyTree(LOBBY3_EYES.map((e) => e.pos.x), treeKnows(store()));
+    this.tree.onCaught = () => {
+      treeMeets(store());
+      this.shakeLeaves();
+      opts.onCaught?.();
+    };
+    for (const { key, pos } of LOBBY3_EYES) {
+      if (!has(key)) continue;
+      const img = add(pos.x, pos.y, key, DEPTH.eyes);
+      const { width, height } = img.texture.get('__BASE');
+      const w = width / SHY_SHEET.cols;
+      const h = height / SHY_SHEET.rows;
+      for (let i = 0; i < SHY_SHEET.cols * SHY_SHEET.rows; i++) if (!img.texture.has(`f${i}`)) img.texture.add(`f${i}`, 0, (i % SHY_SHEET.cols) * w, Math.floor(i / SHY_SHEET.cols) * h, w, h);
+      this.eyes.push(img.setFrame('f0').setDisplaySize(LOBBY3_EYE_FRAME, LOBBY3_EYE_FRAME).setAlpha(0));
+    }
     if (has(LOBBY3_LAYERS.near)) {
       for (const side of [-1, 1] as const) {
         const img = add(0, 0, LOBBY3_LAYERS.near, DEPTH.near).setScrollFactor(NEAR_RATE);
@@ -190,9 +234,45 @@ export class LobbyView {
     }
   }
 
-  /** Sizes and places what does not scroll with the room: whenever the camera is fitted again. */
+  /** The tree laughs, and leaves come down off it over the gate. */
+  private shakeLeaves(): void {
+    if (this.opts.calm()) return;
+    const e = this.scene.add
+      .particles(0, 0, this.coloured(symbolTexture(this.scene, 'leaf'), 0xf2a63e), {
+        emitting: false,
+        lifespan: { min: 3200, max: 5600 },
+        speedY: { min: 90, max: 230 },
+        speedX: { min: -70, max: 70 },
+        rotate: { start: 0, end: 420 },
+        scale: { min: 0.35, max: 0.75 },
+        alpha: { values: [0, 1, 1, 0] },
+        tint: [0xf2a63e, 0xfac454, 0xe27a2c, 0xec9436],
+        emitZone: { type: 'random', source: new Phaser.Geom.Rectangle(1700, 120, 1400, 260) } as unknown as Phaser.Types.GameObjects.Particles.EmitZoneData,
+      })
+      .setDepth(DEPTH.motes);
+    e.explode(46);
+    this.scene.time.delayedCall(6000, () => e.destroy());
+  }
+
+  /** One frame of the tree's eyes, watching the visitor's own owl. */
+  watch(now: number, owl: { pos: Vec2; facing(): 1 | -1; lookingBack: boolean }): void {
+    const dt = this.last ? (now - this.last.at) / 1000 : 0;
+    const vy = this.last && dt > 0 && dt < 0.5 ? this.last.vy + ((owl.pos.y - this.last.y) / dt - this.last.vy) * Math.min(1, dt * 12) : 0;
+    this.last = { at: now, y: owl.pos.y, vy };
+    const lit = litAt(LOBBY3_EYES[0]!.pos.y + 300, this.since(now), this.opts.calm());
+    const frames = this.tree.frames(now, { pos: owl.pos, facing: owl.facing(), vy, lookingBack: owl.lookingBack }, lit >= 1);
+    this.eyes.forEach((img, i) => img.setFrame(`f${frames[i]!}`).setAlpha(lit));
+  }
+
+  /** The tree is peeking at the owl from behind it. */
+  peeking(now: number): boolean {
+    return this.tree.peeking(now);
+  }
+
+  /** Sizes and places what does not scroll with the room: whenever the camera is fitted again, or drawn back and in. */
   fit(): void {
     const cam = this.scene.cameras.main;
+    this.fittedFor = `${cam.width}:${cam.height}:${cam.zoom}`;
     const view = { w: cam.width / cam.zoom, h: cam.height / cam.zoom };
     const mid = { x: LOBBY3_W / 2, y: LOBBY3_H / 2 };
     if (this.far) {
@@ -211,6 +291,11 @@ export class LobbyView {
     this.landedAt ??= now;
   }
 
+  /** Whether the visitor's own owl is down (or was never up). */
+  get hasLanded(): boolean {
+    return this.wasOn || this.landedAt !== null;
+  }
+
   /** How long the light has been coming on (ms): negative while it waits, for ever where it was on already. */
   private since(now: number): number {
     if (this.wasOn) return Number.POSITIVE_INFINITY;
@@ -224,6 +309,11 @@ export class LobbyView {
 
   frame(now: number, owls: readonly LitOwl[]): void {
     const calm = this.opts.calm();
+    const cam = this.scene.cameras.main;
+    if (this.fittedFor !== `${cam.width}:${cam.height}:${cam.zoom}`) this.fit();
+    const slide = (d: number) => Math.max(-LOBBY3_VIEW_MARGIN + 2, Math.min(LOBBY3_VIEW_MARGIN - 2, d * VIEW_SLIDE));
+    const mid = { x: cam.scrollX + cam.width / 2, y: cam.scrollY + cam.height / 2 };
+    for (const v of this.views) v.img.setPosition(v.x + slide(mid.x - v.x), v.y + slide(mid.y - v.y) * 0.4);
     const since = this.since(now);
     if (this.strips.length) {
       if (allLit(LOBBY3_DARK.y + LOBBY3_DARK.h, since, calm)) {
@@ -277,9 +367,9 @@ export class LobbyView {
   }
 
   /** For the page's debug state and its tests: whether the light is on, and how strong the welcome is. */
-  state(now: number): { lit: boolean; welcome: number; shape: string } {
+  state(now: number): { lit: boolean; welcome: number; shape: string; tree: string } {
     const since = this.since(now);
-    return { lit: this.strips.length === 0, welcome: this.wasOn ? 0 : welcomeAt(since), shape: this.welcomeFor };
+    return { lit: this.strips.length === 0, welcome: this.wasOn ? 0 : welcomeAt(since), shape: this.welcomeFor, tree: this.tree.mood };
   }
 }
 

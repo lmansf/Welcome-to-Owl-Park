@@ -35,6 +35,19 @@ export const TOWN_VIEW = {
   minCss: 0.42,
 } as const;
 
+/** A room's own town view, where it has one: how deep and how far across a screen shows of it, and how high above the owl it rests (a share of the view, hudInset.ts). */
+export interface TownRules {
+  depth: number;
+  across: number;
+  lead: number;
+}
+
+/**
+ * The new lobby's: far enough back, and resting high enough, that an owl landing in its ring has the whole
+ * tree in front of it, the light in its gate, its windows and its eyes, on a computer and on a phone.
+ */
+export const LOBBY_VIEW: TownRules = { depth: 1800, across: 1120, lead: 0.34 };
+
 export interface Size {
   w: number;
   h: number;
@@ -59,8 +72,8 @@ export function wholeZoom(room: Size, screen: Size): number {
  * The town view's zoom for a room seen from above. `screen` is the game's size in its own pixels and
  * `pixelRatio` how many of them make a CSS pixel (the page's config: 1 to 2).
  */
-export function townZoom(room: Size, screen: Size, pixelRatio: number): number {
-  const wide = Math.min(screen.h / Math.min(room.h, TOWN_VIEW.depth), screen.w / TOWN_VIEW.across);
+export function townZoom(room: Size, screen: Size, pixelRatio: number, rules: Pick<TownRules, 'depth' | 'across'> = TOWN_VIEW): number {
+  const wide = Math.min(screen.h / Math.min(room.h, rules.depth), screen.w / rules.across);
   const drawn = Math.max(coverZoom(room, screen), TOWN_VIEW.minCss * pixelRatio, wide);
   return Math.min(screenZoom(room, screen), drawn);
 }
@@ -83,6 +96,11 @@ export interface Look {
  */
 export const OPENING = { holdMs: 2400, easeMs: 1600, minMs: 1200, cutMs: 600 } as const;
 
+/** The new lobby's opening look: held while the light runs down the path and the tree wakes. */
+export const LOBBY_OPENING: OpeningTimes = { holdMs: 4200, easeMs: 1900, minMs: 1500, cutMs: 800 };
+
+export type OpeningTimes = { readonly [K in keyof typeof OPENING]: number };
+
 /** Smooth at both ends. */
 function ease(t: number): number {
   const k = Math.min(1, Math.max(0, t));
@@ -96,12 +114,12 @@ function ease(t: number): number {
  * from wherever it was, but not before the whole room has shown for OPENING.minMs, and never slower
  * than it would have anyway.
  */
-export function openingAt(ms: number, cutAt: number | null = null): number {
-  const plain = (t: number) => 1 - ease((t - OPENING.holdMs) / OPENING.easeMs);
+export function openingAt(ms: number, cutAt: number | null = null, times: OpeningTimes = OPENING): number {
+  const plain = (t: number) => 1 - ease((t - times.holdMs) / times.easeMs);
   if (cutAt === null) return plain(ms);
-  const from = Math.max(cutAt, OPENING.minMs);
+  const from = Math.max(cutAt, times.minMs);
   if (ms <= from) return plain(ms);
-  return Math.min(plain(ms), plain(from) * (1 - ease((ms - from) / OPENING.cutMs)));
+  return Math.min(plain(ms), plain(from) * (1 - ease((ms - from) / times.cutMs)));
 }
 
 /** When the opening look is over, `ms` after the room came in. */

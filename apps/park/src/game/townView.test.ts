@@ -1,7 +1,8 @@
 import { describe, expect, it } from 'vitest';
-import { ROOM_H, seenFromSide } from '@owl-park/shared';
+import { LOBBY3_EYES, LOBBY3_H, LOBBY3_W, ROOM_H, seenFromSide } from '@owl-park/shared';
+import { LOBBY3_ROOM } from '@owl-park/shared/rooms';
 import { ROOMS } from '../rooms';
-import { OPENING, RISE_HEAD, TOWN_VIEW, coverZoom, lookBetween, openingAt, openingOver, restAt, riseBack, screenZoom, townZoom, wholeLook, wholeZoom, type Size } from './townView';
+import { LOBBY_VIEW, OPENING, RISE_HEAD, TOWN_VIEW, coverZoom, lookBetween, openingAt, openingOver, restAt, riseBack, screenZoom, townZoom, wholeLook, wholeZoom, type Size } from './townView';
 
 const HALL = ROOMS['m3-hall']!.size;
 const LOBBY = ROOMS['lobby']!.size;
@@ -227,5 +228,33 @@ describe('the camera on an owl riding a thermal (OP-340)', () => {
     // An owl hovering at the top over the heart is on screen: drawn its height up the room from the heart.
     const heart = ROOMS['m3-hall']!.thermals![0]!.pos;
     expect(heart.y - top).toBeGreaterThan(-RISE_HEAD);
+  });
+});
+
+describe('the new lobby’s view', () => {
+  const ROOM = { w: LOBBY3_W, h: LOBBY3_H };
+  /** What a screen shows with the owl standing where it lands. */
+  const shown = (w: number, h: number) => {
+    const zoom = townZoom(ROOM, { w, h }, 1, LOBBY_VIEW);
+    const view = { w: w / zoom, h: h / zoom };
+    const at = LOBBY3_ROOM.spawns.default!;
+    const c = restAt({ x: at.x, y: at.y - view.h * LOBBY_VIEW.lead }, view, { x: 0, y: 0, ...ROOM });
+    return { left: c.x - view.w / 2, right: c.x + view.w / 2, top: c.y - view.h / 2, bottom: c.y + view.h / 2, zoom };
+  };
+
+  it('has the tree’s two eyes and the light in its gate in front of an owl that has just landed, on a computer, a tablet and an upright phone', () => {
+    for (const [w, h] of [[1440, 900], [1920, 1080], [1024, 768], [500, 860], [390, 844]] as const) {
+      const v = shown(w, h);
+      for (const e of LOBBY3_EYES) {
+        // On the narrowest phones each peeks in from the side of the screen: an owl is never drawn smaller to fit them.
+        const in_ = v.zoom > 0.421 ? 0 : -35;
+        expect(e.pos.x, `${w}x${h}`).toBeGreaterThan(v.left + in_);
+        expect(e.pos.x, `${w}x${h}`).toBeLessThan(v.right - in_);
+        expect(e.pos.y - 60, `${w}x${h}`).toBeGreaterThan(v.top);
+      }
+      // The owl is well clear of the foot of the screen, and still a good size.
+      expect((v.bottom - LOBBY3_ROOM.spawns.default!.y) * v.zoom, `${w}x${h}`).toBeGreaterThan(90);
+      expect(v.zoom, `${w}x${h}`).toBeGreaterThanOrEqual(0.42);
+    }
   });
 });
