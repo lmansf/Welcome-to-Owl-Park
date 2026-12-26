@@ -97,7 +97,23 @@ export interface Look {
 export const OPENING = { holdMs: 2400, easeMs: 1600, minMs: 1200, cutMs: 600 } as const;
 
 /** The new lobby's opening look: held while the light runs down the path and the tree wakes. */
-export const LOBBY_OPENING: OpeningTimes = { holdMs: 4200, easeMs: 1900, minMs: 1500, cutMs: 800 };
+export const LOBBY_OPENING: OpeningTimes = { holdMs: 5800, easeMs: 1900, minMs: 1500, cutMs: 800 };
+
+/** Before that: close on the owl as it comes down (how many times its own view, and how far over it, room px), then back from it (ms since the room came in). */
+export const LOBBY_LANDING = { closer: 2.1, over: 150, holdMs: 1500, backMs: 1900 } as const;
+
+/** How close the camera still is to the landing owl, `ms` after the room came in: 1 on it, 0 drawn back. */
+export function landingClose(ms: number): number {
+  return 1 - ease((ms - LOBBY_LANDING.holdMs) / LOBBY_LANDING.backMs);
+}
+
+/** The tree caught: how much further back the camera draws (a share of its zoom), how far up it looks (a share of the view), and how long it takes each way (ms). */
+export const LOBBY_CAUGHT = { back: 0.09, up: 0.06, inMs: 450, outMs: 900 } as const;
+
+/** How far the camera is on the tree, `t` ms after it was caught, of `whole` ms: 0 to 1 and back. */
+export function caughtLook(t: number, whole: number): number {
+  return Math.min(ease(t / LOBBY_CAUGHT.inMs), ease((whole - t) / LOBBY_CAUGHT.outMs));
+}
 
 export type OpeningTimes = { readonly [K in keyof typeof OPENING]: number };
 

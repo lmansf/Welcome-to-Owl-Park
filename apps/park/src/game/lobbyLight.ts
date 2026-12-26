@@ -93,6 +93,30 @@ export function fernHalf(view: { w: number; h: number }): { outer: number; w: nu
   return { outer: -view.w / 2 - (w * FERN_REACH - shows), w, h };
 }
 
+/**
+ * How far a corner's fern draws back out of the screen (room px), so that none of it lies over what is to be
+ * kept `clear` (boxes in the view, from its top left). `side` -1 is the left and `end` -1 the top. Its
+ * leaves start a little in from the middle of the side and reach to the corner; one that would have to go
+ * further than it reaches is out of sight.
+ */
+export function fernBack(view: { w: number; h: number }, half: { outer: number; w: number; h: number }, side: 1 | -1, end: 1 | -1, clear: ReadonlyArray<{ x: number; y: number; w: number; h: number }>): number {
+  // How far in from its side the leaves reach, and how far up or down from the corner they start.
+  const reach = half.outer + view.w / 2 + half.w * FERN_REACH;
+  const tall = view.h / 2 - half.h * FERN_STARTS;
+  let back = 0;
+  for (const r of clear) {
+    const across = side < 0 ? r.x < reach && r.x + r.w > 0 : r.x + r.w > view.w - reach && r.x < view.w;
+    if (!across || r.y > view.h || r.y + r.h < 0) continue;
+    // From the corner's edge to the far side of the box: what of it the fern may still cover is past that.
+    const free = end < 0 ? r.y : view.h - (r.y + r.h);
+    if (free < tall) back = Math.max(back, tall - Math.max(0, free));
+  }
+  return back;
+}
+
+/** How far from the middle of the ferns' picture (a share of its height) their leaves start: it is clear between. */
+const FERN_STARTS = 0.06;
+
 /** A colour, 0 to 255 a channel. */
 export type Rgb = readonly [number, number, number];
 

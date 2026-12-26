@@ -8,18 +8,23 @@
  *   owl lands in the ring, then their light runs down to it and lies on the grass in that owl's own shape.
  * - Every owl in the room drawn in the light of the ground it stands on.
  * - The views in the windows, each a little way behind its opening, so they slide as an owl walks past.
- * - The tree's own two eyes (shyTree.ts), which peek at the visitor's owl from behind its back.
+ * - The tree's own face (shyTree.ts): two eyes, and two sprays of leaves it hides them behind, playing
+ *   peekaboo with the visitor's owl. Its light gives it away (strayLight.ts), and so does the pool, which
+ *   shows it with its eyes open whatever it is doing up there.
+ * - The tree's breath, slow, out of its gate and up through the rising air, with leaves turning in it.
+ * - An acorn out of the row the tree has set along the log for company, nudged toward an owl that comes by.
  * - The log, the leaves and the nest, cut out so an owl can walk behind them (or, the leaves, over them).
  *
  * In calm motion the light only comes up, and the leaves and specks in the air are left out.
  */
 import Phaser from 'phaser';
-import { DEFAULT_SPECIES, LOBBY3_DARK, LOBBY3_EYES, LOBBY3_EYE_FRAME, LOBBY3_GROUND, LOBBY3_H, LOBBY3_ID, LOBBY3_LAYERS, LOBBY3_PIECES, LOBBY3_VIEWS, LOBBY3_VIEW_MARGIN, LOBBY3_W, ROOM_H, ROOM_W, lobbyArt, lobbyPiece, rectCenter, type OwlLook, type Vec2, speciesOf } from '@owl-park/shared';
+import { DEFAULT_SPECIES, LOBBY3_DARK, LOBBY3_ACORN, LOBBY3_EYES, LOBBY3_EYE_FRAME, LOBBY3_HANDS, LOBBY3_POOL, LOBBY3_GROUND, LOBBY3_H, LOBBY3_ID, LOBBY3_LAYERS, LOBBY3_PIECES, LOBBY3_VIEWS, LOBBY3_VIEW_MARGIN, LOBBY3_W, ROOM_H, ROOM_W, lobbyArt, lobbyPiece, rectCenter, type OwlLook, type Vec2, speciesOf } from '@owl-park/shared';
 import { OWL_H, OWL_W, SPECIES_FLIGHT_LAYERS, WING_H, WING_W } from './art';
 import { FLAT_PIECE_DEPTH } from './ambience';
-import { FAR_RATE, GroundColours, NEAR_RATE, allLit, farSize, fernHalf, layerCentre, lightOn, lightTint, litAt, welcomeAt } from './lobbyLight';
+import { FAR_RATE, GroundColours, NEAR_RATE, allLit, farSize, fernBack, fernHalf, layerCentre, lightOn, lightTint, litAt, welcomeAt } from './lobbyLight';
 import { hexOf, onCanvas, tintedTexture } from './canvasTint';
-import { SHY_SHEET, ShyTree, treeKnows, treeMeets } from './shyTree';
+import { SHY_SHEET, ShyTree, treeKnows, treeMeets, type Hand } from './shyTree';
+import { StrayLight, type StrayMood } from './strayLight';
 import { symbolTexture } from './symbols';
 
 /** What shows past the lobby's edges while a camera is drawn back past them: the dark its painting ends in. */
@@ -27,7 +32,7 @@ export const LOBBY3_BEYOND = '#050d1c';
 const FOOT_DARK = 0x050d1c;
 
 /** Depths: behind the ground (the room's tiles, -1), just over it, and over every owl (as a room's overlay). */
-const DEPTH = { far: -1.2, view: -1.1, dark: -0.95, eyes: -0.9, welcome: -0.7, motes: LOBBY3_H + 80, near: LOBBY3_H + 100 } as const;
+const DEPTH = { far: -1.2, view: -1.1, dark: -0.95, eyes: -0.9, hands: -0.89, pool: -0.88, breath: -0.75, welcome: -0.7, stray: -0.65, motes: LOBBY3_H + 80, near: LOBBY3_H + 100 } as const;
 /** The dark layer is drawn in this many strips, each fading down its own height, so the light's front runs smoothly over it. */
 const STRIPS = 12;
 /** The Canvas renderer draws a picture in one strength all over, so there the strips are thinner and each takes its middle's. */
@@ -41,9 +46,23 @@ const GOLD = 0xffce70;
 export const LOBBY3_RISING = { tint: 0xffdf9a, shaft: 0.6 } as const;
 /** The foot of the painting eases into the dark past it, this deep (room px), in this many steps. */
 const FOOT = { depth: 260, steps: 13 } as const;
+/** The tree's hands: a spray's size (room px), and how fast one gets to where it is going (a share a second). */
+const HAND = { size: 236, speed: 13 } as const;
+/** The tree's breath: how long one is (ms), out for this share of it; the leaves that turn in it, how high they go and how wide. */
+const BREATH = { ms: 5600, out: 0.55, leaves: 9, high: 330, wide: 118 } as const;
+/** The puddle of light: how big it lies (room px). */
+const PUDDLE = { w: 250, h: 124 } as const;
+/** How near the pool or the acorn an owl has to be (room px). */
+const NEAR_BY = { pool: 760, acorn: 430 } as const;
 
 /** How far a window's view slides for a room px the camera moves past it. */
 const VIEW_SLIDE = 0.024;
+
+/** How deep an owl's shadow is drawn here (Owl.setShadowDepth): under it on the grass, and the plainer for its leaving it. */
+export const LOBBY_SHADOW = 1.9;
+
+/** What an owl uses in the room, that no fern may lie over (room px). */
+const LOBBY3_USED = ['gate', 'notice-board', 'park-map', 'rising-air', 'arrival', 'mirror', 'leaves', 'benches', 'crate'].map((id) => lobbyPiece(id).rect);
 
 /** This device's store, or none where the page may not have one. */
 function store(): Storage | null {
@@ -68,7 +87,7 @@ export function isPaintedLobby(room: { id: string }): boolean {
 
 export class LobbyView {
   private readonly far: Phaser.GameObjects.Image | null;
-  private readonly ferns: Array<{ img: Phaser.GameObjects.Image; side: 1 | -1 }> = [];
+  private readonly ferns: Array<{ img: Phaser.GameObjects.Image; side: 1 | -1; end: 1 | -1 }> = [];
   private readonly strips: Array<{ img: Phaser.GameObjects.Image; top: number; bottom: number }> = [];
   private readonly lit: GroundColours[];
   private readonly unlit: GroundColours[];
@@ -76,9 +95,21 @@ export class LobbyView {
   leaves: Phaser.GameObjects.Image | null = null;
   private readonly views: Array<{ img: Phaser.GameObjects.Image; x: number; y: number }> = [];
   private readonly eyes: Phaser.GameObjects.Image[] = [];
+  /** The tree's hands, and where each is just now, on its way to where the tree has it. */
+  private readonly hands: Array<{ img: Phaser.GameObjects.Image; eye: Vec2; out: 1 | -1; at: Hand }> = [];
+  private readonly stray = new StrayLight();
+  private puddle: { glow: Phaser.GameObjects.Image; core: Phaser.GameObjects.Image; drops: Array<{ img: Phaser.GameObjects.Image; at: number }> } | null = null;
+  private pool: Phaser.GameObjects.Image | null = null;
+  private poolIn = 0;
+  private acorn: { img: Phaser.GameObjects.Image; x: number; from: number; to: number; at: number } | null = null;
+  private readonly whirl: Phaser.GameObjects.Image[] = [];
+  private breathGlow: Phaser.GameObjects.Image | null = null;
+  private breathOut: Phaser.GameObjects.Particles.ParticleEmitter[] = [];
+  private seenAt = 0;
   private readonly tree: ShyTree;
   /** Where the visitor's own owl was, for how fast it goes up or down the room. */
   private last: { at: number; y: number; vy: number } | null = null;
+  private lastX = 0;
   private fittedFor = '';
   private welcome: Phaser.GameObjects.Image[] = [];
   private welcomeFor = '';
@@ -112,7 +143,7 @@ export class LobbyView {
       const img = add(c.x, c.y, key, DEPTH.view).setDisplaySize(rect.w + 2 * LOBBY3_VIEW_MARGIN, rect.h + 2 * LOBBY3_VIEW_MARGIN);
       this.views.push({ img, x: c.x, y: c.y });
     }
-    this.tree = new ShyTree(LOBBY3_EYES.map((e) => e.pos.x), treeKnows(store()));
+    this.tree = new ShyTree(rectCenter(lobbyPiece('gate').rect).x, treeKnows(store()));
     this.tree.onCaught = () => {
       treeMeets(store());
       this.shakeLeaves();
@@ -127,14 +158,28 @@ export class LobbyView {
       for (let i = 0; i < SHY_SHEET.cols * SHY_SHEET.rows; i++) if (!img.texture.has(`f${i}`)) img.texture.add(`f${i}`, 0, (i % SHY_SHEET.cols) * w, Math.floor(i / SHY_SHEET.cols) * h, w, h);
       this.eyes.push(img.setFrame('f0').setDisplaySize(LOBBY3_EYE_FRAME, LOBBY3_EYE_FRAME).setAlpha(0));
     }
+    LOBBY3_HANDS.forEach((key, i) => {
+      if (!has(key)) return;
+      const eye = LOBBY3_EYES[i]!.pos;
+      this.hands.push({ img: add(eye.x, eye.y, key, DEPTH.hands).setDisplaySize(HAND.size, HAND.size).setAlpha(0), eye, out: i === 0 ? -1 : 1, at: { x: 0, y: 0, turn: 0 } });
+    });
+    if (has(LOBBY3_POOL.key)) this.pool = add(LOBBY3_POOL.pos.x, LOBBY3_POOL.pos.y, LOBBY3_POOL.key, DEPTH.pool).setDisplaySize(LOBBY3_POOL.w, LOBBY3_POOL.h).setAlpha(0);
+    if (has(LOBBY3_ACORN.key)) {
+      const { x, y } = LOBBY3_ACORN.pos;
+      this.acorn = { img: add(x, y, LOBBY3_ACORN.key, y + LOBBY3_ACORN.size / 2).setDisplaySize(LOBBY3_ACORN.size, LOBBY3_ACORN.size), x, from: x, to: x, at: 0 };
+    }
     if (has(LOBBY3_LAYERS.near)) {
+      // Four corners of leaves, each its own: it draws back out of the way of what lies behind it.
       for (const side of [-1, 1] as const) {
-        const img = add(0, 0, LOBBY3_LAYERS.near, DEPTH.near).setScrollFactor(NEAR_RATE);
-        // The whole picture's size: its first frame is a half once one has been cut.
-        const { width, height } = img.texture.get('__BASE');
-        const name = side < 0 ? 'left' : 'right';
-        if (!img.texture.has(name)) img.texture.add(name, 0, side < 0 ? 0 : Math.floor(width / 2), 0, Math.floor(width / 2), height);
-        this.ferns.push({ img: img.setFrame(name).setOrigin(side < 0 ? 0 : 1, 0.5), side });
+        for (const end of [-1, 1] as const) {
+          const img = add(0, 0, LOBBY3_LAYERS.near, DEPTH.near).setScrollFactor(NEAR_RATE);
+          const { width, height } = img.texture.get('__BASE');
+          const w = Math.floor(width / 2);
+          const h = Math.floor(height / 2);
+          const name = `${side}:${end}`;
+          if (!img.texture.has(name)) img.texture.add(name, 0, side < 0 ? 0 : w, end < 0 ? 0 : h, w, h);
+          this.ferns.push({ img: img.setFrame(name).setOrigin(side < 0 ? 0 : 1, end < 0 ? 1 : 0), side, end });
+        }
       }
     }
     for (const p of LOBBY3_PIECES) {
@@ -153,6 +198,8 @@ export class LobbyView {
     this.lit = LOBBY3_GROUND.flatMap((t) => cells(t.key, { x: t.x, y: t.y, w: ROOM_W, h: ROOM_H }));
     this.unlit = this.wasOn ? [] : cells(LOBBY3_LAYERS.dark, LOBBY3_DARK);
     this.drift();
+    this.breathe();
+    this.puddle = opts.calm() ? null : this.layPuddle();
     this.fit();
   }
 
@@ -259,9 +306,133 @@ export class LobbyView {
     const dt = this.last ? (now - this.last.at) / 1000 : 0;
     const vy = this.last && dt > 0 && dt < 0.5 ? this.last.vy + ((owl.pos.y - this.last.y) / dt - this.last.vy) * Math.min(1, dt * 12) : 0;
     this.last = { at: now, y: owl.pos.y, vy };
-    const lit = litAt(LOBBY3_EYES[0]!.pos.y + 300, this.since(now), this.opts.calm());
-    const frames = this.tree.frames(now, { pos: owl.pos, facing: owl.facing(), vy, lookingBack: owl.lookingBack }, lit >= 1);
-    this.eyes.forEach((img, i) => img.setFrame(`f${frames[i]!}`).setAlpha(lit));
+    this.lastX = owl.pos.x;
+    const calm = this.opts.calm();
+    const lit = litAt(LOBBY3_EYES[0]!.pos.y + 300, this.since(now), calm);
+    const step = this.seenAt ? Math.min(0.1, (now - this.seenAt) / 1000) : 1;
+    this.seenAt = now;
+    const face = this.tree.face(now, { pos: owl.pos, facing: owl.facing(), vy, lookingBack: owl.lookingBack }, lit >= 1);
+    for (const img of this.eyes) img.setFrame(`f${face.eyes}`).setAlpha(lit);
+    const k = calm ? Math.min(1, step * 5) : Math.min(1, step * HAND.speed);
+    this.hands.forEach(({ img, eye, out, at }, i) => {
+      const to = face.hands[i]!;
+      at.x += (to.x - at.x) * k;
+      at.y += (to.y - at.y) * k;
+      at.turn += (to.turn - at.turn) * k;
+      img.setPosition(eye.x + out * at.x, eye.y + at.y).setAngle(out * at.turn).setAlpha(lit);
+    });
+    this.showPool(now, owl.pos, lit, step);
+    this.rollAcorn(now, owl.pos);
+    if (!calm) this.showBreath(now, lit);
+    const mood: StrayMood = this.tree.mood === 'friend' ? 'friend' : this.tree.mood === 'caught' ? 'caught' : this.tree.peeps(now) ? 'peeping' : 'hidden';
+    this.showPuddle(now, mood, owl.pos);
+  }
+
+  /** How long ago the tree was caught (ms), while it is being caught; null otherwise. */
+  caughtFor(now: number): number | null {
+    return this.tree.caughtFor(now);
+  }
+
+  /** What the pool shows: the gate and the face over it, upside down, plainer as the owl comes near. Its eyes are open. */
+  private showPool(now: number, owl: Vec2, lit: number, step: number): void {
+    if (!this.pool) return;
+    const near = Math.hypot(owl.x - LOBBY3_POOL.pos.x, owl.y - LOBBY3_POOL.pos.y) < NEAR_BY.pool;
+    this.poolIn += ((near ? 1 : 0) - this.poolIn) * Math.min(1, step * 2);
+    const calm = this.opts.calm();
+    this.pool.setAlpha(lit * (0.42 + 0.46 * this.poolIn));
+    if (!calm) this.pool.setPosition(LOBBY3_POOL.pos.x + 4 * Math.sin(now / 900), LOBBY3_POOL.pos.y + 3 * Math.sin(now / 640)).setDisplaySize(LOBBY3_POOL.w * (1 + 0.012 * Math.sin(now / 520)), LOBBY3_POOL.h * (1 + 0.02 * Math.sin(now / 410)));
+  }
+
+  /** The acorn rolls a little nearer an owl that has come to the log, a nudge at a time. */
+  private rollAcorn(now: number, owl: Vec2): void {
+    const a = this.acorn;
+    if (!a || this.opts.calm()) return;
+    const { pos, size, reach } = LOBBY3_ACORN;
+    const t = (now - a.at) / 620;
+    if (t >= 1) {
+      a.x = a.to;
+      const near = Math.hypot(owl.x - a.x, owl.y - pos.y) < NEAR_BY.acorn;
+      // As near as its patch of grass lets it, and a rest between nudges.
+      const want = near ? Math.max(pos.x - reach, Math.min(pos.x + reach, owl.x - Math.sign(owl.x - a.x) * 90)) : pos.x;
+      const d = want - a.x;
+      if (Math.abs(d) > 14 && t > (near ? 1.7 : 6)) Object.assign(a, { from: a.x, to: a.x + Math.sign(d) * Math.min(64, Math.abs(d)), at: now });
+      return;
+    }
+    const k = 1 - (1 - t) ** 3;
+    a.x = a.from + (a.to - a.from) * k;
+    a.img.setPosition(a.x, pos.y - 7 * Math.abs(Math.sin(t * Math.PI * 2)) * (1 - t)).setAngle(((a.x - pos.x) / (Math.PI * size)) * 360);
+  }
+
+  /** The tree breathing: a glow and wisps out of its gate and down the path, and leaves turning up through the rising air. */
+  private breathe(): void {
+    if (this.opts.calm()) return;
+    const air = rectCenter(lobbyPiece('rising-air').rect);
+    const gate = { x: air.x, y: 600 };
+    this.breathGlow = this.scene.add.image(gate.x, gate.y - 120, this.coloured('fx-glow', GOLD)).setTint(GOLD).setBlendMode(Phaser.BlendModes.ADD).setDepth(DEPTH.breath).setDisplaySize(900, 820).setAlpha(0);
+    const wisp = wispTexture(this.scene);
+    const area = (x: number, y: number, w: number, h: number) => ({ type: 'random', source: new Phaser.Geom.Rectangle(x, y, w, h) }) as Phaser.Types.GameObjects.Particles.EmitZoneData;
+    const look = { tint: [0xfff0c4, 0xffdf9a], blendMode: Phaser.BlendModes.ADD, emitting: false };
+    // Down the path to where the air rises, slowing; then up through it.
+    const down = this.scene.add
+      .particles(0, 0, wisp, { ...look, lifespan: 2300, frequency: 210, speedY: { min: 150, max: 200 }, speedX: { min: -26, max: 26 }, scale: { start: 0.5, end: 1.15 }, rotate: { min: -14, max: 14 }, alpha: { values: [0, 0.6, 0.45, 0] }, emitZone: area(gate.x - 110, gate.y + 20, 220, 40) })
+      .setDepth(DEPTH.breath);
+    const up = this.scene.add
+      .particles(0, 0, wisp, { ...look, lifespan: 2600, frequency: 260, speedY: { min: -170, max: -120 }, scale: { start: 1, end: 0.55 }, rotate: { min: -10, max: 10 }, alpha: { values: [0, 0.6, 0.4, 0] }, emitZone: area(air.x - 90, air.y - 10, 180, 60) })
+      .setDepth(air.y + 40);
+    this.breathOut = [down, up];
+    const colours = [0xf2a63e, 0xfac454, 0xe27a2c, 0xec9436];
+    for (let i = 0; i < BREATH.leaves; i++) {
+      const c = colours[i % colours.length]!;
+      const img = this.scene.add.image(air.x, air.y, this.coloured(symbolTexture(this.scene, 'leaf'), c)).setScale(0.55 + 0.1 * (i % 3)).setAlpha(0);
+      if (!this.canvas) img.setTint(c);
+      this.whirl.push(img);
+    }
+  }
+
+  /** One frame of the breath: how far out it is; held while the tree is found out. */
+  private showBreath(now: number, lit: number): void {
+    const held = this.tree.mood === 'caught' && (this.caughtFor(now) ?? 0) < 1500;
+    const t = (now % BREATH.ms) / BREATH.ms;
+    const out = !held && lit >= 1 && t < BREATH.out;
+    const strong = held ? 0 : Math.max(0, Math.sin((Math.min(1, t / BREATH.out)) * Math.PI)) * lit;
+    this.breathGlow?.setAlpha(0.3 * strong);
+    for (const e of this.breathOut) if (e.emitting !== out) e.emitting = out;
+    const air = rectCenter(lobbyPiece('rising-air').rect);
+    this.whirl.forEach((img, i) => {
+      // Round and up, wider as they go, faster on the breath out; behind the light on the far side.
+      const k = ((now / 5200 + i / BREATH.leaves) % 1 + 1) % 1;
+      const turn = now / 620 + i * 2.4 + k * 5;
+      const wide = BREATH.wide * (0.45 + 0.55 * k);
+      img.setPosition(air.x + Math.cos(turn) * wide, air.y + 30 - k * BREATH.high + Math.sin(turn) * wide * 0.34)
+        .setAngle((turn * 57.3 * 0.7) % 360)
+        .setDepth(air.y + Math.sin(turn) * 40)
+        .setAlpha(lit * Math.min(1, k * 7, (1 - k) * 4));
+    });
+  }
+
+  /** The puddle of light that gives the tree away, and the drops it leaves where it has been. */
+  private layPuddle(): NonNullable<LobbyView['puddle']> {
+    const key = puddleTexture(this.scene);
+    const add = (blend: Phaser.BlendModes) => this.scene.add.image(0, 0, key).setBlendMode(blend).setDepth(DEPTH.stray).setVisible(false);
+    return { glow: add(Phaser.BlendModes.ADD).setDisplaySize(PUDDLE.w * 1.9, PUDDLE.h * 1.9), core: add(Phaser.BlendModes.NORMAL), drops: Array.from({ length: 6 }, () => ({ img: add(Phaser.BlendModes.ADD).setDisplaySize(PUDDLE.w * 0.55, PUDDLE.h * 0.55), at: Number.NEGATIVE_INFINITY })) };
+  }
+
+  private showPuddle(now: number, mood: StrayMood, owl: Vec2): void {
+    if (!this.puddle) return;
+    const p = this.stray.tick(now, mood, owl);
+    const { glow, core, drops } = this.puddle;
+    const wide = 1 + (p.flat - 1) * 0.6;
+    glow.setVisible(p.shown).setPosition(p.x, p.y).setAlpha(0.55 * (1 - p.z / 160));
+    core.setVisible(p.shown).setPosition(p.x, p.y - p.z).setDisplaySize(PUDDLE.w * wide, (PUDDLE.h * 1.15) / wide / wide).setAlpha(0.95);
+    if (p.landed) {
+      const d = drops.reduce((a, b) => (b.at < a.at ? b : a));
+      d.at = now;
+      d.img.setPosition(p.x, p.y);
+    }
+    for (const d of drops) {
+      const k = 1 - (now - d.at) / 2600;
+      d.img.setVisible(k > 0).setAlpha(Math.max(0, k) * 0.5);
+    }
   }
 
   /** The tree is peeking at the owl from behind it. */
@@ -280,9 +451,24 @@ export class LobbyView {
       const size = farSize(view, { w: LOBBY3_W, h: LOBBY3_H }, { w: width, h: height });
       this.far.setPosition(layerCentre(FAR_RATE, mid.x, cam.width), layerCentre(FAR_RATE, mid.y, cam.height)).setDisplaySize(size.w, size.h);
     }
+    this.placeFerns();
+  }
+
+  /**
+   * The ferns at the screen's corners: each hangs in from its corner as far as it may without lying over a
+   * place to use, or the visitor's owl, and draws back up or down out of the way as one comes under it.
+   */
+  private placeFerns(): void {
+    const cam = this.scene.cameras.main;
+    const view = { w: cam.width / cam.zoom, h: cam.height / cam.zoom };
+    const seen = { x: cam.scrollX + cam.width / 2 - view.w / 2, y: cam.scrollY + cam.height / 2 - view.h / 2 };
     const half = fernHalf(view);
-    for (const { img, side } of this.ferns) {
-      img.setPosition(layerCentre(NEAR_RATE, mid.x, cam.width) - side * half.outer, layerCentre(NEAR_RATE, mid.y, cam.height)).setDisplaySize(half.w, half.h);
+    const mid = { x: LOBBY3_W / 2, y: LOBBY3_H / 2 };
+    const own = this.last ? [{ x: this.lastX - 120, y: this.last.y - 210, w: 240, h: 250 }] : [];
+    const clear = [...LOBBY3_USED, ...own].map((r) => ({ x: r.x - seen.x, y: r.y - seen.y, w: r.w, h: r.h }));
+    for (const { img, side, end } of this.ferns) {
+      const back = fernBack(view, half, side, end, clear);
+      img.setPosition(layerCentre(NEAR_RATE, mid.x, cam.width) - side * half.outer, layerCentre(NEAR_RATE, mid.y, cam.height) + end * back).setDisplaySize(half.w, half.h / 2);
     }
   }
 
@@ -328,6 +514,7 @@ export class LobbyView {
         }
       }
     }
+    this.placeFerns();
     this.showWelcome(this.wasOn ? 0 : welcomeAt(since), now, calm);
     for (const o of owls) o.setLight(this.lightAt(o.pos, since, calm));
   }
@@ -371,6 +558,55 @@ export class LobbyView {
     const since = this.since(now);
     return { lit: this.strips.length === 0, welcome: this.wasOn ? 0 : welcomeAt(since), shape: this.welcomeFor, tree: this.tree.mood };
   }
+}
+
+/** A puddle of light: bright in the middle, soft at its edge, a little uneven round it. */
+function puddleTexture(scene: Phaser.Scene): string {
+  const key = 'lobby-puddle';
+  if (scene.textures.exists(key)) return key;
+  const c = document.createElement('canvas');
+  c.width = 256;
+  c.height = 128;
+  const g = c.getContext('2d')!;
+  g.save();
+  g.scale(1, 0.5);
+  const blob = (x: number, y: number, r: number, a: number) => {
+    const f = g.createRadialGradient(x, y, 0, x, y, r);
+    f.addColorStop(0, `rgba(255, 250, 220, ${a})`);
+    f.addColorStop(0.45, `rgba(255, 226, 140, ${a * 0.85})`);
+    f.addColorStop(0.78, `rgba(255, 200, 96, ${a * 0.34})`);
+    f.addColorStop(1, 'rgba(255, 190, 84, 0)');
+    g.fillStyle = f;
+    g.fillRect(x - r, y - r, 2 * r, 2 * r);
+  };
+  blob(128, 128, 118, 0.95);
+  for (const [x, y, r] of [[62, 96, 48], [196, 104, 52], [92, 186, 46], [174, 180, 50]] as const) blob(x, y, r, 0.4);
+  g.restore();
+  scene.textures.addCanvas(key, c);
+  return key;
+}
+
+/** A wisp of warm breath: one soft curl. */
+function wispTexture(scene: Phaser.Scene): string {
+  const key = 'lobby-wisp';
+  if (scene.textures.exists(key)) return key;
+  const c = document.createElement('canvas');
+  c.width = 220;
+  c.height = 110;
+  const g = c.getContext('2d')!;
+  g.lineCap = 'round';
+  for (const [w, a] of [[16, 0.1], [9, 0.18], [4, 0.6]] as const) {
+    g.strokeStyle = `rgba(255, 255, 255, ${a})`;
+    g.lineWidth = w;
+    g.beginPath();
+    g.moveTo(14, 74);
+    g.bezierCurveTo(60, 100, 120, 92, 168, 62);
+    g.bezierCurveTo(206, 38, 190, 12, 164, 18);
+    g.bezierCurveTo(142, 24, 148, 48, 168, 44);
+    g.stroke();
+  }
+  scene.textures.addCanvas(key, c);
+  return key;
 }
 
 /** A small, steady stream of numbers in 0..1 from a seed: the same dapples every time. */

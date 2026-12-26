@@ -1,6 +1,6 @@
 import { LOBBY3_DARK, LOBBY3_H, LOBBY3_W, lobbyPiece, rectCenter } from '@owl-park/shared';
 import { describe, expect, it } from 'vitest';
-import { canvasLight, FAR_RATE, GroundColours, LIGHT, allLit, farSize, fernHalf, layerCentre, lightOn, lightTint, litAt, timesTint, welcomeAt } from './lobbyLight';
+import { canvasLight, FAR_RATE, GroundColours, LIGHT, allLit, farSize, fernBack, fernHalf, layerCentre, lightOn, lightTint, litAt, timesTint, welcomeAt } from './lobbyLight';
 
 const ROOM = { w: LOBBY3_W, h: LOBBY3_H };
 /** A computer, a phone held upright, a phone on its side, a tablet: what the town view shows of a room (room px). */
@@ -111,5 +111,27 @@ describe('owls in the lobby’s light', () => {
     expect(g.at(250, 50)).toEqual([200, 100, 50]);
     expect(g.at(200, 50)).toEqual([100, 50, 25]);
     expect([g.has(100, 0), g.has(300, 0), g.has(99, 50)]).toEqual([true, false, false]);
+  });
+});
+
+describe('ferns that draw back', () => {
+  const view = { w: 2880, h: 1800 };
+  const half = fernHalf(view);
+
+  it('hang in from every corner with nothing under them', () => {
+    for (const side of [-1, 1] as const) for (const end of [-1, 1] as const) expect(fernBack(view, half, side, end, [])).toBe(0);
+    // Something in the middle of the view is in nobody's way.
+    expect(fernBack(view, half, -1, 1, [{ x: 1200, y: 1200, w: 500, h: 500 }])).toBe(0);
+  });
+
+  it('draw back just as far as what lies behind them needs, and only the corner over it', () => {
+    const low = { x: 0, y: 1186, w: 370, h: 360 };
+    const back = fernBack(view, half, -1, 1, [low]);
+    expect(back).toBeGreaterThan(0);
+    // What is left of it in view starts under the box's foot.
+    expect(view.h / 2 + half.h * 0.06 + back).toBeGreaterThanOrEqual(low.y + low.h - 1);
+    expect(fernBack(view, half, 1, 1, [low])).toBe(0);
+    // Right down in the corner: it goes altogether.
+    expect(fernBack(view, half, -1, 1, [{ x: 0, y: 1400, w: 300, h: 500 }])).toBeGreaterThanOrEqual(view.h / 2 - half.h * 0.06 - 1);
   });
 });

@@ -16,6 +16,7 @@ import type { OwlFit } from './fitOverlay';
 import { ensureVariantTexture, owlAnchors, owlRowSpan } from './items';
 import { Pet } from './Pet';
 import { symbolTexture } from './symbols';
+import { LOW, LowFlight, type LowPose } from './lowFlight';
 import { walkPose } from './walkPose';
 
 export { OWL_H, OWL_W };
@@ -26,6 +27,8 @@ const LAYERS = OWL_LAYERS;
 
 /** How far a gliding owl leans into its glide (radians, OP-084). */
 const GLIDE_LEAN = 0.07;
+/** And one skimming low over the ground (lowFlight.ts). */
+const LOW_LEAN = LOW.lean;
 
 /**
  * The wings (OP-084): one painted right wing, `owl-wing-body` in the owl's body colour and
@@ -201,6 +204,8 @@ export class Owl extends Phaser.GameObjects.Container implements FxHost, EmoteHo
   private wasFlying = false;
   /** How far its walking waddle has come in (OP-199, walkPose.ts): 0 at rest. */
   private waddleIn = 0;
+  /** How it gets about on the ground where owls hop and skim (lowFlight.ts); null, it walks. */
+  private low: LowFlight | null = null;
   /** How high what the owl last stood on is (room px; 0 the floor): kept through a jump until it lands. */
   private footing = 0;
   /**
@@ -299,6 +304,12 @@ export class Owl extends Phaser.GameObjects.Container implements FxHost, EmoteHo
   setShadowDepth(k: number): this {
     this.shadow.setFillStyle(0x000000, Math.min(0.9, SHADOW_ALPHA * k)).setSize(SHADOW_W * Math.sqrt(k), SHADOW_H * Math.sqrt(k));
     this.shadow.setOrigin(0.5);
+    return this;
+  }
+
+  /** Whether it hops and skims along the ground (lowFlight.ts) rather than walks: in the painted lobby. */
+  setHops(on: boolean): this {
+    this.low = on ? new LowFlight() : null;
     return this;
   }
 
@@ -448,7 +459,7 @@ export class Owl extends Phaser.GameObjects.Container implements FxHost, EmoteHo
    * face is cut above them, and each foot is moved by itself. False while it has none to step with: its
    * art is not painted so, or is still loading (asked for here).
    */
-  private step(now: number, phase: number, rise: number): boolean {
+  private step(now: number, phase: number, rise: number, dangle: number | null = null): boolean {
     if (!paintedMoves()) return false;
     const kind = this.kindWorn();
     const { body, feet } = stepArt(kind);
@@ -483,8 +494,8 @@ export class Owl extends Phaser.GameObjects.Container implements FxHost, EmoteHo
       this.feet.box.setVisible(true);
     }
     this.feet.imgs.forEach((img, i) => {
-      // The foot it leans away from is the one that lifts, whichever way the drawing is mirrored.
-      const d = footAt(phase, (this.dir === this.drawnFacing ? i : 1 - i) as 0 | 1, this.drawnFacing * this.across, rise, this.waddleIn);
+      // On a hop both hang under it together, a little behind; walking, the foot it leans away from is the one that lifts.
+      const d = dangle !== null ? { x: -3 * dangle * this.drawnFacing * this.across * (i === 0 ? 1 : 0.4), y: 7 * dangle } : footAt(phase, (this.dir === this.drawnFacing ? i : 1 - i) as 0 | 1, this.drawnFacing * this.across, rise, this.waddleIn);
       img.setPosition(d.x - FEET.x, d.y - FEET.y);
     });
     return true;
@@ -1033,8 +1044,20 @@ export class Owl extends Phaser.GameObjects.Container implements FxHost, EmoteHo
     else if (this.wasFlying) this.land(now, air.z);
     this.wasFlying = flying;
 
+    // Hopping and skimming along the ground in the painted lobby: only the drawing leaves it (lowFlight.ts).
+    const dt = this.drawnAt ? Math.min(0.1, Math.max(0, now - this.drawnAt) / 1000) : 0;
+    this.drawnAt = now;
+    let low: LowPose | null = null;
+    if (this.low) {
+      if (flying || held || this.asleep || this.calm()) this.low.reset();
+      else low = this.low.tick(dt * 1000, this.walk !== null, this.walk ? Math.hypot(this.walk.to.x - this.pos.x, this.walk.to.y - this.pos.y) + (this.nextWalk ? 1000 : 0) : 0);
+    }
+
     // Walk cycle: a gentle bob and squash while moving (on the ground: in the air the feet are off it).
-    if (this.walk && !flying) {
+    if (low) {
+      sy = low.tall;
+      sx = 2 - low.tall;
+    } else if (this.walk && !flying) {
       const phase = (now / 140) % (Math.PI * 2);
       const bob = Math.abs(Math.sin(phase));
       y = -bob * 10;
@@ -1053,16 +1076,15 @@ export class Owl extends Phaser.GameObjects.Container implements FxHost, EmoteHo
     // Flight: the drawing rises and falls; the wings open behind the body, beating for a jump or a
     // flap, spread in a glide (the owl leaning into it) and raised a little in a fall, and fold away
     // on landing; the shadow stays on what is under the owl (the floor, or a perch), smaller and fainter.
-    this.lift = air.z / (OWL_SCALE * this.size);
-    const dt = this.drawnAt ? Math.min(0.1, Math.max(0, now - this.drawnAt) / 1000) : 0;
-    this.drawnAt = now;
-    const wingPose = held ? wingTurn(air, now - held.flapAt, held.beat) : wingTurn(air, now - this.flight.flapAt);
+    this.lift = (air.z + (low?.z ?? 0)) / (OWL_SCALE * this.size);
+    const wingPose = low ? low.wings : held ? wingTurn(air, now - held.flapAt, held.beat) : wingTurn(air, now - this.flight.flapAt);
     // Wings out, the owl wears its flight body, its folded wings taken away (OP-136); until that has
     // loaded, its wings stay folded, so it never shows four.
     const flightSet = wingPose ? this.flightSet(now) : null;
     if (!wingPose || !flightSet) {
       // Its feet step while the waddle is in: not with its head turned, whose layers are painted standing.
-      if (!(this.waddleIn > 0 && !flying && !this.turned && this.step(now, now / 140, -y))) this.standOnFeet();
+      const steps = low ? low.dangle > 0 && !this.turned && this.step(now, 0, 0, low.dangle) : this.waddleIn > 0 && !flying && !this.turned && this.step(now, now / 140, -y);
+      if (!steps) this.standOnFeet();
       const set = this.groundSet();
       if (this.worn !== set) this.wearBody(set);
       this.wearFace(this.turned?.[3] ?? this.layers[3]!);
@@ -1083,17 +1105,18 @@ export class Owl extends Phaser.GameObjects.Container implements FxHost, EmoteHo
     this.art.setScale(this.dir * this.drawnFacing * sx * squash.sx, sy * squash.sy);
     this.art.y = y - this.lift;
     // The walking waddle (OP-199): on the ground only, easing in and out with the walk; none in calm motion.
-    const walkingHere = this.walk !== null && !flying;
+    const walkingHere = this.walk !== null && !flying && !low;
     const moving = walkingHere || this.waddleIn > 0;
     const waddle = moving ? walkPose({ amount: this.waddleIn, walking: walkingHere, grounded: !flying, dt, now, calm: this.calm() }) : null;
     this.waddleIn = waddle?.amount ?? 0;
     // On a slope it leans a little with the ground (OP-238): cosmetic, a third of the slope's angle.
     const lean = slope ? -Math.atan(slope.grade) * SLOPE_LEAN : 0;
     // Lifted by an updraft, it holds its wings spread as in a glide.
-    this.art.rotation = air.s === GLIDING || air.s === LIFTED ? GLIDE_LEAN * this.dir : (waddle?.tilt ?? 0) + lean;
+    this.art.rotation = low ? LOW_LEAN * low.lean * this.dir * this.across : air.s === GLIDING || air.s === LIFTED ? GLIDE_LEAN * this.dir : (waddle?.tilt ?? 0) + lean;
     const ground = this.groundUnder(this.pos, air.z);
     this.shadow.y = -ground / (OWL_SCALE * this.size);
-    const up = shadowFade(air.z - ground);
+    // Skimming low, its shadow under it says how high it is: smaller and paler sooner than from a jump.
+    const up = shadowFade(air.z - ground + (low?.z ?? 0) * 1.6);
     this.shadow.setScale(shadow * (1 - up * 0.45), shadow * (1 - up * 0.45));
     this.shadow.setAlpha(1 - up * 0.5);
 

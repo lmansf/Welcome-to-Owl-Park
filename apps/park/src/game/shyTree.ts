@@ -1,45 +1,76 @@
 /**
- * The great tree is shy (the new lobby, lobbyView.ts). It left a light on for the owl that is coming, and
- * two folds in the bark over its gate are its eyes. It wakes with the light, sees who has come, and hides
- * its face; after that it peeks: an eye opens only while the owl's back is to it, and shuts the moment the
- * owl turns its way. An owl can turn its head right round without turning its body, and that is how it is
- * caught looking. Caught, it is delighted, and it never hides from that owl again, on this visit or the next.
+ * The great tree is shy, and terrible at hiding (the new lobby, lobbyView.ts). It left a light on for the
+ * owl that is coming. As the owl lands it claps two sprays of leaves over its eyes; but it cannot help
+ * looking, and as soon as the owl stands still they come down a little and it peeps over them. Any turn of
+ * the owl's and up they go again. An owl can turn its head right round without turning its body, and that
+ * is how it is caught. Caught, it throws up its hands, hides, and comes out laughing, and it never hides
+ * from that owl again: next time it waves. (What gives it away meanwhile is its light: strayLight.ts.)
+ *
+ * Both eyes are always drawn alike and together, and the leaves say it all without them, so it is a game of
+ * peekaboo at any size and never something watching from the dark.
  *
  * No Phaser here, so it can be tested. Each page has its own: the tree is shy of the visitor's own owl.
  */
 import type { Vec2 } from '@owl-park/shared';
 
-/** The eyes' picture: frames six across and five down, in the order of the names below. */
-export const SHY_SHEET = { cols: 6, rows: 5 } as const;
-/** Which ways an eye looks, from the owl far to its left to far to its right. */
+/** The eyes' picture: frames three across and three down, in the order of the names below. */
+export const SHY_SHEET = { cols: 3, rows: 3 } as const;
+/** Which ways the eyes look, from the owl far to the tree's left to far to its right. */
 const GAZES = 5;
-const FRAME = { asleep: 0, hiding: 1, slit: 2, wide: 3, peek: 4, shy: 9, open: 14, fond: 19, laugh: 24 } as const;
+/** `none` is the bare bark: until it has something to hide, nothing shows that it has eyes. */
+const FRAME = { none: 0, smile: 1, half: 2, look: 3, found: 8 } as const;
+
+/** Where a hand of leaves is: `x` out from its eye, `y` down from it (room px, to its middle), `turn` outward (degrees). */
+export interface Hand {
+  x: number;
+  y: number;
+  turn: number;
+}
+
+/** The left hand; the right mirrors it. */
+export const HANDS = {
+  /** Beside its face, two sprays of leaves like any others. */
+  rest: { x: 108, y: 72, turn: 44 },
+  /** Over its eyes. */
+  hide: { x: 4, y: -4, turn: -6 },
+  /** Down a little, to peep over. */
+  peep: { x: 34, y: 84, turn: 14 },
+  /** Thrown up: found! */
+  up: { x: 128, y: -58, turn: 38 },
+  /** On its cheeks, laughing. */
+  cheeks: { x: 82, y: 66, turn: 26 },
+} as const satisfies Record<string, Hand>;
 
 export const SHY = {
-  /** After the light has reached it: how long it takes to wake, then how long it looks before it hides. */
-  wakeMs: 900,
-  seesYouMs: 1500,
-  /** An eye behind the owl: how long before it dares to open, and how long it only peeks; and how often it blinks as it looks. */
-  daresMs: 650,
-  looksMs: 700,
-  bashfulMs: 2700,
-  /** Hiding: how fast it shuts. */
-  shutMs: 110,
-  /** Caught: how long it is wide eyed, then how long it laughs with its eyes shut. */
-  caughtMs: 420,
-  laughMs: 1900,
-  /** How long a blink is; and a friend: how often it smiles so wide its eyes shut, and for how long. */
+  /** After the light has reached it: how long until it sees that someone has come, and hides. */
+  noticesMs: 1100,
+  /** How long it keeps its face hidden: the first time, and after the owl has turned or come nearer. */
+  firstMs: 1300,
+  hidesMs: 1000,
+  /** How long its eyes are half open as it dares to look. */
+  daresMs: 180,
+  /** Found out: its hands thrown up this long, over its face again this long, then laughing this long. */
+  foundMs: 850,
+  hideAgainMs: 700,
+  laughMs: 2400,
+  /** How often it blinks as it looks, and for how long; a friend: how often it laughs, and for how long. */
+  blinkEveryMs: 3100,
   blinkMs: 150,
-  smileEveryMs: 6400,
-  smileMs: 1300,
-  /** How far to one side an owl is for the eye to be turned all the way (room px), and how squarely it must stand in front to be looking. */
+  smileEveryMs: 7000,
+  smileMs: 1500,
+  /** An owl it knows: how long it waves. */
+  waveMs: 2600,
+  /** How far to one side an owl is for its eyes to be turned all the way (room px). */
   side: 1300,
-  /** Out of the owl's sight has to last this long on the ground before a prompt says how to look (ms). */
-  hintMs: 1600,
+  /** Peeping this long before a prompt says how to look (ms). */
+  hintMs: 1500,
   /** The prompt is for an owl in front of the tree (this far to either side of its gate, room px), and has said enough after this long (ms). */
   hintReach: 900,
   hintForMs: 14_000,
 } as const;
+
+/** All of being caught, from the hands thrown up to the end of the laugh. */
+export const CAUGHT_MS = SHY.foundMs + SHY.hideAgainMs + SHY.laughMs;
 
 export type TreeMood = 'asleep' | 'waking' | 'shy' | 'caught' | 'friend';
 
@@ -54,115 +85,117 @@ export interface Watched {
   lookingBack: boolean;
 }
 
-/** Whether an owl can see an eye at `x`: it is on the side it faces. Walking toward the tree it sees both, walking away neither. */
-export function inSight(x: number, owl: Watched): boolean {
-  if (owl.vy < -60) return true;
-  if (owl.vy > 60) return false;
-  return (x - owl.pos.x) * owl.facing > 0;
+/** What the tree looks like now: the frame both eyes show, and where its left and right hands are. */
+export interface Face {
+  eyes: number;
+  hands: readonly [Hand, Hand];
 }
 
-/** The step (0 to 4) an eye at `x` is turned to look at an owl at `at`. */
+/** The step (0 to 4) the eyes of a face at `x` are turned to look at an owl at `at`: the same for both. */
 export function gazeAt(x: number, at: number): number {
   const k = Math.max(-1, Math.min(1, (at - x) / SHY.side));
   return Math.round(((k + 1) / 2) * (GAZES - 1));
 }
 
-interface Eye {
-  readonly x: number;
-  /** Since when the owl has had its back to it, or has seen it. */
-  unseenAt: number | null;
-  seenAt: number;
-  open: boolean;
-}
-
 export class ShyTree {
   mood: TreeMood = 'asleep';
   private at = 0;
-  /** How long the owl has been told it is peeking (ms), and when that was last asked. */
+  /** Its face is hidden until then. */
+  private hiddenTill = 0;
+  /** What startles it: which way the owl faced last frame, and whether it was coming nearer. */
+  private faced: 1 | -1 | null = null;
+  private nearing = false;
+  /** How long the owl has been told it is peeping (ms), and when that was last asked. */
   private told = 0;
   private askedAt = 0;
-  private readonly eyes: Eye[];
   /** Just caught, for whoever shakes the leaves loose. */
   onCaught: (() => void) | null = null;
 
   constructor(
-    xs: readonly number[],
+    /** The middle of its face (room px): its gate. */
+    private readonly x: number,
     /** This owl has caught it before: it never hides from it again. */
     private readonly knows: boolean,
-  ) {
-    this.eyes = xs.map((x) => ({ x, unseenAt: null, seenAt: Number.NEGATIVE_INFINITY, open: false }));
-  }
+  ) {}
 
   private become(mood: TreeMood, now: number): void {
     this.mood = mood;
     this.at = now;
   }
 
-  /** One frame: `lit` once the light is on at the tree. The frame of the picture for each eye. */
-  frames(now: number, owl: Watched, lit: boolean): number[] {
-    const since = () => now - this.at;
-    if (this.mood === 'asleep') {
-      if (!lit) return this.eyes.map(() => FRAME.asleep);
-      this.become('waking', now);
-    }
-    if (this.mood === 'waking' && since() >= SHY.wakeMs + SHY.seesYouMs) {
-      this.become(this.knows ? 'friend' : 'shy', now);
-      // It has been seen looking: it hides from where the owl stands, whichever way it faces.
-      for (const e of this.eyes) Object.assign(e, { unseenAt: now + 750, seenAt: now, open: false });
-    }
-    if (this.mood === 'shy' && owl.lookingBack && this.eyes.some((e) => e.open)) {
-      this.become('caught', now);
-      this.onCaught?.();
-    }
-    if (this.mood === 'caught' && since() >= SHY.caughtMs + SHY.laughMs) this.become('friend', now);
-    return this.eyes.map((e) => this.frame(e, now, since(), owl));
+  /** Peeping out at the owl just now: its leaves are down and its eyes are open. */
+  peeps(now: number): boolean {
+    return this.mood === 'shy' && now >= this.hiddenTill;
   }
 
-  private frame(e: Eye, now: number, t: number, owl: Watched): number {
-    const gaze = gazeAt(e.x, owl.pos.x);
+  /** How long ago it was caught (ms), or null when it is not being caught just now. */
+  caughtFor(now: number): number | null {
+    return this.mood === 'caught' ? now - this.at : null;
+  }
+
+  /** One frame: `lit` once the light is on at the tree. */
+  face(now: number, owl: Watched, lit: boolean): Face {
+    if (this.mood === 'asleep' && lit) this.become('waking', now);
+    if (this.mood === 'waking' && now - this.at >= SHY.noticesMs) {
+      this.become(this.knows ? 'friend' : 'shy', now);
+      this.hiddenTill = now + SHY.firstMs;
+    }
+    if (this.mood === 'shy') {
+      if (owl.lookingBack && this.peeps(now)) {
+        this.become('caught', now);
+        this.onCaught?.();
+      } else {
+        const nearing = owl.vy < -60;
+        // It is startled as the owl turns or starts toward it, not for as long as it comes: it cannot help looking.
+        if ((this.faced !== null && this.faced !== owl.facing) || (nearing && !this.nearing)) this.hiddenTill = Math.max(this.hiddenTill, now + SHY.hidesMs);
+        this.nearing = nearing;
+      }
+    }
+    this.faced = owl.facing;
+    if (this.mood === 'caught' && now - this.at >= CAUGHT_MS) this.become('friend', now);
+    return this.drawn(now, now - this.at, owl);
+  }
+
+  private drawn(now: number, t: number, owl: Watched): Face {
+    const look = FRAME.look + gazeAt(this.x, owl.pos.x);
+    const both = (h: Hand, wag = 0): Face['hands'] => [
+      { ...h, turn: h.turn + wag, y: h.y + Math.abs(wag) * 0.6 },
+      { ...h, turn: h.turn - wag, y: h.y + Math.abs(wag) * 0.6 },
+    ];
+    const blink = (since: number) => since % SHY.blinkEveryMs > SHY.blinkEveryMs - SHY.blinkMs;
     switch (this.mood) {
       case 'asleep':
-        return FRAME.asleep;
       case 'waking':
-        if (t < SHY.wakeMs * 0.4) return FRAME.slit;
-        if (t < SHY.wakeMs) return FRAME.peek + gaze;
-        // An owl it knows is greeted with a laugh; a new one looked at in wonder.
-        if (this.knows && t > SHY.wakeMs + 500) return FRAME.laugh;
-        return FRAME.open + gaze;
-      case 'caught':
-        return t < SHY.caughtMs ? FRAME.wide : FRAME.laugh;
-      case 'friend':
-        // It looks fondly after its friend, blinks, and every so often smiles so wide its eyes shut.
-        if (t % SHY.smileEveryMs < SHY.smileMs) return FRAME.laugh;
-        return Math.abs((t % SHY.smileEveryMs) - SHY.smileEveryMs * 0.6) < SHY.blinkMs / 2 ? FRAME.hiding : FRAME.fond + gaze;
+        return { eyes: FRAME.none, hands: both(HANDS.rest) };
       case 'shy': {
-        if (inSight(e.x, owl)) {
-          if (e.unseenAt !== null) {
-            e.unseenAt = null;
-            e.seenAt = now;
-          }
-          e.open = false;
-          // Shut, with a smile it cannot help.
-          return now - e.seenAt < SHY.shutMs ? FRAME.slit : FRAME.hiding;
+        const out = now - this.hiddenTill;
+        if (out < 0) return { eyes: FRAME.smile, hands: both(HANDS.hide) };
+        if (out < SHY.daresMs) return { eyes: FRAME.half, hands: both(HANDS.peep) };
+        return { eyes: blink(out) ? FRAME.smile : look, hands: both(HANDS.peep, 2 * Math.sin(now / 260)) };
+      }
+      case 'caught': {
+        if (t < SHY.foundMs) return { eyes: FRAME.found, hands: both(HANDS.up) };
+        if (t < SHY.foundMs + SHY.hideAgainMs) return { eyes: FRAME.smile, hands: both(HANDS.hide, 5 * Math.sin(now / 55)) };
+        return { eyes: FRAME.smile, hands: both(HANDS.cheeks, 7 * Math.sin(now / 75)) };
+      }
+      case 'friend': {
+        // An owl it knows is waved to as it lands; after that it looks fondly after it, and every so often laughs.
+        if (this.knows && t < SHY.waveMs) {
+          const [left] = both(HANDS.rest);
+          return { eyes: t < 900 ? look : FRAME.smile, hands: [left, { ...HANDS.up, turn: 20 + 24 * Math.sin(now / 130) }] };
         }
-        e.unseenAt ??= now;
-        const hidden = now - e.unseenAt - SHY.daresMs;
-        e.open = hidden >= 0;
-        if (hidden < 0) return FRAME.hiding;
-        if (hidden < SHY.looksMs) return FRAME.peek + gaze;
-        // Bashful for as long as it looks: lids half down, a blush, and a blink now and then. It never stares.
-        return hidden % SHY.bashfulMs > SHY.bashfulMs - SHY.blinkMs ? FRAME.hiding : FRAME.shy + gaze;
+        const laughs = t % SHY.smileEveryMs > SHY.smileEveryMs - SHY.smileMs;
+        return { eyes: laughs || blink(t) ? FRAME.smile : look, hands: laughs ? both(HANDS.cheeks, 6 * Math.sin(now / 80)) : both(HANDS.rest, 2 * Math.sin(now / 700)) };
       }
     }
   }
 
   /**
-   * Whether it is peeking and has been a while, so an owl standing at `x` may be told. Only in front of the
-   * tree, where its eyes are to be seen, and not for ever: said for `hintForMs` in all, it is left for the owl to find.
+   * Whether it has been peeping a while, so an owl standing at `x` may be told. Only in front of the tree,
+   * where its face is to be seen, and not for ever: said for `hintForMs` in all, it is left for the owl to find.
    */
   peeking(now: number, x: number): boolean {
-    const gate = this.eyes.reduce((t, e) => t + e.x, 0) / this.eyes.length;
-    const can = this.mood === 'shy' && Math.abs(x - gate) < SHY.hintReach && this.eyes.some((e) => e.open && e.unseenAt !== null && now - e.unseenAt > SHY.hintMs);
+    const can = this.peeps(now) && now - this.hiddenTill > SHY.hintMs && Math.abs(x - this.x) < SHY.hintReach;
     const dt = now - this.askedAt;
     this.askedAt = now;
     if (!can || this.told >= SHY.hintForMs) return false;

@@ -23,6 +23,9 @@ export const NO_NESTS_WORDS = {
 /** What an owl can do at the new lobby's notice board, at the map carved in its trunk, and when the tree is peeking at it. */
 export const LOBBY_WORDS = { board: 'Read the notice board', map: 'Open the park map', behind: 'Someone’s peeking!' } as const;
 
+/** The action that turns the owl's head to catch the tree at it (RoomScene). */
+export const LOOK_BEHIND = 'look-behind';
+
 /** The lobby every owl starts in with the nests gone: the new lobby on the new map, else the lobby as it is. */
 function lobbyOf(map: WalkMap): string {
   return map === 3 ? LOBBY3_ROOM.id : LOBBY_ROOM;

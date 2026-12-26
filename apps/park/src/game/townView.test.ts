@@ -2,7 +2,7 @@ import { describe, expect, it } from 'vitest';
 import { LOBBY3_EYES, LOBBY3_H, LOBBY3_W, ROOM_H, seenFromSide } from '@owl-park/shared';
 import { LOBBY3_ROOM } from '@owl-park/shared/rooms';
 import { ROOMS } from '../rooms';
-import { LOBBY_VIEW, OPENING, RISE_HEAD, TOWN_VIEW, coverZoom, lookBetween, openingAt, openingOver, restAt, riseBack, screenZoom, townZoom, wholeLook, wholeZoom, type Size } from './townView';
+import { LOBBY_OPENING, LOBBY_CAUGHT, LOBBY_LANDING, caughtLook, landingClose, LOBBY_VIEW, OPENING, RISE_HEAD, TOWN_VIEW, coverZoom, lookBetween, openingAt, openingOver, restAt, riseBack, screenZoom, townZoom, wholeLook, wholeZoom, type Size } from './townView';
 
 const HALL = ROOMS['m3-hall']!.size;
 const LOBBY = ROOMS['lobby']!.size;
@@ -255,5 +255,20 @@ describe('the new lobby’s view', () => {
       expect((v.bottom - LOBBY3_ROOM.spawns.default!.y) * v.zoom, `${w}x${h}`).toBeGreaterThan(90);
       expect(v.zoom, `${w}x${h}`).toBeGreaterThanOrEqual(0.42);
     }
+  });
+});
+
+describe('the new lobby’s two moments for the camera', () => {
+  it('is close on the owl as it lands, then draws back before the whole room has been held long', () => {
+    expect(landingClose(-500)).toBe(1);
+    expect(landingClose(LOBBY_LANDING.holdMs)).toBe(1);
+    expect(landingClose(LOBBY_LANDING.holdMs + LOBBY_LANDING.backMs)).toBe(0);
+    expect(LOBBY_LANDING.holdMs + LOBBY_LANDING.backMs).toBeLessThan(LOBBY_OPENING.holdMs - 2000);
+  });
+
+  it('draws back on the tree being caught, and comes back to where it was', () => {
+    expect([0, 4000].map((t) => caughtLook(t, 4000))).toEqual([0, 0]);
+    expect(caughtLook(2000, 4000)).toBe(1);
+    expect(LOBBY_CAUGHT.back).toBeLessThan(0.2);
   });
 });
