@@ -30,7 +30,8 @@ describe('the painted owls’ moves', () => {
     expect(MOVE_LAYERS.length).toBe(5 * (5 * 4 + 2));
     for (const key of MOVE_LAYERS) {
       expect(paintedOwlFiles(key, true), key).toBe(`painted-${key}`);
-      expect(PUBLISHED_ART.has(`painted-${key}@2x.webp`), key).toBe(true);
+      // The turned heads load at 1x alone (loadTurnArt); what an owl walks in, as sharp as the rest of it.
+      expect(PUBLISHED_ART.has(`painted-${key}@2x.webp`), key).toBe(!key.includes('-turn-'));
       expect(paintedOwlFiles(key, false), key).toBeNull();
       expect(GLOBAL_ART, key).not.toContain(key);
       expect(ART[key], key).toEqual({ w: 200, h: 240, kind: 'owl' });

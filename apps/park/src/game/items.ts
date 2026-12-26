@@ -1,6 +1,7 @@
 import Phaser from 'phaser';
 import { DEFAULT_ANCHORS, measureAnchors, rowSpan, type Mask, type OwlAnchors } from '../collect/pixels';
 import { itemCanvas, petArtCanvas } from './itemArt';
+import { mipSized } from './mips';
 
 /** The texture key a variant is drawn with at a scale (textures are shared by every scene). */
 export function variantKey(variant: string, scale: number): string {
@@ -9,14 +10,17 @@ export function variantKey(variant: string, scale: number): string {
 
 const pending = new Map<string, Promise<string>>();
 
-/** Make sure a variant has a texture (real art or placeholder, colourway applied); resolves to its key. */
-export function ensureVariantTexture(scene: Phaser.Scene, variant: string, scale: number): Promise<string> {
-  const key = variantKey(variant, scale);
+/**
+ * Make sure a variant has a texture (real art or placeholder, colourway applied); resolves to its key.
+ * `mips`: a copy the renderer can draw small without its edges breaking up (mipSized), for what a painted owl wears.
+ */
+export function ensureVariantTexture(scene: Phaser.Scene, variant: string, scale: number, mips = false): Promise<string> {
+  const key = `${variantKey(variant, scale)}${mips ? '^' : ''}`;
   if (scene.textures.exists(key)) return Promise.resolve(key);
   let p = pending.get(key);
   if (!p) {
     p = itemCanvas(variant, scale).then((canvas) => {
-      if (!scene.textures.exists(key)) scene.textures.addCanvas(key, canvas);
+      if (!scene.textures.exists(key)) scene.textures.addCanvas(key, mips ? mipSized(canvas) : canvas);
       pending.delete(key);
       return key;
     });

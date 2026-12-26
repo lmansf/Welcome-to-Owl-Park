@@ -63,7 +63,9 @@ describe('the shy tree', () => {
     expect(tree.mood).toBe('friend');
     // It hides from it no more, whichever way it faces.
     const seen = Array.from({ length: 40 }, (_, i) => tree.frames(after + 400 + i * 100, owl({ facing: i % 2 ? 1 : -1 }), true)).flat();
-    expect(seen.filter((f) => f >= 19).length).toBeGreaterThan(60);
+    expect(seen.filter((f) => f >= 19).length).toBeGreaterThan(50);
+    // And when its eyes do shut it is a smile, and soon over: never for as long as it hid.
+    expect(SHY.smileMs).toBeLessThan(SHY.smileEveryMs / 4);
   });
 
   it('greets an owl it knows and never hides from it', () => {
@@ -88,6 +90,8 @@ describe('the shy tree', () => {
     treeMeets(store);
     expect(treeKnows(store)).toBe(true);
     expect(treeKnows(null)).toBe(false);
+    // Asked to meet it again, it is shy once more.
+    expect(treeKnows(store, '?nonests=1&meet=1')).toBe(false);
     expect(() => treeMeets({ setItem: () => { throw new Error('no'); } })).not.toThrow();
   });
 });

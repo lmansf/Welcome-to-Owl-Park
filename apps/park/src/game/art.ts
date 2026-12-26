@@ -23,6 +23,7 @@ import { fitTrialArt, setTrialBackdropVeil, trialFilesOf, updraftBitsKey } from 
 import { allLookKeys } from './artLooks';
 import { IDOL_PARTS, PARTS, partKey, partKeys, type IdolKey } from './idolParts';
 import { SHY_SHEET } from './shyTree';
+import { mipSized } from './mips';
 import { MOVE_LAYERS, isMoveLayer, stepArt, turnArt } from './paintedMoves';
 import { HEAD_KEYS, drawHeadShapes, headPlaceholderFor, isHeadKey } from './headTurn';
 
@@ -1376,6 +1377,7 @@ export async function loadArtKey(scene: Phaser.Scene, key: string, scale: number
       if (!scene.textures.exists(key)) {
         const fitted = trial ? fitTrialArt(img, key) : null;
         if (fitted) scene.textures.addCanvas(key, fitted);
+        else if (paintedOwls && spec.kind === 'owl' && scene.renderer.type !== Phaser.CANVAS) scene.textures.addCanvas(key, mipSized(img));
         else scene.textures.addImage(key, img);
       }
       return true;
@@ -1458,9 +1460,9 @@ function owlScale(scene: Phaser.Scene): number {
   return artScale('owl', cfg?.pixelRatio ?? 1, cfg?.artScaleMax ?? 1);
 }
 
-/** Load a painted kind's turned heads: the visitor's own at the owls' scale, any other's at 1x (twenty pictures seen for a second). */
-export function loadTurnArt(scene: Phaser.Scene, species: SpeciesId, mine: boolean): Promise<boolean> {
-  return loadMoves(scene, turnArt(species), mine ? owlScale(scene) : 1);
+/** Load a painted kind's turned heads, at 1x: twenty pictures, each seen for a moment. */
+export function loadTurnArt(scene: Phaser.Scene, species: SpeciesId): Promise<boolean> {
+  return loadMoves(scene, turnArt(species), 1);
 }
 
 /** Load what a painted kind steps with: its body without feet, and its feet. */

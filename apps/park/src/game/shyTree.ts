@@ -28,9 +28,10 @@ export const SHY = {
   /** Caught: how long it is wide eyed, then how long it laughs with its eyes shut. */
   caughtMs: 750,
   laughMs: 1500,
-  /** A friend: how often it blinks, for how long, and how near an owl makes it laugh again. */
-  blinkEveryMs: 5200,
+  /** How long a blink is; and a friend: how often it smiles so wide its eyes shut, and for how long. */
   blinkMs: 150,
+  smileEveryMs: 6400,
+  smileMs: 1300,
   /** How far to one side an owl is for the eye to be turned all the way (room px), and how squarely it must stand in front to be looking. */
   side: 1300,
   /** Out of the owl's sight has to last this long on the ground before a prompt says how to look (ms). */
@@ -125,7 +126,8 @@ export class ShyTree {
       case 'caught':
         return t < SHY.caughtMs ? FRAME.wide : FRAME.hiding;
       case 'friend':
-        return (now + e.x) % SHY.blinkEveryMs < SHY.blinkMs ? FRAME.hiding : FRAME.fond + gaze;
+        // It looks fondly after its friend, blinks, and every so often smiles so wide its eyes shut.
+        return t % SHY.smileEveryMs < SHY.smileMs || Math.abs((t % SHY.smileEveryMs) - SHY.smileEveryMs * 0.6) < SHY.blinkMs / 2 ? FRAME.hiding : FRAME.fond + gaze;
       case 'shy': {
         if (inSight(e.x, owl)) {
           if (e.unseenAt !== null) {
@@ -156,7 +158,9 @@ export class ShyTree {
 /** This device has a friend in the tree (localStorage). */
 const FRIEND_KEY = 'owlpark.treeFriend';
 
-export function treeKnows(storage: Pick<Storage, 'getItem'> | null): boolean {
+/** Whether this device's owl has caught the tree before. `?meet=1` meets it for the first time again. */
+export function treeKnows(storage: Pick<Storage, 'getItem'> | null, search: string = globalThis.location?.search ?? ''): boolean {
+  if (new URLSearchParams(search).get('meet') === '1') return false;
   try {
     return storage?.getItem(FRIEND_KEY) === '1';
   } catch {

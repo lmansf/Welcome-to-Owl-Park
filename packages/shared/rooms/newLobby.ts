@@ -98,6 +98,8 @@ export const LOBBY3_ROOM: RoomDef = {
   background: LOBBY3_GROUND[0]!.key,
   backgrounds: LOBBY3_GROUND.map((t) => ({ ...t })),
   foregrounds: [],
+  // Drawn a third bigger than in today's park: the camera stands far enough back to show the whole tree.
+  owlScale: 1.35,
   mood: 'hub',
   walkable: [LOBBY3_FLOOR.map((p) => ({ ...p }))],
   spawns: SPAWNS,

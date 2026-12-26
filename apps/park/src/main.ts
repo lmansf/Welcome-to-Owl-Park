@@ -35,6 +35,8 @@ import { linkToast } from './ui/tickets';
 import { createRibbon } from './ui/ribbon';
 import { createAway } from './ui/away';
 import { deviceSettings } from './settings';
+import { paintedMoves } from './game/art';
+import { smoothSmall } from './game/mips';
 import { keepHudCalm } from './calmMotion';
 import { keepHudText } from './textSize';
 import { guardZoom } from './ui/noZoom';
@@ -153,7 +155,8 @@ const game = new Phaser.Game({
   // Render at device pixels, display at CSS pixels: crisp on phones, and Phaser maps input through the zoom.
   scale: { mode: Phaser.Scale.NONE, zoom: 1 / dpr },
   input: { activePointers: 2 },
-  render: { antialias: true, pixelArt: false, roundPixels: false },
+  // The painted owls are drawn small from mipmaps (game/mips.ts), with their flag.
+  render: { antialias: true, pixelArt: false, roundPixels: false, ...(paintedMoves() ? { mipmapFilter: 'LINEAR_MIPMAP_LINEAR' } : {}) },
   // No game object uses Phaser's FX (bloom, glow, blur and the like). Left on, they make the renderer
   // build about a hundred render targets as it starts, some 180 MB of GPU memory on a phone, before
   // the first frame (OP-129).
@@ -164,6 +167,8 @@ const game = new Phaser.Game({
   // (game/lazyScenes.ts, OP-204).
   scene: [BootScene, RoomScene, HomeScene, BuilderScene],
 });
+
+if (paintedMoves()) smoothSmall(game);
 
 game.registry.set('config', cfg);
 game.registry.set('playerId', playerId);

@@ -391,7 +391,7 @@ export class Owl extends Phaser.GameObjects.Container implements FxHost, EmoteHo
       }
     }
     for (const img of [this.faceImg, this.blinkImg, this.wearImgs.head, this.wearImgs.face, this.wearImgs.neck]) {
-      const base = img.texture.key.split(':')[0]!;
+      const base = img.texture.key.replace(/:#[0-9a-f]{6}$/, '');
       const want = tint === 0xffffff ? base : tintedLayer(this.scene, base, hexOf(tint));
       if (img.visible && img.texture.key !== want && base !== '__MISSING') img.setTexture(want);
     }
@@ -553,7 +553,7 @@ export class Owl extends Phaser.GameObjects.Container implements FxHost, EmoteHo
     // The visitor's own turned heads and stepping feet too, so its first look around shows them.
     if (!paintedMoves()) return;
     void loadStepArt(this.scene, kind);
-    void loadTurnArt(this.scene, kind, true);
+    void loadTurnArt(this.scene, kind);
   }
 
   // ---------- collectibles ----------
@@ -563,6 +563,7 @@ export class Owl extends Phaser.GameObjects.Container implements FxHost, EmoteHo
     // A texture that finishes loading is applied only if its slot still wants that variant, so
     // quick changes in any order settle on the latest look.
     const wanted = (slot: keyof Wear, variant: string) => !this.destroyed && this.look.wear?.[slot] === variant;
+    const mips = paintedMoves();
     for (const slot of ['head', 'face', 'neck'] as const) {
       const img = this.wearImgs[slot];
       const variant = wear?.[slot];
@@ -570,7 +571,7 @@ export class Owl extends Phaser.GameObjects.Container implements FxHost, EmoteHo
         img.setVisible(false);
         continue;
       }
-      void ensureVariantTexture(this.scene, variant, this.textureScale).then((key) => {
+      void ensureVariantTexture(this.scene, variant, this.textureScale, mips).then((key) => {
         if (!wanted(slot, variant)) return;
         // Placed by what the item draws, not by its frame (OP-127).
         const art = parseVariant(variant)?.item.art;
@@ -641,7 +642,7 @@ export class Owl extends Phaser.GameObjects.Container implements FxHost, EmoteHo
    */
   lookAround(): boolean {
     if (!this.scene || this.destroyed) return false;
-    if (paintedMoves()) void loadTurnArt(this.scene, this.kindWorn(), false);
+    if (paintedMoves()) void loadTurnArt(this.scene, this.kindWorn());
     else ensureHeadFrames(this.scene);
     this.endLook();
     let at = 0;
