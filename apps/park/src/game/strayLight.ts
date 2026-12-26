@@ -16,7 +16,7 @@ export const STRAY = {
   high: 58,
   restMs: 420,
   /** It stops this far short of the owl. */
-  short: 300,
+  short: 470,
   /** Startled this long, then home in hops this much quicker. */
   startMs: 260,
   scramble: 2.6,

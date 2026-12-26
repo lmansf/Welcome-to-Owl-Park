@@ -595,7 +595,7 @@ function wispTexture(scene: Phaser.Scene): string {
   c.height = 110;
   const g = c.getContext('2d')!;
   g.lineCap = 'round';
-  for (const [w, a] of [[16, 0.1], [9, 0.18], [4, 0.6]] as const) {
+  for (const [w, a] of [[20, 0.07], [13, 0.12], [7, 0.2], [3, 0.26]] as const) {
     g.strokeStyle = `rgba(255, 255, 255, ${a})`;
     g.lineWidth = w;
     g.beginPath();

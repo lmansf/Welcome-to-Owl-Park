@@ -256,7 +256,7 @@ import { PuzzleMarker, markKey, type PuzzleMarkKind, type PuzzleMarkLook } from 
 import { StreetDoors, addNestsSign, addParkSign } from './street';
 import { LOBBY_WORDS, LOOK_BEHIND, NO_NESTS_WORDS, roomWithNewLobby, roomWithoutNests, startWithoutNests } from './noNests';
 import { FOLLOW_EASE, cameraBounds, followEaseAt, followLead, rowAcross, type CoveredEdges } from './hudInset';
-import { RISE_HEAD, lookBetween, openingAt, restAt, riseBack, screenZoom, LOBBY_CAUGHT, LOBBY_LANDING, LOBBY_OPENING, LOBBY_VIEW, caughtLook, landingClose, coverZoom, townZoom, wholeLook, wholeZoom, type Look } from './townView';
+import { LOBBY_OVER_ROW, RISE_HEAD, lookBetween, openingAt, restAt, riseBack, screenZoom, LOBBY_CAUGHT, LOBBY_LANDING, LOBBY_OPENING, LOBBY_VIEW, caughtLook, landingClose, coverZoom, townZoom, wholeLook, wholeZoom, type Look } from './townView';
 import { SizeLabels } from './sizeLabels';
 import { CourseTipSigns, type Box } from './courseTipSigns';
 import { courseTips, tipFor } from './courseTips';
@@ -5490,7 +5490,7 @@ export class RoomScene extends Phaser.Scene {
   /** How far above the owl the camera rests in a view `viewH` of the room tall (hudInset.ts, followLead): not at all in an oval with ways all round it. */
   private leadOver(viewH: number): number {
     // On a phone held upright the new lobby's ring comes up over the row of buttons along the foot.
-    const over = isPaintedLobby(this.room) && this.rowCovered > 0 ? this.rowCovered * (this.cfg.pixelRatio / this.cameras.main.zoom) : 0;
+    const over = isPaintedLobby(this.room) && this.rowCovered > 0 ? LOBBY_OVER_ROW * this.rowCovered * (this.cfg.pixelRatio / this.cameras.main.zoom) : 0;
     return followLead(this.room.size.h, seenFromSide(this.room), viewH, ROOM_H, this.room.bowl !== undefined, isPaintedLobby(this.room) ? LOBBY_VIEW.lead : undefined) - over;
   }
 

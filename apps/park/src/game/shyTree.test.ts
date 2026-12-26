@@ -69,15 +69,16 @@ describe('the shy tree', () => {
     expect(seen.every((f) => f.hands[0].x > 60)).toBe(true);
   });
 
-  it('says it is peeping for a while, then leaves the owl to find out', () => {
+  it('says it is peeping for a while at a time, and again later to an owl that has not found out', () => {
     const tree = shy(0);
-    let said = 0;
+    const said: boolean[] = [];
     for (let t = 0; t < 60_000; t += 50) {
       tree.face(t, owl(), true);
-      if (tree.peeking(t, 2400)) said += 50;
+      said.push(tree.peeking(t, 2400));
     }
-    expect(said).toBeGreaterThan(10_000);
-    expect(said).toBeLessThanOrEqual(SHY.hintForMs + 100);
+    const starts = said.filter((v, i) => v && !said[i - 1]).length;
+    expect(starts).toBeGreaterThanOrEqual(3);
+    expect(said.filter(Boolean).length / said.length).toBeLessThan(0.55);
   });
 
   it('waves to an owl it knows and never hides from it', () => {

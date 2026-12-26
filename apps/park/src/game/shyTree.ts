@@ -64,9 +64,10 @@ export const SHY = {
   side: 1300,
   /** Peeping this long before a prompt says how to look (ms). */
   hintMs: 1500,
-  /** The prompt is for an owl in front of the tree (this far to either side of its gate, room px), and has said enough after this long (ms). */
+  /** The prompt is for an owl in front of the tree (this far to either side of its gate, room px). It is said this long at a time, then not for a while (ms), so an owl may find out for itself and one that has not is told again. */
   hintReach: 900,
-  hintForMs: 14_000,
+  hintForMs: 7000,
+  hintRestMs: 8000,
 } as const;
 
 /** All of being caught, from the hands thrown up to the end of the laugh. */
@@ -105,9 +106,8 @@ export class ShyTree {
   /** What startles it: which way the owl faced last frame, and whether it was coming nearer. */
   private faced: 1 | -1 | null = null;
   private nearing = false;
-  /** How long the owl has been told it is peeping (ms), and when that was last asked. */
-  private told = 0;
-  private askedAt = 0;
+  /** Since when the owl has been told it is peeping (this page's ms), or null before it first was. */
+  private toldAt: number | null = null;
   /** Just caught, for whoever shakes the leaves loose. */
   onCaught: (() => void) | null = null;
 
@@ -192,15 +192,13 @@ export class ShyTree {
 
   /**
    * Whether it has been peeping a while, so an owl standing at `x` may be told. Only in front of the tree,
-   * where its face is to be seen, and not for ever: said for `hintForMs` in all, it is left for the owl to find.
+   * where its face is to be seen, and not all the time: said for `hintForMs`, then not for `hintRestMs`.
    */
   peeking(now: number, x: number): boolean {
     const can = this.peeps(now) && now - this.hiddenTill > SHY.hintMs && Math.abs(x - this.x) < SHY.hintReach;
-    const dt = now - this.askedAt;
-    this.askedAt = now;
-    if (!can || this.told >= SHY.hintForMs) return false;
-    if (dt > 0 && dt < 500) this.told += dt;
-    return true;
+    if (!can) return false;
+    if (this.toldAt === null || now - this.toldAt >= SHY.hintForMs + SHY.hintRestMs) this.toldAt = now;
+    return now - this.toldAt < SHY.hintForMs;
   }
 }
 
