@@ -23,6 +23,7 @@ import { fitTrialArt, setTrialBackdropVeil, trialFilesOf, updraftBitsKey } from 
 import { allLookKeys } from './artLooks';
 import { IDOL_PARTS, PARTS, partKey, partKeys, type IdolKey } from './idolParts';
 import { SHY_SHEET } from './shyTree';
+import { MOVE_LAYERS, isMoveLayer, stepArt, turnArt } from './paintedMoves';
 import { HEAD_KEYS, drawHeadShapes, headPlaceholderFor, isHeadKey } from './headTurn';
 
 export const ART_PATH = 'art/';
@@ -54,6 +55,11 @@ const paintedOwls = flagOn('nonests');
 export function paintedOwlFiles(key: string, on: boolean = paintedOwls, published: ReadonlyMap<string, string> = PUBLISHED_ART): string | null {
   const painted = `painted-${key}`;
   return on && key.startsWith('owl-') && published.has(`${painted}.webp`) ? painted : null;
+}
+
+/** Whether this page draws the painted owls, with their turned heads and stepping feet (paintedMoves.ts). */
+export function paintedMoves(): boolean {
+  return paintedOwls;
 }
 
 /** The key whose files a key's art loads from: a painted owl's or a skin trial's when this page draws one for it, else kitFilesOf's. */
@@ -326,6 +332,9 @@ export const ART: Record<string, ArtSpec> = {
   // The look around (OP-289): the head drawn by frame on the owl canvas, each a base in the body
   // colour and a detail layer (headTurn.ts). Loaded when an owl first looks around, never at boot.
   ...Object.fromEntries(HEAD_KEYS.map((k) => [k, { w: OWL_W, h: OWL_H, kind: 'owl' as const }])),
+  // The painted owls' turned heads and stepping feet (paintedMoves.ts): drawn only with their flag, loaded
+  // when an owl first looks around or walks.
+  ...Object.fromEntries(MOVE_LAYERS.map((k) => [k, { w: OWL_W, h: OWL_H, kind: 'owl' as const }])),
   // In flight (OP-136) an owl wears its kind's flight body, belly and accent, its folded wings taken
   // away, so the wing above opens alone. Loaded once an owl may fly (loadFlightArt), never at boot.
   'owl-flight-body': { w: OWL_W, h: OWL_H, kind: 'owl' },
@@ -1066,7 +1075,7 @@ for (const room of Object.values(ROOMS)) {
 }
 
 /** Art needed in every room (loaded once at boot). Species layers wait until an owl of that kind shows up, flight layers until one may fly. */
-export const GLOBAL_ART = Object.keys(ART).filter((k) => ART[k]!.kind === 'owl' && !isSpeciesLayer(k) && !isFlightLayer(k) && !isHeadKey(k));
+export const GLOBAL_ART = Object.keys(ART).filter((k) => ART[k]!.kind === 'owl' && !isSpeciesLayer(k) && !isFlightLayer(k) && !isHeadKey(k) && !isMoveLayer(k));
 
 /** The blockade standing in a closed doorway that shows `phrase` ("Not Yet Fledged" -> blockade-not-yet-fledged). */
 export function blockadeKey(phrase: string): string {
@@ -1425,6 +1434,38 @@ export function loadFlightArt(scene: Phaser.Scene, species: SpeciesId): Promise<
     flightLoads.set(species, load);
   }
   return load;
+}
+
+const moveLoads = new Map<string, Promise<boolean>>();
+
+/** Load some of the painted owls' move layers, once per page; true when all are there, and tried again next time if not. */
+function loadMoves(scene: Phaser.Scene, keys: readonly string[], scale: number): Promise<boolean> {
+  if (keys.every((k) => scene.textures.exists(k))) return Promise.resolve(true);
+  const id = keys[0]!;
+  let load = moveLoads.get(id);
+  if (!load) {
+    load = Promise.all(keys.map((k) => loadArtKey(scene, k, scale))).then((ok) => {
+      if (!ok.every(Boolean)) moveLoads.delete(id);
+      return ok.every(Boolean);
+    });
+    moveLoads.set(id, load);
+  }
+  return load;
+}
+
+function owlScale(scene: Phaser.Scene): number {
+  const cfg = scene.registry.get('config') as ParkConfig | undefined;
+  return artScale('owl', cfg?.pixelRatio ?? 1, cfg?.artScaleMax ?? 1);
+}
+
+/** Load a painted kind's turned heads: the visitor's own at the owls' scale, any other's at 1x (twenty pictures seen for a second). */
+export function loadTurnArt(scene: Phaser.Scene, species: SpeciesId, mine: boolean): Promise<boolean> {
+  return loadMoves(scene, turnArt(species), mine ? owlScale(scene) : 1);
+}
+
+/** Load what a painted kind steps with: its body without feet, and its feet. */
+export function loadStepArt(scene: Phaser.Scene, species: SpeciesId): Promise<boolean> {
+  return loadMoves(scene, Object.values(stepArt(species)), owlScale(scene));
 }
 
 export interface LoadReport {

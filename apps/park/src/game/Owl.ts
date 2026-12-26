@@ -1,10 +1,11 @@
 import Phaser from 'phaser';
-import { AIRBORNE, DEFAULT_SPECIES, GLIDING, GROUNDED, LIFTED, ON_GROUND, facing, hexToInt, parseVariant, positionAlongWalk, speciesOf, type Air, type OwlLook, type Vec2, type Walk, type Wear } from '@owl-park/shared';
+import { AIRBORNE, DEFAULT_SPECIES, GLIDING, GROUNDED, LIFTED, ON_GROUND, facing, hexToInt, parseVariant, positionAlongWalk, speciesOf, type Air, type OwlLook, type SpeciesId, type Vec2, type Walk, type Wear } from '@owl-park/shared';
 import { hexOf, tintedTexture } from './canvasTint';
 import { DEFAULT_ANCHORS, artFacing, type OwlAnchors } from '../collect/pixels';
-import { OWL_H, OWL_LAYERS, OWL_W, SPECIES_FLIGHT_LAYERS, SPECIES_LAYERS, WING_H, WING_W, ensurePlaceholder, loadArt, loadFlightArt, loadSpeciesArt } from './art';
+import { OWL_H, OWL_LAYERS, OWL_W, SPECIES_FLIGHT_LAYERS, SPECIES_LAYERS, WING_H, WING_W, ensurePlaceholder, loadArt, loadFlightArt, loadSpeciesArt, loadStepArt, loadTurnArt, paintedMoves } from './art';
 import { rasterNames } from './artNames';
 import { HEAD_KEYS, LOOK_AROUND, LOOK_EMOTE, LOOK_MS, headBox, headFaceKey, headKey, headPose, type HeadFrame } from './headTurn';
+import { FEET_ART, footAt, stepArt, turnLayers, turnWay, turnedGlasses, turnedHat } from './paintedMoves';
 import { PUBLISHED_ART } from './publishedArt';
 import { playEmote, playFlop, type EmoteHost } from './emotes';
 import { canvasLight, timesTint } from './lobbyLight';
@@ -147,6 +148,15 @@ export class Owl extends Phaser.GameObjects.Container implements FxHost, EmoteHo
   private lookTimers: Phaser.Time.TimerEvent[] = [];
   /** The head frame drawn right now ('front' at rest), for tests and the fit overlay. */
   headFrame: HeadFrame = 'front';
+  /** A painted owl's layers with its head turned as `headFrame` says (paintedMoves.ts); null, its own. */
+  private turned: readonly string[] | null = null;
+  /** A painted owl's two feet, the canvas's left and right, while it steps; null until it first walks. */
+  private feet: { box: Phaser.GameObjects.Container; imgs: readonly [Phaser.GameObjects.Image, Phaser.GameObjects.Image]; of: SpeciesId } | null = null;
+  /** What it wears to step: its body without feet over its own belly and accent; null standing. */
+  private stepping: readonly string[] | null = null;
+  private stepAskAt = 0;
+  /** How much of its way goes across the room (0 up or down it, 1 straight across), as last walked. */
+  private across = 1;
   /** How far down its frame the worn hat's own top edge is (0..1), for the crown. */
   private hatTop = 0;
   /** Where worn items sit, measured from the layers in use (each species' painting differs). */
@@ -314,6 +324,8 @@ export class Owl extends Phaser.GameObjects.Container implements FxHost, EmoteHo
       this.layers = layers;
       this.anchors = owlAnchors(this.scene, layers);
       this.drawnFacing = artFacing(this.anchors);
+      this.turned = null;
+      this.standOnFeet();
       this.faceImg.setTexture(layers[3]!).setDisplaySize(OWL_W, OWL_H);
       this.blinkImg.setTexture(layers[4]!).setDisplaySize(OWL_W, OWL_H);
     }
@@ -328,7 +340,7 @@ export class Owl extends Phaser.GameObjects.Container implements FxHost, EmoteHo
       });
     }
     // On the ground layers; a flying owl puts its flight body back on at its next frame.
-    this.wearBody(layers);
+    this.wearBody(this.groundSet());
     if (this.scene.renderer.type === Phaser.CANVAS) {
       // Tint is WebGL-only; on the Canvas renderer bake the colour into a texture instead.
       for (const w of this.wingSides) {
@@ -363,6 +375,7 @@ export class Owl extends Phaser.GameObjects.Container implements FxHost, EmoteHo
       w.accent.setTint(this.inLight(accent));
     }
     for (const img of [this.faceImg, this.blinkImg, this.wearImgs.head, this.wearImgs.face, this.wearImgs.neck]) img.setTint(tint);
+    this.lightFeet();
     return this;
   }
 
@@ -382,6 +395,7 @@ export class Owl extends Phaser.GameObjects.Container implements FxHost, EmoteHo
       const want = tint === 0xffffff ? base : tintedLayer(this.scene, base, hexOf(tint));
       if (img.visible && img.texture.key !== want && base !== '__MISSING') img.setTexture(want);
     }
+    this.lightFeet();
     return this;
   }
 
@@ -412,12 +426,100 @@ export class Owl extends Phaser.GameObjects.Container implements FxHost, EmoteHo
     this.worn = set;
   }
 
+  /** The kind whose layers it wears: the great horned owl's while its own are still on their way. */
+  private kindWorn(): SpeciesId {
+    return this.layers === LAYERS ? DEFAULT_SPECIES : speciesOf(this.look).id;
+  }
+
+  /** The body, belly and accent it wears with its wings folded: with its head turned, stepping, or its own. */
+  private groundSet(): readonly string[] {
+    return this.turned ?? this.stepping ?? this.layers;
+  }
+
+  /** The face drawn: a turned head's, or its own, in the light it stands in. */
+  private wearFace(key: string): void {
+    const canvas = this.scene.renderer.type === Phaser.CANVAS;
+    const want = canvas && this.light !== 0xffffff ? tintedLayer(this.scene, key, hexOf(this.light)) : key;
+    if (this.faceImg.texture.key !== want) this.faceImg.setTexture(want).setDisplaySize(OWL_W, OWL_H);
+  }
+
+  /**
+   * A painted owl's feet, stepping with its walk (paintedMoves.ts): it wears its body without feet, its
+   * face is cut above them, and each foot is moved by itself. False while it has none to step with: its
+   * art is not painted so, or is still loading (asked for here).
+   */
+  private step(now: number, phase: number, rise: number): boolean {
+    if (!paintedMoves()) return false;
+    const kind = this.kindWorn();
+    const { body, feet } = stepArt(kind);
+    const { textures } = this.scene;
+    if (!textures.exists(body) || !textures.exists(feet)) {
+      if (now >= this.stepAskAt) {
+        this.stepAskAt = now + FLIGHT_ASK_MS;
+        void loadStepArt(this.scene, kind);
+      }
+      return false;
+    }
+    const at = FEET_ART[kind];
+    if (this.feet?.of !== kind) {
+      this.feet?.box.destroy();
+      const mk = () => this.scene.add.image(0, 0, feet).setOrigin(0, 0).setDisplaySize(OWL_W, OWL_H);
+      const imgs = [mk(), mk()] as const;
+      const box = this.scene.add.container(0, 0, [...imgs]);
+      // Toes are in front of the body they stand under; legs go up behind it.
+      this.pose.addAt(box, this.pose.getIndex(at.legs ? this.bodyImg : this.wearImgs.neck));
+      this.feet = { box, imgs, of: kind };
+      this.stepping = null;
+    }
+    if (!this.stepping) {
+      this.stepping = [body, this.layers[1]!, this.layers[2]!];
+      for (const img of [this.faceImg, this.blinkImg]) img.setCrop(0, 0, img.frame.width, (at.top / OWL_H) * img.frame.height);
+      this.lightFeet();
+      const [l, r] = this.feet.imgs;
+      const { width: w, height: h } = l.frame;
+      const split = (at.split / OWL_W) * w;
+      l.setCrop(0, 0, split, h);
+      r.setCrop(split, 0, w - split, h);
+      this.feet.box.setVisible(true);
+    }
+    this.feet.imgs.forEach((img, i) => {
+      // The foot it leans away from is the one that lifts, whichever way the drawing is mirrored.
+      const d = footAt(phase, (this.dir === this.drawnFacing ? i : 1 - i) as 0 | 1, this.drawnFacing * this.across, rise, this.waddleIn);
+      img.setPosition(d.x - FEET.x, d.y - FEET.y);
+    });
+    return true;
+  }
+
+  /** Done stepping: its feet are where its own layers paint them. */
+  private standOnFeet(): void {
+    if (!this.stepping) return;
+    this.stepping = null;
+    this.feet?.box.setVisible(false);
+    for (const img of [this.faceImg, this.blinkImg]) img.setCrop();
+  }
+
+  /** The stepping feet in the light it stands in; feathered feet are in its body's colour. */
+  private lightFeet(): void {
+    if (!this.feet || !this.stepping) return;
+    const { imgs, of } = this.feet;
+    const key = stepArt(of).feet;
+    const hex = FEET_ART[of].feathered ? this.look.body : null;
+    const lit = this.light !== 0xffffff;
+    for (const img of imgs) {
+      if (this.scene.renderer.type === Phaser.CANVAS) {
+        const want = hex ? this.litLayer(key, hex) : lit ? tintedLayer(this.scene, key, hexOf(this.light)) : key;
+        if (img.texture.key !== want) img.setTexture(want);
+      } else if (hex) img.setTint(this.inLight(hex));
+      else img.setTint(this.light);
+    }
+  }
+
   /**
    * The flight layers that go with the layers worn, once they have loaded (OP-136): the great horned
    * owl's while a kind's own layers are still on their way, else its own. Asks for them meanwhile.
    */
   private flightSet(now: number): readonly string[] | null {
-    const species = this.layers === LAYERS ? DEFAULT_SPECIES : speciesOf(this.look).id;
+    const species = this.kindWorn();
     const set = SPECIES_FLIGHT_LAYERS[species];
     if (set.every((k) => this.scene.textures.exists(k))) return set;
     if (now >= this.flightAskAt) {
@@ -446,7 +548,12 @@ export class Owl extends Phaser.GameObjects.Container implements FxHost, EmoteHo
   /** Load its kind's flight layers ahead of a first take-off (OP-136): the room asks once its own art is in. */
   readyForFlight(): void {
     const sp = speciesOf(this.look);
-    void loadFlightArt(this.scene, sp.art ? sp.id : DEFAULT_SPECIES);
+    const kind = sp.art ? sp.id : DEFAULT_SPECIES;
+    void loadFlightArt(this.scene, kind);
+    // The visitor's own turned heads and stepping feet too, so its first look around shows them.
+    if (!paintedMoves()) return;
+    void loadStepArt(this.scene, kind);
+    void loadTurnArt(this.scene, kind, true);
   }
 
   // ---------- collectibles ----------
@@ -534,7 +641,8 @@ export class Owl extends Phaser.GameObjects.Container implements FxHost, EmoteHo
    */
   lookAround(): boolean {
     if (!this.scene || this.destroyed) return false;
-    ensureHeadFrames(this.scene);
+    if (paintedMoves()) void loadTurnArt(this.scene, this.kindWorn(), false);
+    else ensureHeadFrames(this.scene);
     this.endLook();
     let at = 0;
     for (const step of LOOK_AROUND) {
@@ -553,6 +661,7 @@ export class Owl extends Phaser.GameObjects.Container implements FxHost, EmoteHo
     const box = headBox(a);
     const pose = headPose(frame);
     const mirror = side * this.drawnFacing;
+    if (paintedMoves()) return this.showPaintedHead(frame, mirror);
     const px = box.x - FEET.x;
     const neckY = a.neck.y - FEET.y;
     this.head.setScale(mirror, pose.squashY).setPosition(px * (1 - mirror), neckY * (1 - pose.squashY));
@@ -563,6 +672,24 @@ export class Owl extends Phaser.GameObjects.Container implements FxHost, EmoteHo
     this.faceWearBox.setVisible(fw.visible).setScale(fw.sx, 1).setPosition(ex * (1 - fw.sx) + fw.dx * box.rx * 2, 0);
     const hx = a.head.x - FEET.x;
     this.hatBox.setScale(pose.hat.sx, 1).setPosition(hx * (1 - pose.hat.sx), 0);
+  }
+
+  /**
+   * A painted owl's head on a frame, looking to the canvas's right (1) or left (-1): the whole owl painted
+   * with its head turned, its glasses where that face is and its hat narrowed. While those layers are
+   * still loading its head stays as it is.
+   */
+  private showPaintedHead(frame: HeadFrame, toward: number): void {
+    const way = turnWay(frame, toward);
+    const kind = this.kindWorn();
+    const set = way && turnLayers(kind, way);
+    this.turned = set && set.every((k) => this.scene.textures.exists(k)) ? set : null;
+    const glasses = way && this.turned ? turnedGlasses(kind, way) : null;
+    const sx = glasses?.sx ?? 1;
+    this.faceWearBox.setVisible(!this.turned || !!glasses).setScale(sx, 1).setPosition(glasses ? glasses.x - FEET.x - (this.anchors.eyes.x - FEET.x) * sx : 0, 0);
+    const hat = this.turned ? headPose(frame).hat.sx : 1;
+    const crown = this.anchors.head.x - FEET.x;
+    this.hatBox.setScale(hat, 1).setPosition((this.turned ? turnedHat(kind) - FEET.x : crown) - crown * hat, 0);
   }
 
   /** One of the head's two layers on a frame: `tint` the body colour for the base, null for the detail layer's own colours. */
@@ -600,6 +727,7 @@ export class Owl extends Phaser.GameObjects.Container implements FxHost, EmoteHo
   endLook(): void {
     for (const t of this.lookTimers.splice(0)) t.remove(false);
     this.headFrame = 'front';
+    this.turned = null;
     this.head.setScale(1, 1).setPosition(0, 0);
     this.headBase.setVisible(false);
     this.headFace.setVisible(false);
@@ -860,6 +988,7 @@ export class Owl extends Phaser.GameObjects.Container implements FxHost, EmoteHo
   /** Advance to wall-clock time `now` (ms). Returns true when a walk just finished. */
   tick(now: number): boolean {
     let finished = false;
+    const from = this.pos;
     if (this.walk) {
       const { pos, done } = positionAlongWalk(this.walk, now);
       this.pos = pos;
@@ -875,6 +1004,8 @@ export class Owl extends Phaser.GameObjects.Container implements FxHost, EmoteHo
       }
     }
     this.setPosition(this.pos.x, this.pos.y);
+    const gone = Math.hypot(this.pos.x - from.x, this.pos.y - from.y);
+    if (gone > 0.01) this.across = Math.abs(this.pos.x - from.x) / gone;
 
     // Facing: the art is painted in a slight 3/4 turn to one side; mirroring it reads as turning around.
     let sx = 1;
@@ -929,10 +1060,16 @@ export class Owl extends Phaser.GameObjects.Container implements FxHost, EmoteHo
     // loaded, its wings stay folded, so it never shows four.
     const flightSet = wingPose ? this.flightSet(now) : null;
     if (!wingPose || !flightSet) {
-      if (this.worn !== this.layers) this.wearBody(this.layers);
+      // Its feet step while the waddle is in: not with its head turned, whose layers are painted standing.
+      if (!(this.waddleIn > 0 && !flying && !this.turned && this.step(now, now / 140, -y))) this.standOnFeet();
+      const set = this.groundSet();
+      if (this.worn !== set) this.wearBody(set);
+      this.wearFace(this.turned?.[3] ?? this.layers[3]!);
       this.wings.setVisible(false);
       this.wingAt = WING_TURN.fall;
     } else {
+      this.standOnFeet();
+      this.wearFace(this.layers[3]!);
       if (this.worn !== flightSet) {
         this.wearBody(flightSet);
         this.placeWings(flightSet[0]!);
@@ -967,7 +1104,14 @@ export class Owl extends Phaser.GameObjects.Container implements FxHost, EmoteHo
     }
 
     // Blink now and then (and keep the eyes shut while an emote wants them closed, or the owl sleeps).
-    const closed = this.asleep || now < this.eyesClosedUntil;
+    // With its head turned it does not blink: the lids are painted on the face it wears at rest.
+    const turned = !!this.turned && !this.wings.visible;
+    if (turned) {
+      this.blinkImg.setVisible(false);
+      this.faceImg.setVisible(true);
+      this.nextBlinkAt = Math.max(this.nextBlinkAt, now + 300);
+    }
+    const closed = !turned && (this.asleep || now < this.eyesClosedUntil);
     if (closed) {
       this.blinkImg.setVisible(true);
       this.faceImg.setVisible(false);

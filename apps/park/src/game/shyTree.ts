@@ -19,10 +19,10 @@ export const SHY = {
   /** After the light has reached it: how long it takes to wake, then how long it looks before it hides. */
   wakeMs: 900,
   seesYouMs: 1500,
-  /** An eye behind the owl: how long before it dares to open, to look, and to look properly. */
+  /** An eye behind the owl: how long before it dares to open, and how long it only peeks; and how often it blinks as it looks. */
   daresMs: 650,
   looksMs: 700,
-  staresMs: 1500,
+  bashfulMs: 2700,
   /** Hiding: how fast it shuts. */
   shutMs: 110,
   /** Caught: how long it is wide eyed, then how long it laughs with its eyes shut. */
@@ -101,7 +101,7 @@ export class ShyTree {
     if (this.mood === 'waking' && since() >= SHY.wakeMs + SHY.seesYouMs) {
       this.become(this.knows ? 'friend' : 'shy', now);
       // It has been seen looking: it hides from where the owl stands, whichever way it faces.
-      for (const e of this.eyes) Object.assign(e, { unseenAt: now + SHY.staresMs / 2, seenAt: now, open: false });
+      for (const e of this.eyes) Object.assign(e, { unseenAt: now + 750, seenAt: now, open: false });
     }
     if (this.mood === 'shy' && owl.lookingBack && this.eyes.some((e) => e.open)) {
       this.become('caught', now);
@@ -141,7 +141,8 @@ export class ShyTree {
         e.open = hidden >= 0;
         if (hidden < 0) return FRAME.hiding;
         if (hidden < SHY.looksMs) return FRAME.peek + gaze;
-        return (hidden < SHY.looksMs + SHY.staresMs ? FRAME.shy : FRAME.open) + gaze;
+        // Bashful for as long as it looks: lids half down, a blush, and a blink now and then. It never stares.
+        return hidden % SHY.bashfulMs > SHY.bashfulMs - SHY.blinkMs ? FRAME.hiding : FRAME.shy + gaze;
       }
     }
   }
