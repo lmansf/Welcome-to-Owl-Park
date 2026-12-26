@@ -1,5 +1,5 @@
 import Phaser from 'phaser';
-import { KIT_ART, ROOM_W, WAY_OUT_DOOR, idolRealms, kitFilesOf, seenFromSide, snowSeason, snowTints, snowsIn, type RoomDef } from '@owl-park/shared';
+import { KIT_ART, LOBBY3_ID, ROOM_W, WAY_OUT_DOOR, idolRealms, kitFilesOf, seenFromSide, snowSeason, snowTints, snowsIn, type RoomDef } from '@owl-park/shared';
 import { flagOn } from '../flags';
 import { ANCHORS } from '../rooms';
 import { ART, blockadeKey } from './art';
@@ -315,7 +315,8 @@ export function addSetPieces(
       // The way out of the park (C43): a soft gold ring on the floor where the owls came in.
       const ring = scene.add.image(m.x, m.y, 'fx-glow').setTint(0xc9a227).setAlpha(0.18).setScale(2.2, 0.42).setDepth(1).setBlendMode(Phaser.BlendModes.ADD);
       scene.tweens.add({ targets: ring, alpha: 0.34, scaleX: 2.5, scaleY: 0.48, duration: 2400, yoyo: true, repeat: -1, ease: 'Sine.easeInOut' });
-    } else if (door.to) {
+    } else if (door.to && room.id !== LOBBY3_ID) {
+      // (The new lobby's gate is a tunnel painted full of light, lobbyView.ts: a glow over it would only wash it out.)
       doorGlow(scene, m, door.to.room);
     } else if (door.id === 'shop') {
       const chevron = scene.add.image(m.x, m.y, 'fx-chevron').setTint(0xc9a227).setDepth(m.y + 1);
@@ -367,6 +368,8 @@ export interface Ambience {
 export const FROST = { depth: -0.95, alpha: 0.22, edgeAlpha: 0.32, edgePx: 26 } as const;
 
 function frostFloor(scene: Phaser.Scene, room: RoomDef): void {
+  // The new lobby is painted in its own light, with no straight edge to its grass: the snow falls there and does not lie.
+  if (room.id === LOBBY3_ID) return;
   const g = scene.add.graphics().setDepth(FROST.depth);
   for (const poly of room.walkable) {
     g.fillStyle(0xf4f8ff, FROST.alpha);

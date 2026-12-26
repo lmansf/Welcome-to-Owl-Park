@@ -88,7 +88,7 @@ export function fernHalf(view: { w: number; h: number }): { outer: number; w: nu
   const h = view.h * 1.5;
   const w = h * (8 / 9);
   // The leaves reach about FERN_REACH of the half in from its outer edge; what shows of that is at most a tenth of the screen's width more than its edge.
-  const shows = Math.min(w * FERN_REACH * 0.45, view.w * 0.13);
+  const shows = Math.min(w * FERN_REACH * 0.4, view.w * 0.11);
   return { outer: -view.w / 2 - (w * FERN_REACH - shows), w, h };
 }
 
@@ -96,7 +96,7 @@ export function fernHalf(view: { w: number; h: number }): { outer: number; w: nu
 export type Rgb = readonly [number, number, number];
 
 /** How much of the ground's hue an owl standing on it takes, and how dark the darkest ground makes it. */
-const TAKES = 0.4;
+const TAKES = 0.6;
 const DARKEST = 0.74;
 
 /**

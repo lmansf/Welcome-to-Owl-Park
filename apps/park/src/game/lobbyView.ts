@@ -73,7 +73,8 @@ export class LobbyView {
     if (has(LOBBY3_LAYERS.near)) {
       for (const side of [-1, 1] as const) {
         const img = add(0, 0, LOBBY3_LAYERS.near, DEPTH.near).setScrollFactor(NEAR_RATE);
-        const { width, height } = img.frame;
+        // The whole picture's size: its first frame is a half once one has been cut.
+        const { width, height } = img.texture.get('__BASE');
         const name = side < 0 ? 'left' : 'right';
         if (!img.texture.has(name)) img.texture.add(name, 0, side < 0 ? 0 : Math.floor(width / 2), 0, Math.floor(width / 2), height);
         this.ferns.push({ img: img.setFrame(name).setOrigin(side < 0 ? 0 : 1, 0.5), side });
@@ -241,9 +242,9 @@ export class LobbyView {
     }
     const breath = calm ? 1 : 1 + 0.06 * Math.sin(now / 420);
     const [halo, over, glow] = this.welcome;
-    halo?.setVisible(true).setAlpha(0.3 * k * breath);
-    over?.setVisible(true).setAlpha(0.5 * k * breath);
-    glow?.setVisible(true).setAlpha(0.42 * k * breath);
+    halo?.setVisible(true).setAlpha(0.14 * k * breath);
+    over?.setVisible(true).setAlpha(0.62 * k * breath);
+    glow?.setVisible(true).setAlpha(0.1 * k * breath);
   }
 
   /** For the page's debug state and its tests: whether the light is on, and how strong the welcome is. */
@@ -322,9 +323,9 @@ function welcomeTexture(scene: Phaser.Scene, species: string): string | null {
   t.globalAlpha = 1;
   t.globalCompositeOperation = 'source-in';
   const gold = t.createRadialGradient(tw / 2, th / 2, 20, tw / 2, th / 2, tw / 2);
-  gold.addColorStop(0, '#fff0bd');
-  gold.addColorStop(0.55, '#ffd67e');
-  gold.addColorStop(1, '#f7b04a');
+  gold.addColorStop(0, '#ffe9a6');
+  gold.addColorStop(0.55, '#ffcf6c');
+  gold.addColorStop(1, '#f0a33c');
   t.fillStyle = gold;
   t.fillRect(0, 0, tw, th);
   // The dapples.
