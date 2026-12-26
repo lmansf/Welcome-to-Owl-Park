@@ -100,7 +100,7 @@ describe('owls in the lobby’s light', () => {
     expect(lightTint([1, 1, 1])).toBe(0xffffff);
     expect(lightTint([1, 0.9, 0.7])).toBe(lightTint([1, 0.901, 0.702]));
     expect(canvasLight(0xffffff)).toBe(0xffffff);
-    expect(canvasLight(0xfa8c46)).toBe(0xff8040);
+    expect(canvasLight(0xfa8c46)).toBe(0xff9040);
     expect(timesTint(0x8b5a2b, 0xffffff)).toBe(0x8b5a2b);
     expect(timesTint(0xffffff, 0x336699)).toBe(0x336699);
   });

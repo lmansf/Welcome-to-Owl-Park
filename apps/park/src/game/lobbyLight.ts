@@ -96,7 +96,7 @@ export function fernHalf(view: { w: number; h: number }): { outer: number; w: nu
 export type Rgb = readonly [number, number, number];
 
 /** How much of the ground's hue an owl standing on it takes, and how dark the darkest ground makes it. */
-const TAKES = 0.6;
+const TAKES = 0.42;
 const DARKEST = 0.74;
 
 /**
@@ -116,9 +116,9 @@ export function lightTint(light: Rgb): number {
   return (c[0]! << 16) | (c[1]! << 8) | c[2]!;
 }
 
-/** A light in steps of an eighth, for the Canvas renderer, which needs a baked copy of a layer for each. */
+/** A light in steps of a sixteenth, for the Canvas renderer, which needs a baked copy of a layer for each. */
 export function canvasLight(tint: number): number {
-  const ch = (s: number) => Math.min(255, Math.round(((tint >> s) & 255) / 32) * 32);
+  const ch = (s: number) => Math.min(255, Math.round(((tint >> s) & 255) / 16) * 16);
   return (ch(16) << 16) | (ch(8) << 8) | ch(0);
 }
 

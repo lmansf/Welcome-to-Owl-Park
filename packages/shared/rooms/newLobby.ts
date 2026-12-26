@@ -77,8 +77,8 @@ const DOORS: DoorDef[] = [
   // On the grass by the pool's stones: standing here, Look in the mirror opens Your owl.
   { id: LOBBY3_MIRROR_SPOT, rect: { x: 1250, y: 1770, w: 320, h: 120 } },
   // On the path beside the notice board, and on the grass below the map.
-  { id: LOBBY3_BOARD_SPOT, rect: { x: 2440, y: 900, w: 200, h: 180 } },
-  { id: LOBBY3_MAP_SPOT, rect: { x: 3230, y: 1335, w: 330, h: 130 } },
+  { id: LOBBY3_BOARD_SPOT, rect: { x: 2440, y: 830, w: 180, h: 270 } },
+  { id: LOBBY3_MAP_SPOT, rect: { x: 3230, y: 1335, w: 330, h: 140 } },
 ];
 
 /**
