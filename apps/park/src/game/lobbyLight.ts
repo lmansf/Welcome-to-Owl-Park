@@ -88,7 +88,8 @@ export function fernHalf(view: { w: number; h: number }): { outer: number; w: nu
   const h = view.h * 1.5;
   const w = h * (8 / 9);
   // The leaves reach about FERN_REACH of the half in from its outer edge; what shows of that is at most a tenth of the screen's width more than its edge.
-  const shows = Math.min(w * FERN_REACH * 0.4, view.w * 0.11);
+  // On a screen taller than it is wide only the longest tips come in, so none hangs over the tree's eyes.
+  const shows = view.h > view.w ? -view.w * 0.06 : Math.min(w * FERN_REACH * 0.4, view.w * 0.11);
   return { outer: -view.w / 2 - (w * FERN_REACH - shows), w, h };
 }
 
