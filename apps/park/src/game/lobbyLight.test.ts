@@ -1,6 +1,6 @@
 import { LOBBY3_DARK, LOBBY3_H, LOBBY3_W, lobbyPiece, rectCenter } from '@owl-park/shared';
 import { describe, expect, it } from 'vitest';
-import { FAR_RATE, GroundColours, LIGHT, allLit, farSize, fernHalf, layerCentre, lightOn, lightTint, litAt, timesTint, welcomeAt } from './lobbyLight';
+import { canvasLight, FAR_RATE, GroundColours, LIGHT, allLit, farSize, fernHalf, layerCentre, lightOn, lightTint, litAt, timesTint, welcomeAt } from './lobbyLight';
 
 const ROOM = { w: LOBBY3_W, h: LOBBY3_H };
 /** A computer, a phone held upright, a phone on its side, a tablet: what the town view shows of a room (room px). */
@@ -99,6 +99,8 @@ describe('owls in the lobby’s light', () => {
   it('are tinted in small steps, and white leaves a colour as it is', () => {
     expect(lightTint([1, 1, 1])).toBe(0xffffff);
     expect(lightTint([1, 0.9, 0.7])).toBe(lightTint([1, 0.901, 0.702]));
+    expect(canvasLight(0xffffff)).toBe(0xffffff);
+    expect(canvasLight(0xfa8c46)).toBe(0xff8040);
     expect(timesTint(0x8b5a2b, 0xffffff)).toBe(0x8b5a2b);
     expect(timesTint(0xffffff, 0x336699)).toBe(0x336699);
   });

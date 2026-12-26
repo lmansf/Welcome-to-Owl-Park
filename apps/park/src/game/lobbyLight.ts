@@ -116,6 +116,12 @@ export function lightTint(light: Rgb): number {
   return (c[0]! << 16) | (c[1]! << 8) | c[2]!;
 }
 
+/** A light in steps of an eighth, for the Canvas renderer, which needs a baked copy of a layer for each. */
+export function canvasLight(tint: number): number {
+  const ch = (s: number) => Math.min(255, Math.round(((tint >> s) & 255) / 32) * 32);
+  return (ch(16) << 16) | (ch(8) << 8) | ch(0);
+}
+
 /** Two tints multiplied: an owl's own colour in a light. */
 export function timesTint(a: number, b: number): number {
   const ch = (s: number) => Math.round((((a >> s) & 255) * ((b >> s) & 255)) / 255);

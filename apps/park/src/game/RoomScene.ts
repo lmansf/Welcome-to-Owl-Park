@@ -270,6 +270,7 @@ import { sideEdges, walkAim } from './sideEdges';
 import { drawWalkFloor } from './walkFloor';
 import { BOWL_BEYOND, BOWL_SHADOW, drawBowl } from './bowlView';
 import { artTrialFor, drawArtTrial, hidePaintedPieces, trialBeyond } from './artTrial';
+import { onCanvas } from './canvasTint';
 import { LOBBY3_BEYOND, LobbyView, isPaintedLobby } from './lobbyView';
 import { drawEdges } from './edgeView';
 import { drawSkirts } from './plazaSkirt';
@@ -1633,7 +1634,9 @@ export class RoomScene extends Phaser.Scene {
     for (const owl of this.peers.values()) owl.tick(now);
     if (this.lobbyView) {
       if (this.flier.air.s === GROUNDED) this.lobbyView.landed(now);
-      this.lobbyView.frame(now, [this.me, ...this.peers.values(), ...[...this.npcs.values()].map((n) => n.owl)]);
+      // On the Canvas renderer a light is baked into copies of an owl's layers (Owl.setLight): the visitor's own owl only.
+      const others = onCanvas(this) ? [] : [...this.peers.values(), ...[...this.npcs.values()].map((n) => n.owl)];
+      this.lobbyView.frame(now, [this.me, ...others]);
     }
     this.bubbles?.tick(now);
     this.fitOverlay?.draw();

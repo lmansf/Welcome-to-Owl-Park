@@ -1,13 +1,13 @@
 import Phaser from 'phaser';
 import { AIRBORNE, DEFAULT_SPECIES, GLIDING, GROUNDED, LIFTED, ON_GROUND, facing, hexToInt, parseVariant, positionAlongWalk, speciesOf, type Air, type OwlLook, type Vec2, type Walk, type Wear } from '@owl-park/shared';
-import { tintedTexture } from './canvasTint';
+import { hexOf, tintedTexture } from './canvasTint';
 import { DEFAULT_ANCHORS, artFacing, type OwlAnchors } from '../collect/pixels';
 import { OWL_H, OWL_LAYERS, OWL_W, SPECIES_FLIGHT_LAYERS, SPECIES_LAYERS, WING_H, WING_W, ensurePlaceholder, loadArt, loadFlightArt, loadSpeciesArt } from './art';
 import { rasterNames } from './artNames';
 import { HEAD_KEYS, LOOK_AROUND, LOOK_EMOTE, LOOK_MS, headBox, headFaceKey, headKey, headPose, type HeadFrame } from './headTurn';
 import { PUBLISHED_ART } from './publishedArt';
 import { playEmote, playFlop, type EmoteHost } from './emotes';
-import { timesTint } from './lobbyLight';
+import { canvasLight, timesTint } from './lobbyLight';
 import { AirTrack, LANDING, WING_TURN, landingHardness, landingSquash, shadowFade, wingTurn, type WingBeat } from './airTrack';
 import { createFx, type AnchorName, type FxHandle, type FxHost } from './fx';
 import { EYE_SPREAD, FEET, solidTop, wornAt } from './fit';
@@ -332,8 +332,8 @@ export class Owl extends Phaser.GameObjects.Container implements FxHost, EmoteHo
     if (this.scene.renderer.type === Phaser.CANVAS) {
       // Tint is WebGL-only; on the Canvas renderer bake the colour into a texture instead.
       for (const w of this.wingSides) {
-        w.body.setTexture(tintedLayer(this.scene, 'owl-wing-body', look.body)).setDisplaySize(WING_W * WING.scale, WING_H * WING.scale);
-        w.accent.setTexture(tintedLayer(this.scene, 'owl-wing-accent', look.accent)).setDisplaySize(WING_W * WING.scale, WING_H * WING.scale);
+        w.body.setTexture(this.litLayer('owl-wing-body', look.body)).setDisplaySize(WING_W * WING.scale, WING_H * WING.scale);
+        w.accent.setTexture(this.litLayer('owl-wing-accent', look.accent)).setDisplaySize(WING_W * WING.scale, WING_H * WING.scale);
       }
     } else {
       for (const w of this.wingSides) {
@@ -346,10 +346,13 @@ export class Owl extends Phaser.GameObjects.Container implements FxHost, EmoteHo
 
   /**
    * Draw the owl in a light (a tint; white, as it is): the painted lobby's, off the ground it stands on
-   * (lobbyView.ts). Its colours, face, wings and what it wears are all in it. WebGL only, as every tint is.
+   * (lobbyView.ts). Its colours, face, wings and what it wears are all in it. On the Canvas renderer the
+   * light is baked into copies of its layers, in coarser steps (canvasLight), so only the visitor's own
+   * owl is given one there.
    */
   setLight(tint: number): this {
-    if (tint === this.light || this.scene.renderer.type === Phaser.CANVAS) return this;
+    if (this.scene.renderer.type === Phaser.CANVAS) return this.bakeLight(canvasLight(tint));
+    if (tint === this.light) return this;
     this.light = tint;
     const { body, belly, accent } = this.look;
     this.bodyImg.setTint(this.inLight(body));
@@ -361,6 +364,30 @@ export class Owl extends Phaser.GameObjects.Container implements FxHost, EmoteHo
     }
     for (const img of [this.faceImg, this.blinkImg, this.wearImgs.head, this.wearImgs.face, this.wearImgs.neck]) img.setTint(tint);
     return this;
+  }
+
+  /** setLight on the Canvas renderer: what is not in this light yet (a hat just put on, too) shows a copy that is. */
+  private bakeLight(tint: number): this {
+    if (tint !== this.light) {
+      this.light = tint;
+      const { body, accent } = this.look;
+      this.wearBody(this.worn);
+      for (const w of this.wingSides) {
+        w.body.setTexture(this.litLayer('owl-wing-body', body));
+        w.accent.setTexture(this.litLayer('owl-wing-accent', accent));
+      }
+    }
+    for (const img of [this.faceImg, this.blinkImg, this.wearImgs.head, this.wearImgs.face, this.wearImgs.neck]) {
+      const base = img.texture.key.split(':')[0]!;
+      const want = tint === 0xffffff ? base : tintedLayer(this.scene, base, hexOf(tint));
+      if (img.visible && img.texture.key !== want && base !== '__MISSING') img.setTexture(want);
+    }
+    return this;
+  }
+
+  /** A layer in one of the owl's colours and the light it stands in, baked for the Canvas renderer. */
+  private litLayer(key: string, hex: string): string {
+    return tintedLayer(this.scene, key, this.light === 0xffffff ? hex : hexOf(this.inLight(hex)));
   }
 
   /** One of the owl's own colours in the light it stands in. */
@@ -378,7 +405,7 @@ export class Owl extends Phaser.GameObjects.Container implements FxHost, EmoteHo
     ] as const;
     for (const [img, key, hex] of parts) {
       // Tint is WebGL-only; on the Canvas renderer the colour is baked into a texture instead.
-      if (this.scene.renderer.type === Phaser.CANVAS) img.setTexture(tintedLayer(this.scene, key, hex));
+      if (this.scene.renderer.type === Phaser.CANVAS) img.setTexture(this.litLayer(key, hex));
       else img.setTexture(key).setTint(this.inLight(hex));
       img.setDisplaySize(OWL_W, OWL_H);
     }
@@ -545,7 +572,7 @@ export class Owl extends Phaser.GameObjects.Container implements FxHost, EmoteHo
       img.setVisible(false);
       return;
     }
-    if (tint && scene.renderer.type === Phaser.CANVAS) img.setTexture(tintedLayer(scene, key, tint));
+    if (tint && scene.renderer.type === Phaser.CANVAS) img.setTexture(this.litLayer(key, tint));
     else {
       img.setTexture(key);
       if (tint) img.setTint(this.inLight(tint));

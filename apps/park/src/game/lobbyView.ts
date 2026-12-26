@@ -16,6 +16,7 @@ import { DEFAULT_SPECIES, LOBBY3_DARK, LOBBY3_GROUND, LOBBY3_H, LOBBY3_ID, LOBBY
 import { OWL_H, OWL_W, SPECIES_FLIGHT_LAYERS, WING_H, WING_W } from './art';
 import { FLAT_PIECE_DEPTH } from './ambience';
 import { FAR_RATE, GroundColours, NEAR_RATE, allLit, farSize, fernHalf, layerCentre, lightOn, lightTint, litAt, welcomeAt } from './lobbyLight';
+import { hexOf, onCanvas, tintedTexture } from './canvasTint';
 import { symbolTexture } from './symbols';
 
 /** What shows past the lobby's edges while a camera is drawn back past them: the dark its painting ends in. */
@@ -25,6 +26,8 @@ export const LOBBY3_BEYOND = '#050d1c';
 const DEPTH = { far: -1.2, dark: -0.95, welcome: -0.7, motes: LOBBY3_H + 80, near: LOBBY3_H + 100 } as const;
 /** The dark layer is drawn in this many strips, each fading down its own height, so the light's front runs smoothly over it. */
 const STRIPS = 12;
+/** The Canvas renderer draws a picture in one strength all over, so there the strips are thinner and each takes its middle's. */
+const CANVAS_STRIPS = 60;
 /** The colour map's cells: one a hundred room px. */
 const CELL = 100;
 /** The welcome's size on the grass (room px). */
@@ -51,6 +54,8 @@ export class LobbyView {
   private readonly unlit: GroundColours[];
   private welcome: Phaser.GameObjects.Image[] = [];
   private welcomeFor = '';
+  /** No WebGL on this device: no tints, and no picture fading down its height. */
+  private readonly canvas: boolean;
   /** When the visitor's own owl landed (this page's ms); null, the light is still off. */
   private landedAt: number | null = null;
   /** The light was on before the owl came in: nothing to show. */
@@ -68,6 +73,7 @@ export class LobbyView {
   ) {
     const has = (key: string) => scene.textures.exists(key);
     const add = (x: number, y: number, key: string, depth: number) => scene.add.image(x, y, key).setDepth(depth);
+    this.canvas = onCanvas(scene);
     this.wasOn = !opts.waits;
     this.far = has(LOBBY3_LAYERS.far) ? add(0, 0, LOBBY3_LAYERS.far, DEPTH.far).setScrollFactor(FAR_RATE) : null;
     if (has(LOBBY3_LAYERS.near)) {
@@ -98,8 +104,9 @@ export class LobbyView {
   /** The dark ground, in strips. */
   private layDark(): void {
     const { x, y, w, h } = LOBBY3_DARK;
-    const step = h / STRIPS;
-    for (let i = 0; i < STRIPS; i++) {
+    const strips = this.canvas ? CANVAS_STRIPS : STRIPS;
+    const step = h / strips;
+    for (let i = 0; i < strips; i++) {
       const img = this.scene.add.image(x, y, LOBBY3_LAYERS.dark).setOrigin(0).setDisplaySize(w, h).setDepth(DEPTH.dark);
       const k = img.frame.height / h;
       img.setCrop(0, Math.round(i * step * k), img.frame.width, Math.round(step * k));
@@ -126,13 +133,18 @@ export class LobbyView {
     }
   }
 
+  /** A picture to be tinted: on the Canvas renderer, which draws no tint, a copy already in `color`. */
+  private coloured(key: string, color: number): string {
+    return this.canvas ? tintedTexture(this.scene, key, hexOf(color)) : key;
+  }
+
   /** What hangs in the air: leaves coming down the path on the light, and slow specks near and far. */
   private drift(): void {
     if (this.opts.calm()) return;
     const air = rectCenter(lobbyPiece('rising-air').rect);
     const area = (x: number, y: number, w: number, h: number) => ({ type: 'random', source: new Phaser.Geom.Rectangle(x, y, w, h) }) as Phaser.Types.GameObjects.Particles.EmitZoneData;
     this.scene.add
-      .particles(air.x, 0, symbolTexture(this.scene, 'leaf'), {
+      .particles(air.x, 0, this.coloured(symbolTexture(this.scene, 'leaf'), 0xf2a63e), {
         lifespan: 7500,
         frequency: 1100,
         speedY: { min: 80, max: 130 },
@@ -150,7 +162,7 @@ export class LobbyView {
       [1.15, 0.2, 420],
     ] as const) {
       this.scene.add
-        .particles(0, 0, symbolTexture(this.scene, 'dot'), {
+        .particles(0, 0, this.coloured(symbolTexture(this.scene, 'dot'), 0x9fe8dc), {
           lifespan: { min: 5000, max: 9000 },
           frequency: every,
           speedY: { min: -16, max: -4 },
@@ -204,7 +216,9 @@ export class LobbyView {
         for (const s of this.strips) {
           const top = 1 - litAt(s.top, since, calm);
           const bottom = 1 - litAt(s.bottom, since, calm);
-          s.img.setVisible(top > 0 || bottom > 0).setAlpha(top, top, bottom, bottom);
+          s.img.setVisible(top > 0 || bottom > 0);
+          if (this.canvas) s.img.setAlpha((top + bottom) / 2);
+          else s.img.setAlpha(top, top, bottom, bottom);
         }
       }
     }
@@ -235,7 +249,7 @@ export class LobbyView {
       const c = rectCenter(lobbyPiece('arrival').rect);
       // Two of the one picture: gold laid over the grass, thin enough to leave the blades showing, and a little added light so it glows.
       const lay = (blend: Phaser.BlendModes) => this.scene.add.image(c.x, c.y, key).setDisplaySize(WELCOME.w, WELCOME.h).setBlendMode(blend).setDepth(DEPTH.welcome);
-      const halo = this.scene.add.image(c.x, c.y, 'fx-glow').setTint(GOLD).setBlendMode(Phaser.BlendModes.ADD).setDepth(DEPTH.welcome);
+      const halo = this.scene.add.image(c.x, c.y, this.coloured('fx-glow', GOLD)).setTint(GOLD).setBlendMode(Phaser.BlendModes.ADD).setDepth(DEPTH.welcome);
       halo.setDisplaySize(WELCOME.w * 1.5, WELCOME.h * 1.5);
       this.welcome = [halo, lay(Phaser.BlendModes.NORMAL), lay(Phaser.BlendModes.ADD)];
       this.welcomeFor = species;
