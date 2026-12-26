@@ -1,6 +1,6 @@
 /**
  * The great tree is shy (the new lobby, lobbyView.ts). It left a light on for the owl that is coming, and
- * two knots either side of its gate are its eyes. It wakes with the light, sees who has come, and hides
+ * two folds in the bark over its gate are its eyes. It wakes with the light, sees who has come, and hides
  * its face; after that it peeks: an eye opens only while the owl's back is to it, and shuts the moment the
  * owl turns its way. An owl can turn its head right round without turning its body, and that is how it is
  * caught looking. Caught, it is delighted, and it never hides from that owl again, on this visit or the next.
@@ -9,11 +9,11 @@
  */
 import type { Vec2 } from '@owl-park/shared';
 
-/** The eyes' picture: frames six across and four down, in the order of the names below. */
-export const SHY_SHEET = { cols: 6, rows: 4 } as const;
+/** The eyes' picture: frames six across and five down, in the order of the names below. */
+export const SHY_SHEET = { cols: 6, rows: 5 } as const;
 /** Which ways an eye looks, from the owl far to its left to far to its right. */
 const GAZES = 5;
-const FRAME = { asleep: 0, hiding: 1, slit: 2, wide: 3, peek: 4, shy: 9, open: 14, fond: 19 } as const;
+const FRAME = { asleep: 0, hiding: 1, slit: 2, wide: 3, peek: 4, shy: 9, open: 14, fond: 19, laugh: 24 } as const;
 
 export const SHY = {
   /** After the light has reached it: how long it takes to wake, then how long it looks before it hides. */
@@ -26,8 +26,8 @@ export const SHY = {
   /** Hiding: how fast it shuts. */
   shutMs: 110,
   /** Caught: how long it is wide eyed, then how long it laughs with its eyes shut. */
-  caughtMs: 750,
-  laughMs: 1500,
+  caughtMs: 420,
+  laughMs: 1900,
   /** How long a blink is; and a friend: how often it smiles so wide its eyes shut, and for how long. */
   blinkMs: 150,
   smileEveryMs: 6400,
@@ -121,13 +121,14 @@ export class ShyTree {
         if (t < SHY.wakeMs * 0.4) return FRAME.slit;
         if (t < SHY.wakeMs) return FRAME.peek + gaze;
         // An owl it knows is greeted with a laugh; a new one looked at in wonder.
-        if (this.knows && t > SHY.wakeMs + 500) return FRAME.hiding;
+        if (this.knows && t > SHY.wakeMs + 500) return FRAME.laugh;
         return FRAME.open + gaze;
       case 'caught':
-        return t < SHY.caughtMs ? FRAME.wide : FRAME.hiding;
+        return t < SHY.caughtMs ? FRAME.wide : FRAME.laugh;
       case 'friend':
         // It looks fondly after its friend, blinks, and every so often smiles so wide its eyes shut.
-        return t % SHY.smileEveryMs < SHY.smileMs || Math.abs((t % SHY.smileEveryMs) - SHY.smileEveryMs * 0.6) < SHY.blinkMs / 2 ? FRAME.hiding : FRAME.fond + gaze;
+        if (t % SHY.smileEveryMs < SHY.smileMs) return FRAME.laugh;
+        return Math.abs((t % SHY.smileEveryMs) - SHY.smileEveryMs * 0.6) < SHY.blinkMs / 2 ? FRAME.hiding : FRAME.fond + gaze;
       case 'shy': {
         if (inSight(e.x, owl)) {
           if (e.unseenAt !== null) {

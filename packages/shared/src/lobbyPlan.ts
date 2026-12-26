@@ -139,11 +139,11 @@ export const LOBBY3_VIEWS: ReadonlyArray<{ key: string; rect: Rect }> = [
   { key: lobbyArt('view-sea'), rect: { x: 3801, y: 876, w: 340, h: 317 } },
 ];
 
-/** The two knots either side of the gate that are the tree's eyes (apps/park shyTree.ts): where they are, and a frame of their picture's size. */
+/** The two folds in the bark over the gate that are the tree's eyes (apps/park shyTree.ts): where they are, and a frame of their picture's size. */
 export const LOBBY3_EYE_FRAME = 232;
 export const LOBBY3_EYES: ReadonlyArray<{ key: string; pos: Vec2 }> = [
-  { key: lobbyArt('shy-left'), pos: { x: 1905, y: 318 } },
-  { key: lobbyArt('shy-right'), pos: { x: 2893, y: 306 } },
+  { key: lobbyArt('shy-left'), pos: { x: 2068, y: 262 } },
+  { key: lobbyArt('shy-right'), pos: { x: 2728, y: 268 } },
 ];
 
 const at = (id: string, x: number, y: number, w: number, h: number, lay: LobbyPieceLay = 'stands', cutOut?: { foot: number }): LobbyPiece => ({ id, rect: { x, y, w, h }, lay, ...(cutOut ? { cutOut } : {}) });

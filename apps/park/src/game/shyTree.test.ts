@@ -1,8 +1,8 @@
 import { describe, expect, it, vi } from 'vitest';
 import { SHY, SHY_SHEET, ShyTree, gazeAt, inSight, treeKnows, treeMeets, type Watched } from './shyTree';
 
-const LEFT = 1905;
-const RIGHT = 2893;
+const LEFT = 2068;
+const RIGHT = 2728;
 const owl = (o: Partial<Watched> = {}): Watched => ({ pos: { x: 2400, y: 1740 }, facing: 1, vy: 0, lookingBack: false, ...o });
 const HIDING = 1;
 const awake = SHY.wakeMs + SHY.seesYouMs;

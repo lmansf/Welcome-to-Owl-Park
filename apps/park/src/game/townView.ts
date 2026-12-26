@@ -46,7 +46,7 @@ export interface TownRules {
  * The new lobby's: far enough back, and resting high enough, that an owl landing in its ring has the whole
  * tree in front of it, the light in its gate, its windows and its eyes, on a computer and on a phone.
  */
-export const LOBBY_VIEW: TownRules = { depth: 1800, across: 1120, lead: 0.36 };
+export const LOBBY_VIEW: TownRules = { depth: 1800, across: 1120, lead: 0.38 };
 
 export interface Size {
   w: number;

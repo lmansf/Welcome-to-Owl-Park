@@ -246,10 +246,9 @@ describe('the new lobby’s view', () => {
     for (const [w, h] of [[1440, 900], [1920, 1080], [1024, 768], [500, 860], [390, 844]] as const) {
       const v = shown(w, h);
       for (const e of LOBBY3_EYES) {
-        // On the narrowest phones each peeks in from the side of the screen: an owl is never drawn smaller to fit them.
-        const in_ = v.zoom > 0.421 ? 0 : -35;
-        expect(e.pos.x, `${w}x${h}`).toBeGreaterThan(v.left + in_);
-        expect(e.pos.x, `${w}x${h}`).toBeLessThan(v.right - in_);
+        // Whole, clear of the sides of the screen.
+        expect(e.pos.x - 70, `${w}x${h}`).toBeGreaterThan(v.left);
+        expect(e.pos.x + 70, `${w}x${h}`).toBeLessThan(v.right);
         expect(e.pos.y - 60, `${w}x${h}`).toBeGreaterThan(v.top);
       }
       // The owl is well clear of the foot of the screen, and still a good size.
