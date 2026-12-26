@@ -1,16 +1,16 @@
 /**
  * The new lobby's plan (`m3-lobby`, the New Year's plan): where every owl starts once the nests are gone,
- * a room seen from above at the roots of two woven trunks, three screens by three (4800 x 2700), with
- * room for a crowd of 80. Laid out from the owner-approved floor plan; every piece is a box of its size
- * until its art is delivered under its key (a file swap, no code change).
+ * a room seen from above at the roots of the great tree, three screens by three (4800 x 2700), with
+ * room for a crowd of 80. Its places are where the painting has them (repainted Dec 26): the painting
+ * came first from the owner-approved floor plan, then the plan was measured back off it, so what an owl
+ * sees, where it can walk and what it can use agree.
  *
- * The story it tells, from the top: the trunks weave along the back wall, the Great Hollow's gate opening
- * between them and three eye-shaped openings in the wood either side (scenery, not doors); each trunk's
- * roots flare out into the floor at its foot, so the floor bends round them (LOBBY3_TRUNK_FEET). The
- * notice board and the park map lean on the trunks beside the gate, read on the way in. An owl lands in
- * the arrival's ring of roots in the middle of the floor, the rising air just ahead of it, the gate ahead
- * of that; the mirror (Your owl) stands a few steps west, the benches a few steps east with the leaves
- * blown up against them, and the lost-and-found crate sits by the way out, where things get dropped.
+ * The story it tells: the tree left a light on for you. A lit tunnel through the roots, top centre, is
+ * the way into the Great Hollow, and its light runs down the path to the ring of woven roots an owl
+ * lands in. Windows grown into the roots look out on other places (scenery, not doors). The notice
+ * board (a slab of bark, notes pinned as leaves) and the park map (carved in the trunk) are beside the
+ * path. West is the pool an owl sees itself in; east a fallen log to wait on with the leaves blown up
+ * past it, and by the way out a nest where things that were dropped get kept.
  *
  * Kept apart from the room's definition (rooms/newLobby.ts) so the leaf pile (interactables.ts) and the
  * free rooms (wayout.ts) can name its places without importing the rooms.
@@ -18,94 +18,141 @@
 import type { Rect } from './geometry';
 import { NEW_MAP_LOBBY } from './newMap';
 import type { Vec2 } from './protocol';
+import { ROOM_H, ROOM_W, type RoomTile } from './room';
 
 export const LOBBY3_ID = NEW_MAP_LOBBY;
 export const LOBBY3_W = 4800;
 export const LOBBY3_H = 2700;
 
-/** How far down the trunks' band reaches: above it is bark, never floor. */
-export const LOBBY3_BAND = 440;
-/** Where the floor stops along the front, before the roots there (the way out is a gap in them), and in from each side wall. */
+/** Where the floor stops at the back: inside the gate's tunnel, before its light. */
+export const LOBBY3_BACK = 620;
+/** Where the floor stops along the front (the way out runs on past it). */
 export const LOBBY3_FRONT = 2620;
-export const LOBBY3_SIDE = 80;
 
 /**
- * Each trunk's foot: where its roots flare out of the band into the floor, one west of the gate and one
- * east of the map, so the floor bends round them and the gate stands between the two trunks. As x from,
- * x to, and how far down the floor they reach.
+ * The floor owls walk on, measured off the painting: the grass and the path, the edge running along the
+ * foot of the painted roots, round the pool's shore and up the tunnel. Clockwise from the tunnel's back.
  */
-export const LOBBY3_TRUNK_FEET: ReadonlyArray<{ from: number; to: number; down: number }> = [
-  { from: 700, to: 1640, down: 880 },
-  { from: 3560, to: 4520, down: 880 },
-];
-
-/** A trunk's foot as the floor's edge runs round it, west to east: easing out of the band, round its deepest, and back. */
-function rootFlare(foot: { from: number; to: number; down: number }): Vec2[] {
-  const { from, to, down } = foot;
-  const w = to - from;
-  const d = down - LOBBY3_BAND;
-  return [
-    { x: from, y: LOBBY3_BAND },
-    { x: from + Math.round(w * 0.13), y: LOBBY3_BAND + Math.round(d * 0.45) },
-    { x: from + Math.round(w * 0.32), y: LOBBY3_BAND + Math.round(d * 0.86) },
-    { x: from + Math.round(w * 0.53), y: down },
-    { x: from + Math.round(w * 0.74), y: LOBBY3_BAND + Math.round(d * 0.86) },
-    { x: from + Math.round(w * 0.88), y: LOBBY3_BAND + Math.round(d * 0.45) },
-    { x: to, y: LOBBY3_BAND },
-  ];
-}
-
-/** The floor owls walk on: everything below the trunks but their two feet, in from the side walls and the roots along the front. */
 export const LOBBY3_FLOOR: readonly Vec2[] = [
-  { x: LOBBY3_SIDE, y: LOBBY3_BAND },
-  ...LOBBY3_TRUNK_FEET.flatMap(rootFlare),
-  { x: LOBBY3_W - LOBBY3_SIDE, y: LOBBY3_BAND },
-  { x: LOBBY3_W - LOBBY3_SIDE, y: LOBBY3_FRONT },
-  { x: LOBBY3_SIDE, y: LOBBY3_FRONT },
+  // The tunnel's back, and down its east wall to the path.
+  { x: 2240, y: LOBBY3_BACK },
+  { x: 2560, y: LOBBY3_BACK },
+  { x: 2620, y: 780 },
+  { x: 2680, y: 960 },
+  { x: 2650, y: 1090 },
+  // Round the foot of the trunk the notice board leans on.
+  { x: 2600, y: 1230 },
+  { x: 2790, y: 1310 },
+  { x: 3000, y: 1385 },
+  { x: 3190, y: 1390 },
+  // Along the east roots under the map, to the leaves.
+  { x: 3230, y: 1270 },
+  { x: 3420, y: 1250 },
+  { x: 3580, y: 1340 },
+  { x: 3810, y: 1370 },
+  { x: 3950, y: 1400 },
+  { x: 3790, y: 1500 },
+  { x: 4010, y: 1460 },
+  { x: 4200, y: 1450 },
+  { x: 4320, y: 1520 },
+  // Down the great root that closes the clearing on the east.
+  { x: 4280, y: 1720 },
+  { x: 4200, y: 1900 },
+  { x: 4070, y: 2040 },
+  { x: 3880, y: 2130 },
+  { x: 3690, y: 2210 },
+  { x: 3590, y: 2340 },
+  { x: 3480, y: 2490 },
+  { x: 3380, y: LOBBY3_FRONT },
+  // The front, and up the west roots.
+  { x: 1700, y: LOBBY3_FRONT },
+  { x: 1520, y: 2450 },
+  { x: 1400, y: 2340 },
+  { x: 1220, y: 2260 },
+  { x: 1140, y: 2160 },
+  { x: 990, y: 2040 },
+  { x: 850, y: 1940 },
+  { x: 760, y: 1830 },
+  // The pool's shore: under its front root, round its stones.
+  { x: 900, y: 1790 },
+  { x: 1060, y: 1760 },
+  { x: 1240, y: 1760 },
+  { x: 1370, y: 1725 },
+  { x: 1500, y: 1690 },
+  { x: 1590, y: 1630 },
+  { x: 1520, y: 1530 },
+  // Along the foot of the west trunk to the path, and up the tunnel's west wall.
+  { x: 1560, y: 1510 },
+  { x: 1840, y: 1500 },
+  { x: 1770, y: 1410 },
+  { x: 1690, y: 1345 },
+  { x: 1860, y: 1320 },
+  { x: 2040, y: 1330 },
+  { x: 2210, y: 1330 },
+  { x: 2340, y: 1260 },
+  { x: 2200, y: 1130 },
+  { x: 2110, y: 1010 },
+  { x: 2130, y: 880 },
+  { x: 2190, y: 760 },
 ];
 
 /** Whether a piece stands up off the floor (drawn among the owls by its foot), or lies flat on it (walked across). */
 export type LobbyPieceLay = 'stands' | 'flat';
 
 export interface LobbyPiece {
-  /** The piece's id in the room, and its art key's last part (`m3-lobby-<id>`). */
+  /** The piece's id in the room, and for a cut-out its art key's last part (`m3-lobby-<id>`). */
   id: string;
-  /** Its box on the plan (room px): for a standing piece, the box its art fills over its foot (the box's bottom middle). */
+  /** Its box on the plan (room px): where the painting has it. */
   rect: Rect;
   lay: LobbyPieceLay;
+  /**
+   * A cut-out: a picture of its own over the painted ground, so an owl can walk behind it. Its foot is
+   * how far down its box it touches the ground (the rest is what lies in front of it: the log's acorns).
+   * Every other piece is painted in the ground and has no picture of its own.
+   */
+  cutOut?: { foot: number };
 }
 
-/** The art key of a lobby piece. */
+/** The art key of a lobby piece's cut-out. */
 export const lobbyArt = (id: string) => `${LOBBY3_ID}-${id}`;
 
-/** The floor's painting: one picture of the whole room, stretched over it (as the Great Hollow's is). */
-export const LOBBY3_FLOOR_ART = lobbyArt('floor');
+/** The painted ground: a picture for each screen of the room, three by three, clear where the far forest shows through. */
+export const LOBBY3_GROUND: readonly RoomTile[] = [0, 1, 2].flatMap((row) => [0, 1, 2].map((col) => ({ key: lobbyArt(`floor-${row}${col}`), x: col * ROOM_W, y: row * ROOM_H })));
 
-const at = (id: string, x: number, y: number, w: number, h: number, lay: LobbyPieceLay = 'stands'): LobbyPiece => ({ id, rect: { x, y, w, h }, lay });
+/**
+ * What the lobby's painting is drawn in besides its ground (lobbyView.ts in the park): the forest far
+ * behind the trunks, the ferns close to the eye, and the ground round the path with the tree's light
+ * still off, laid over the lit ground at `LOBBY3_DARK` until the light comes on.
+ */
+export const LOBBY3_LAYERS = { far: lobbyArt('far'), near: lobbyArt('near'), dark: lobbyArt('dark') } as const;
+export const LOBBY3_DARK: Rect = { x: 1500, y: 150, w: 1800, h: 1800 };
 
-/** Every piece, from the back wall to the front. Sizes are the approved plan's. */
+const at = (id: string, x: number, y: number, w: number, h: number, lay: LobbyPieceLay = 'stands', cutOut?: { foot: number }): LobbyPiece => ({ id, rect: { x, y, w, h }, lay, ...(cutOut ? { cutOut } : {}) });
+
+/** Every piece, from the back wall to the front. */
 export const LOBBY3_PIECES: readonly LobbyPiece[] = [
-  // The trunks' weave opens into a tunnel: the way into the Great Hollow, top centre.
-  at('gate', 2080, 80, 640, 360),
-  // The eye-shaped openings, staggered and uneven, two west of the gate and one east past the board and map.
-  at('eye-1', 360, 150, 360, 200),
-  at('eye-2', 1260, 70, 360, 200),
-  at('eye-3', 3880, 130, 360, 200),
-  // Leaning on the trunks just east of the gate: news and quests first, where every realm is beside it.
-  at('notice-board', 2800, 200, 320, 240),
-  at('park-map', 3160, 200, 320, 240),
-  // The light shaft of the rising air, between the arrival and the gate.
-  at('rising-air', 2200, 880, 400, 400, 'flat'),
-  // The ring of roots every owl lands in.
-  at('arrival', 2050, 1440, 700, 420, 'flat'),
-  // The pool in a root hollow by the west trunks, where an owl changes its look (where the painting has it).
-  at('mirror', 260, 1520, 240, 360),
-  // A few steps east: root seats for a crowd waiting on friends, and the leaves blown up against them.
-  at('benches', 2900, 1560, 520, 180),
-  at('leaves', 3540, 1500, 420, 260, 'flat'),
-  // By the way out, where things get dropped on the way past.
-  at('crate', 1800, 2340, 260, 200),
-  // A gap in the roots along the front, bottom centre.
+  // The roots weave open into a lit tunnel: the way into the Great Hollow, top centre.
+  at('gate', 2080, 270, 640, 360),
+  // The windows grown into the roots: a meadow, autumn woods and hills west of the gate, the sea east of it.
+  at('eye-1', 700, 630, 500, 250),
+  at('eye-2', 1210, 220, 480, 300),
+  at('eye-3', 1470, 550, 260, 250),
+  at('eye-4', 3780, 870, 370, 330),
+  // By the path: the notice board (quests) on the trunk's foot, and the park map carved in the trunk past it.
+  at('notice-board', 2840, 500, 260, 430),
+  at('park-map', 3120, 320, 420, 470),
+  // The light of the rising air, on the path between the arrival and the gate.
+  at('rising-air', 2200, 820, 400, 400, 'flat'),
+  // The ring of woven roots every owl lands in.
+  at('arrival', 2050, 1480, 700, 420, 'flat'),
+  // The pool under the west roots, where an owl sees itself and changes its look.
+  at('mirror', 450, 1340, 880, 360),
+  // A few steps east: a fallen log to wait on, acorns set out along it, and the leaves blown up past it.
+  at('benches', 2860, 1550, 565, 370, 'stands', { foot: 235 }),
+  at('leaves', 3430, 1430, 700, 490, 'flat', { foot: 490 }),
+  // By the way out: a nest where what other owls dropped is kept for them.
+  at('crate', 1740, 2330, 370, 330, 'stands', { foot: 270 }),
+  // The path runs on out of the clearing, bottom centre.
   at('way-out', 2200, 2580, 400, 120, 'flat'),
 ];
 
@@ -116,8 +163,8 @@ export function lobbyPiece(id: string): LobbyPiece {
   return p;
 }
 
-/** The middle of a piece's box's bottom edge: where a standing piece's foot is (RoomPiece). */
+/** The middle of a piece's box's bottom edge. */
 export const lobbyFoot = (r: Rect): Vec2 => ({ x: r.x + r.w / 2, y: r.y + r.h });
 
 /** The hop-in leaf pile, in the middle of the leaves (interactables.ts). */
-export const LOBBY3_LEAVES: Vec2 = { x: 3750, y: 1640 };
+export const LOBBY3_LEAVES: Vec2 = { x: 3770, y: 1660 };

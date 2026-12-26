@@ -3,14 +3,13 @@ import { doorTarget, inExit } from '../src/doorways';
 import { isWalkable, pointInRect, rectCenter, type Rect } from '../src/geometry';
 import { OWL_ROOM_PX2 } from '../src/hollowOval';
 import { INTERACTABLES } from '../src/interactables';
-import { kitProblems } from '../src/kit';
-import { LOBBY3_BAND, LOBBY3_FLOOR, LOBBY3_LEAVES, LOBBY3_PIECES, lobbyArt, lobbyPiece } from '../src/lobbyPlan';
+import { LOBBY3_BACK, LOBBY3_DARK, LOBBY3_FLOOR, LOBBY3_GROUND, LOBBY3_LEAVES, LOBBY3_PIECES, lobbyArt, lobbyPiece } from '../src/lobbyPlan';
 import { NEW_MAP_LOBBY, isNewMapRoom } from '../src/newMap';
 import type { Vec2 } from '../src/protocol';
 import { ROOM_H, ROOM_W, viewOf, type DoorDef } from '../src/room';
 import { inThermal, thermalProblems } from '../src/thermal';
 import { LEFT_PARK_SPAWN, isFreeRoom } from '../src/wayout';
-import { FIRST_LOOK_SPAWN, HALL_ROOM, LOBBY3_FROM_HALL, LOBBY3_GATE, LOBBY3_ID, LOBBY3_MIRROR_SPOT, LOBBY3_ROOM, LOBBY3_THERMAL, ROOMS, roomFor } from './index';
+import { FIRST_LOOK_SPAWN, HALL_ROOM, LOBBY3_BOARD_SPOT, LOBBY3_FROM_HALL, LOBBY3_GATE, LOBBY3_ID, LOBBY3_MAP_SPOT, LOBBY3_MIRROR_SPOT, LOBBY3_ROOM, LOBBY3_THERMAL, ROOMS, roomFor } from './index';
 
 /** An owl's box on the floor plan (OP: an owl is 36 by 44). */
 const OWL = { w: 36, h: 44 };
@@ -52,12 +51,11 @@ describe('the new lobby (m3-lobby, the New Year’s plan)', () => {
     expect(isNewMapRoom(LOBBY3_ID)).toBe(true);
     // Where every owl starts: no owl is turned away there, whatever the gate takes.
     expect(isFreeRoom(LOBBY3_ID)).toBe(true);
-    expect(kitProblems(room)).toEqual([]);
   });
 
-  it('has floor for a crowd of 80 several times over', () => {
+  it('has floor for a crowd of 80 more than twice over, inside the painted roots', () => {
     expect(room.walkable).toHaveLength(1);
-    expect(area(room.walkable[0]!)).toBeGreaterThan(4 * 80 * OWL_ROOM_PX2);
+    expect(area(room.walkable[0]!)).toBeGreaterThan(2.5 * 80 * OWL_ROOM_PX2);
     expect(area(LOBBY3_FLOOR)).toBe(area(room.walkable[0]!));
   });
 
@@ -75,39 +73,29 @@ describe('the new lobby (m3-lobby, the New Year’s plan)', () => {
     expect(inThermal(LOBBY3_THERMAL, room.spawns['default']!)).toBe(false);
   });
 
-  it('has every piece of the plan at its size, under its own art key', () => {
-    const sizes: Record<string, [number, number]> = {
-      gate: [640, 360],
-      arrival: [700, 420],
-      'rising-air': [400, 400],
-      mirror: [240, 360],
-      'notice-board': [320, 240],
-      'park-map': [320, 240],
-      crate: [260, 200],
-      benches: [520, 180],
-      leaves: [420, 260],
-      'way-out': [400, 120],
-      'eye-1': [360, 200],
-      'eye-2': [360, 200],
-      'eye-3': [360, 200],
-    };
-    expect(LOBBY3_PIECES.map((p) => p.id).sort()).toEqual(Object.keys(sizes).sort());
+  it('is painted: its ground in nine screens, edge to edge, and only what an owl walks behind or hops into cut out over it', () => {
+    expect(room.kit).toBeUndefined();
+    expect(room.pieces ?? []).toEqual([]);
+    expect(room.backgrounds).toEqual(LOBBY3_GROUND);
+    expect(LOBBY3_GROUND.map((t) => [t.x, t.y])).toEqual([0, 900, 1800].flatMap((y) => [0, 1600, 3200].map((x) => [x, y])));
+    expect(new Set(LOBBY3_GROUND.map((t) => t.key)).size).toBe(9);
+    expect(LOBBY3_PIECES.filter((p) => p.cutOut).map((p) => p.id).sort()).toEqual(['benches', 'crate', 'leaves']);
     for (const p of LOBBY3_PIECES) {
-      expect([p.rect.w, p.rect.h], p.id).toEqual(sizes[p.id]);
-      // Inside the room.
+      // Inside the room, each under an id of its own; a cut-out's foot inside its box.
       expect(p.rect.x, p.id).toBeGreaterThanOrEqual(0);
       expect(p.rect.y, p.id).toBeGreaterThanOrEqual(0);
       expect(p.rect.x + p.rect.w, p.id).toBeLessThanOrEqual(room.size.w);
       expect(p.rect.y + p.rect.h, p.id).toBeLessThanOrEqual(room.size.h);
+      if (p.cutOut) expect(p.cutOut.foot, p.id).toBeLessThanOrEqual(p.rect.h);
     }
-    // Each stands in the room under its key, its foot at its box's bottom middle; the flat ones lie under the owls.
-    expect(room.pieces?.map((p) => p.key).sort()).toEqual(LOBBY3_PIECES.map((p) => lobbyArt(p.id)).sort());
-    for (const p of LOBBY3_PIECES) {
-      const placed = room.pieces!.find((q) => q.id === p.id)!;
-      expect({ x: placed.x, y: placed.y }, p.id).toEqual({ x: p.rect.x + p.rect.w / 2, y: p.rect.y + p.rect.h });
-      expect(placed.flat === true, p.id).toBe(p.lay === 'flat');
-    }
+    expect(new Set(LOBBY3_PIECES.map((p) => lobbyArt(p.id))).size).toBe(LOBBY3_PIECES.length);
     for (const id of ['arrival', 'rising-air', 'leaves', 'way-out']) expect(lobbyPiece(id).lay, id).toBe('flat');
+    // The part of it drawn dark until the tree's light comes on holds the tunnel, the path and the arrival.
+    for (const id of ['gate', 'rising-air']) {
+      const r = lobbyPiece(id).rect;
+      for (const c of [{ x: r.x, y: r.y }, { x: r.x + r.w, y: r.y + r.h }]) expect(pointInRect(c, LOBBY3_DARK), id).toBe(true);
+    }
+    expect(pointInRect(rectCenter(lobbyPiece('arrival').rect), LOBBY3_DARK)).toBe(true);
     // No gift shop door and no ticket booth.
     expect(LOBBY3_PIECES.some((p) => /shop|booth|ticket/.test(p.id))).toBe(false);
     expect(room.doors.some((d) => /shop|booth|ticket|idol/.test(d.id))).toBe(false);
@@ -122,7 +110,8 @@ describe('the new lobby (m3-lobby, the New Year’s plan)', () => {
   });
 
   it('keeps the pieces apart, with a path between any two on the floor wide enough for two owls side by side', () => {
-    const onFloor = LOBBY3_PIECES.filter((p) => p.rect.y + p.rect.h > LOBBY3_BAND);
+    // The leaves are blown up against the log on purpose, and hopped into, not walked round.
+    const onFloor = LOBBY3_PIECES.filter((p) => p.rect.y >= 820 && p.id !== 'leaves' && p.id !== 'eye-4');
     for (let i = 0; i < onFloor.length; i++) {
       for (let j = i + 1; j < onFloor.length; j++) {
         const a = onFloor[i]!.rect;
@@ -133,22 +122,34 @@ describe('the new lobby (m3-lobby, the New Year’s plan)', () => {
     }
   });
 
-  it('weaves the trunks along the top: the gate at top centre, the eyes in the band, none of it floor and none of the eyes a doorway', () => {
+  it('grows the gate and the windows into the roots: the tunnel top centre, no window floor or doorway', () => {
     const gate = lobbyPiece('gate').rect;
     expect(gate.x + gate.w / 2).toBe(room.size.w / 2);
-    expect(gate.y + gate.h).toBe(LOBBY3_BAND);
-    for (const id of ['eye-1', 'eye-2', 'eye-3']) {
-      const eye = lobbyPiece(id).rect;
-      expect(eye.y + eye.h, id).toBeLessThanOrEqual(LOBBY3_BAND);
-      expect(overlaps(eye, gate), id).toBe(false);
-      for (const p of grid(eye, 40)) if (p.y < LOBBY3_BAND) expect(isWalkable(p, room.walkable), `${id} ${p.x},${p.y}`).toBe(false);
-      for (const d of room.doors) expect(overlaps(d.rect, eye), `${id} ${d.id}`).toBe(false);
+    expect(gate.y + gate.h).toBeGreaterThan(LOBBY3_BACK);
+    for (const id of ['eye-1', 'eye-2', 'eye-3', 'eye-4', 'notice-board', 'park-map']) {
+      const r = lobbyPiece(id).rect;
+      expect(overlaps(r, gate), id).toBe(false);
+      for (const p of grid(r, 40)) expect(isWalkable(p, room.walkable), `${id} ${p.x},${p.y}`).toBe(false);
+      for (const d of room.doors) expect(overlaps(d.rect, r), `${id} ${d.id}`).toBe(false);
     }
-    // Above the band's foot nothing is floor, all the way across.
-    for (let x = 0; x <= room.size.w; x += 100) expect(isWalkable({ x, y: LOBBY3_BAND - 20 }, room.walkable), `${x}`).toBe(false);
-    // The notice board and the park map lean on the trunks by the gate.
-    for (const id of ['notice-board', 'park-map']) expect(lobbyPiece(id).rect.y + lobbyPiece(id).rect.h, id).toBe(LOBBY3_BAND);
-    expect(lobbyPiece('notice-board').rect.x - (gate.x + gate.w)).toBeLessThan(200);
+    // Behind the tunnel's end nothing is floor, all the way across.
+    for (let x = 0; x <= room.size.w; x += 100) expect(isWalkable({ x, y: LOBBY3_BACK - 10 }, room.walkable), `${x}`).toBe(false);
+  });
+
+  it('keeps an owl off the painted roots, the pool and the great roots that close the clearing', () => {
+    const off: Array<[string, Vec2]> = [
+      ['the pool', { x: 900, y: 1500 }],
+      ['the stones by the pool', { x: 1330, y: 1600 }],
+      ['the west trunk’s foot', { x: 1600, y: 1400 }],
+      ['the root by the path, west', { x: 2060, y: 1150 }],
+      ['the root by the path, east', { x: 2780, y: 1130 }],
+      ['the notice board’s trunk', { x: 3080, y: 1250 }],
+      ['the great root, west', { x: 760, y: 2050 }],
+      ['the great root, east', { x: 4300, y: 2050 }],
+      ['the front roots', { x: 1300, y: 2500 }],
+    ];
+    for (const [what, p] of off) expect(isWalkable(p, room.walkable), what).toBe(false);
+    for (const p of [{ x: 2400, y: 1000 }, { x: 3000, y: 2100 }, { x: 1500, y: 2100 }, { x: 4100, y: 1700 }]) expect(isWalkable(p, room.walkable), `${p.x},${p.y}`).toBe(true);
   });
 
   it('leads through the gate into the Great Hollow where its knothole up lands, and has no other way out', () => {
@@ -157,9 +158,10 @@ describe('the new lobby (m3-lobby, the New Year’s plan)', () => {
     const gate = ways[0]!;
     expect(doorTarget(gate, 3)).toEqual({ room: HALL_ROOM.id, spawn: 'from-lobby' });
     expect(HALL_ROOM.spawns['from-lobby']).toBeDefined();
-    // Its doorway is the gate's mouth on the floor's back edge, its middle there.
+    // Its doorway is the tunnel's far end, on the floor's back edge.
     expect(overlaps(gate.rect, lobbyPiece('gate').rect)).toBe(true);
-    expect(rectCenter(gate.rect).y).toBe(LOBBY3_BAND);
+    expect(gate.rect.y).toBeLessThan(LOBBY3_BACK);
+    expect(gate.rect.y + gate.rect.h).toBeGreaterThan(LOBBY3_BACK);
     expect(gate.label).toBe('Into the Great Hollow');
     // An owl back out of the hollow stands in front of the gate, a step clear of its doorway.
     const back = room.spawns[LOBBY3_FROM_HALL]!;
@@ -170,17 +172,25 @@ describe('the new lobby (m3-lobby, the New Year’s plan)', () => {
     for (const d of room.doors) expect(overlaps(d.rect, out), d.id).toBe(false);
   });
 
-  it('opens Your owl at the mirror on the west side: a spot to stand at in front of its foot, not a way out', () => {
-    const mirror = lobbyPiece('mirror').rect;
-    expect(mirror.x + mirror.w).toBeLessThan(lobbyPiece('arrival').rect.x);
-    expect(mirror.x + mirror.w / 2).toBeLessThan(room.size.w / 2);
-    const spot = room.doors.find((d) => d.id === LOBBY3_MIRROR_SPOT)!;
-    expect(spot.to).toBeUndefined();
-    expect(leadsOut(spot)).toBe(false);
-    expect(spot.rect.y).toBeGreaterThanOrEqual(mirror.y + mirror.h);
-    expect(spot.rect.x).toBeGreaterThanOrEqual(mirror.x);
-    expect(spot.rect.x + spot.rect.w).toBeLessThanOrEqual(mirror.x + mirror.w);
-    for (const p of grid(spot.rect, 10)) expect(isWalkable(p, room.walkable), `${p.x},${p.y}`).toBe(true);
+  it('has a spot to stand at beside the pool, the notice board and the map: all floor, none a way out, none on another', () => {
+    const spots = [
+      [LOBBY3_MIRROR_SPOT, 'mirror'],
+      [LOBBY3_BOARD_SPOT, 'notice-board'],
+      [LOBBY3_MAP_SPOT, 'park-map'],
+    ] as const;
+    for (const [id, piece] of spots) {
+      const spot = room.doors.find((d) => d.id === id)!;
+      expect(leadsOut(spot), id).toBe(false);
+      for (const p of grid(spot.rect, 10)) expect(isWalkable(p, room.walkable), `${id} ${p.x},${p.y}`).toBe(true);
+      // Within a screen's depth of what it is about.
+      const r = lobbyPiece(piece).rect;
+      const s = rectCenter(spot.rect);
+      expect(Math.max(r.x - s.x, s.x - (r.x + r.w), 0), id).toBeLessThan(400);
+      expect(Math.max(r.y - s.y, s.y - (r.y + r.h), 0), id).toBeLessThan(620);
+      for (const d of room.doors) if (d.id !== id) expect(overlaps(d.rect, spot.rect), `${id} ${d.id}`).toBe(false);
+    }
+    // The pool is west of the arrival.
+    expect(lobbyPiece('mirror').rect.x + lobbyPiece('mirror').rect.w).toBeLessThan(lobbyPiece('arrival').rect.x);
   });
 
   it('lifts a gliding owl in the rising air, 400 across, between the arrival and the gate, high enough to glide to any piece', () => {
@@ -190,7 +200,7 @@ describe('the new lobby (m3-lobby, the New Year’s plan)', () => {
     expect(LOBBY3_THERMAL.r * 2).toBe(400);
     expect(LOBBY3_THERMAL.pos).toEqual(rectCenter(air));
     expect(air.y + air.h).toBeLessThan(lobbyPiece('arrival').rect.y);
-    expect(air.y).toBeGreaterThan(lobbyPiece('gate').rect.y + lobbyPiece('gate').rect.h);
+    expect(air.y).toBeGreaterThan(LOBBY3_BACK);
     // Its column is floor all over, so a lifted owl comes down on the floor.
     for (const p of grid({ x: air.x, y: air.y, w: air.w, h: air.h }, 40)) if (inThermal(LOBBY3_THERMAL, p)) expect(isWalkable(p, room.walkable), `${p.x},${p.y}`).toBe(true);
   });

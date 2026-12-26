@@ -20,6 +20,9 @@ export const NO_NESTS_WORDS = {
   backToLobby: 'Back to the lobby',
 } as const;
 
+/** What an owl can do at the new lobby's notice board and at the map carved in its trunk. */
+export const LOBBY_WORDS = { board: 'Read the notice board', map: 'Open the park map' } as const;
+
 /** The lobby every owl starts in with the nests gone: the new lobby on the new map, else the lobby as it is. */
 function lobbyOf(map: WalkMap): string {
   return map === 3 ? LOBBY3_ROOM.id : LOBBY_ROOM;

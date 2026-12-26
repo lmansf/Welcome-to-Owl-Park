@@ -8,7 +8,7 @@
  * files fall back to generated placeholders and never stop the park.
  */
 import Phaser from 'phaser';
-import { EDGE_ART, FURNITURE, KIT_ART, edgePlaceholder, kitDrawPlan, kitFrames, isArcadeRoom, kitFilesOf, ROOM_H, ROOM_W, backgroundTiles, foregroundTiles, idolRealms, interactablesIn, isNestRoom, kitArtKeys, kitPlaceholder, seenFromSide, type RoomDef, type SpeciesId } from '@owl-park/shared';
+import { EDGE_ART, FURNITURE, KIT_ART, LOBBY3_DARK, LOBBY3_GROUND, LOBBY3_ID, LOBBY3_LAYERS, LOBBY3_PIECES, lobbyArt, edgePlaceholder, kitDrawPlan, kitFrames, isArcadeRoom, kitFilesOf, ROOM_H, ROOM_W, backgroundTiles, foregroundTiles, idolRealms, interactablesIn, isNestRoom, kitArtKeys, kitPlaceholder, seenFromSide, type RoomDef, type SpeciesId } from '@owl-park/shared';
 import { HALL_ROOM } from '@owl-park/shared/rooms';
 import { GAME_ART } from '../arcade/paint';
 import type { ParkConfig } from '../config';
@@ -697,20 +697,13 @@ export const ART: Record<string, ArtSpec> = {
   'kit-landmark-hall-root-market-log': { w: 400, h: 120, kind: 'piece' },
   'kit-landmark-hall-root-market-knot': { w: 200, h: 200, kind: 'piece' },
   'kit-landmark-hall-root-market-stump': { w: 320, h: 400, kind: 'piece' },
-  // The new lobby (m3-lobby, lobbyPlan.ts), at the plan's sizes: each a size box until its art comes (sizeBoxes.ts boxedUntilArt).
-  'm3-lobby-gate': { w: 640, h: 360, kind: 'piece' },
-  'm3-lobby-eye-1': { w: 360, h: 200, kind: 'piece' },
-  'm3-lobby-eye-2': { w: 360, h: 200, kind: 'piece' },
-  'm3-lobby-eye-3': { w: 360, h: 200, kind: 'piece' },
-  'm3-lobby-notice-board': { w: 320, h: 240, kind: 'piece' },
-  'm3-lobby-park-map': { w: 320, h: 240, kind: 'piece' },
-  'm3-lobby-rising-air': { w: 400, h: 400, kind: 'piece' },
-  'm3-lobby-arrival': { w: 700, h: 420, kind: 'piece' },
-  'm3-lobby-mirror': { w: 240, h: 360, kind: 'piece' },
-  'm3-lobby-benches': { w: 520, h: 180, kind: 'piece' },
-  'm3-lobby-leaves': { w: 420, h: 260, kind: 'piece' },
-  'm3-lobby-crate': { w: 260, h: 200, kind: 'piece' },
-  'm3-lobby-way-out': { w: 400, h: 120, kind: 'piece' },
+  // The new lobby (m3-lobby, lobbyPlan.ts; lobbyView.ts draws it): its painted ground a screen a file, the forest behind it, the
+  // ferns close to the eye and its path with the light off, and the log, leaves and nest cut out at the plan's sizes.
+  ...Object.fromEntries(LOBBY3_GROUND.map((t) => [t.key, { w: ROOM_W, h: ROOM_H, kind: 'room' as const }])),
+  [LOBBY3_LAYERS.far]: { w: 1600, h: 900, kind: 'layer' },
+  [LOBBY3_LAYERS.near]: { w: 1600, h: 900, kind: 'layer' },
+  [LOBBY3_LAYERS.dark]: { w: LOBBY3_DARK.w, h: LOBBY3_DARK.h, kind: 'layer' },
+  ...Object.fromEntries(LOBBY3_PIECES.filter((p) => p.cutOut).map((p) => [lobbyArt(p.id), { w: p.rect.w, h: p.rect.h, kind: 'piece' as const }])),
   'kit-glass-sign-hanging': { w: 240, h: 200, kind: 'piece' },
   'kit-glass-sign-arrow': { w: 240, h: 200, kind: 'piece' },
   'kit-glass-signpost': { w: 160, h: 300, kind: 'piece' },
@@ -1110,6 +1103,8 @@ export function roomArtKeys(roomId: string, room: RoomDef | undefined = roomFor(
   if (realms.includes('glass')) keys.push('kit-glass-idol-owl');
   // A realm start's set pieces (OP-276).
   for (const p of room?.pieces ?? []) keys.push(p.key);
+  // What the new lobby is drawn from round its painted ground (lobbyView.ts).
+  if (roomId === LOBBY3_ID) keys.push(...Object.values(LOBBY3_LAYERS), ...LOBBY3_PIECES.filter((p) => p.cutOut).map((p) => lobbyArt(p.id)));
   // The art of the things to use out on a plaza's floor (plazaFloor.ts): a bird bath, mushrooms, a telescope.
   for (const t of interactablesIn(roomId)) if (t.piece) keys.push(t.piece);
   // The pieces that shape its edges, seen from above (edges.ts).

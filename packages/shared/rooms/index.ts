@@ -28,7 +28,7 @@ export { STREET_DOORS, STREET_ROOM } from '../src/homes';
 export { PARTY_ROOM } from './party';
 export { NEW_MAP } from '../src/newMap';
 export { HALL_KNOT_HOLE, HALL_MIDDLE, HALL_ROOM, ROOT_RUNS, RUN_HALF, RUN_Y, rootId, type HallLevel, type RootRun } from './hollowHall';
-export { LOBBY3_FROM_HALL, LOBBY3_GATE, LOBBY3_ID, LOBBY3_MIRROR_SPOT, LOBBY3_ROOM, LOBBY3_THERMAL, LOBBY3_TO_HALL } from './newLobby';
+export { LOBBY3_FROM_HALL, LOBBY3_GATE, LOBBY3_ID, LOBBY3_BOARD_SPOT, LOBBY3_MAP_SPOT, LOBBY3_MIRROR_SPOT, LOBBY3_ROOM, LOBBY3_THERMAL, LOBBY3_TO_HALL } from './newLobby';
 
 /**
  * Room registry shared by the browser client and the room server, so both clamp walks

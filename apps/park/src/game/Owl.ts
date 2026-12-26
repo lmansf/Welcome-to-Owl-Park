@@ -7,6 +7,7 @@ import { rasterNames } from './artNames';
 import { HEAD_KEYS, LOOK_AROUND, LOOK_EMOTE, LOOK_MS, headBox, headFaceKey, headKey, headPose, type HeadFrame } from './headTurn';
 import { PUBLISHED_ART } from './publishedArt';
 import { playEmote, playFlop, type EmoteHost } from './emotes';
+import { timesTint } from './lobbyLight';
 import { AirTrack, LANDING, WING_TURN, landingHardness, landingSquash, shadowFade, wingTurn, type WingBeat } from './airTrack';
 import { createFx, type AnchorName, type FxHandle, type FxHost } from './fx';
 import { EYE_SPREAD, FEET, solidTop, wornAt } from './fit';
@@ -208,6 +209,8 @@ export class Owl extends Phaser.GameObjects.Container implements FxHost, EmoteHo
    * the folded wings taken away (OP-136). Until those have loaded the wings stay folded.
    */
   private worn: readonly string[] = LAYERS;
+  /** The light the owl stands in, as a tint its colours are multiplied by (setLight): white, its own colours. */
+  private light = 0xffffff;
   /** When the owl may next ask for its flight layers (ms). */
   private flightAskAt = 0;
   private drawnAt = 0;
@@ -334,11 +337,35 @@ export class Owl extends Phaser.GameObjects.Container implements FxHost, EmoteHo
       }
     } else {
       for (const w of this.wingSides) {
-        w.body.setTint(hexToInt(look.body));
-        w.accent.setTint(hexToInt(look.accent));
+        w.body.setTint(this.inLight(look.body));
+        w.accent.setTint(this.inLight(look.accent));
       }
     }
     this.applyWear(look.wear);
+  }
+
+  /**
+   * Draw the owl in a light (a tint; white, as it is): the painted lobby's, off the ground it stands on
+   * (lobbyView.ts). Its colours, face, wings and what it wears are all in it. WebGL only, as every tint is.
+   */
+  setLight(tint: number): this {
+    if (tint === this.light || this.scene.renderer.type === Phaser.CANVAS) return this;
+    this.light = tint;
+    const { body, belly, accent } = this.look;
+    this.bodyImg.setTint(this.inLight(body));
+    this.bellyImg.setTint(this.inLight(belly));
+    this.accentImg.setTint(this.inLight(accent));
+    for (const w of this.wingSides) {
+      w.body.setTint(this.inLight(body));
+      w.accent.setTint(this.inLight(accent));
+    }
+    for (const img of [this.faceImg, this.blinkImg, this.wearImgs.head, this.wearImgs.face, this.wearImgs.neck]) img.setTint(tint);
+    return this;
+  }
+
+  /** One of the owl's own colours in the light it stands in. */
+  private inLight(hex: string): number {
+    return this.light === 0xffffff ? hexToInt(hex) : timesTint(hexToInt(hex), this.light);
   }
 
   /** Draw the body, belly and accent of `set` (its layers or their flight copies) in the look's colours. */
@@ -352,7 +379,7 @@ export class Owl extends Phaser.GameObjects.Container implements FxHost, EmoteHo
     for (const [img, key, hex] of parts) {
       // Tint is WebGL-only; on the Canvas renderer the colour is baked into a texture instead.
       if (this.scene.renderer.type === Phaser.CANVAS) img.setTexture(tintedLayer(this.scene, key, hex));
-      else img.setTexture(key).setTint(hexToInt(hex));
+      else img.setTexture(key).setTint(this.inLight(hex));
       img.setDisplaySize(OWL_W, OWL_H);
     }
     this.worn = set;
@@ -521,8 +548,9 @@ export class Owl extends Phaser.GameObjects.Container implements FxHost, EmoteHo
     if (tint && scene.renderer.type === Phaser.CANVAS) img.setTexture(tintedLayer(scene, key, tint));
     else {
       img.setTexture(key);
-      if (tint) img.setTint(hexToInt(tint));
-      else img.clearTint();
+      if (tint) img.setTint(this.inLight(tint));
+      else if (this.light === 0xffffff) img.clearTint();
+      else img.setTint(this.light);
     }
     // A stand-in is drawn round the great horned owl's head on the canvas: moved and sized to this owl's.
     if (headStandIns.has(key)) {

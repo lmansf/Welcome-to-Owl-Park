@@ -9,23 +9,26 @@
  * changes. The way out along the front is a piece with no doorway: leaving the old lobby led nowhere but
  * the nests, and "Leave the park" from inside lands an owl here already, so what it does is the owner's call.
  *
- * TODO-DOCS (nonests): docs/MAP.md gains `m3-lobby`: its plan, its one doorway, and that its pieces are
- * size boxes until their art comes.
+ * It is painted (Dec 26): the ground in nine screens here, the layers in front of and behind it drawn by
+ * the park (apps/park lobbyView.ts), so no piece of it is a set piece of the room's own.
+ *
+ * TODO-DOCS (nonests): docs/MAP.md gains `m3-lobby`: its plan, its one doorway, its spots (the pool, the
+ * notice board, the park map) and its layers; docs/ART-PIPELINE.md the painting's files.
  */
 import { GLIDE_SLOPE } from '../src/flight';
 import { rectCenter } from '../src/geometry';
 import type { Vec2 } from '../src/protocol';
-import type { DoorDef, RoomDef, RoomKit, RoomPiece } from '../src/room';
+import type { DoorDef, RoomDef } from '../src/room';
 import type { Thermal } from '../src/thermal';
 import { LEFT_PARK_SPAWN } from '../src/wayout';
 import {
-  LOBBY3_BAND,
+  LOBBY3_BACK,
   LOBBY3_FLOOR,
+  LOBBY3_GROUND,
   LOBBY3_H,
   LOBBY3_ID,
   LOBBY3_PIECES,
   LOBBY3_W,
-  lobbyArt,
   lobbyFoot,
   lobbyPiece,
 } from '../src/lobbyPlan';
@@ -38,39 +41,44 @@ export const LOBBY3_GATE = 'to-hall';
 export const LOBBY3_FROM_HALL = 'from-hall';
 /** Where an owl arrives in the Great Hollow through the gate: where the knothole up to the Treetop Commons lands. */
 export const LOBBY3_TO_HALL = { room: HALL_ID, spawn: 'from-lobby' } as const;
-/** The spot in front of the mirror where Your owl opens (RoomScene's `mirror` spot, as a nest's mirror is). */
+/** The spot on the pool's shore where Your owl opens (RoomScene's `mirror` spot, as a nest's mirror is). */
 export const LOBBY3_MIRROR_SPOT = 'mirror';
+/** The spots on the path beside the notice board, and on the grass under the map, where the Menu opens at the quests and at the map. */
+export const LOBBY3_BOARD_SPOT = 'notice-board';
+export const LOBBY3_MAP_SPOT = 'park-map';
 
 const gate = lobbyPiece('gate').rect;
-const mirror = lobbyPiece('mirror').rect;
 const arrival = lobbyPiece('arrival').rect;
 const air = lobbyPiece('rising-air').rect;
 
-/** In front of the gate on the floor, clear of its doorway. */
-const BEFORE_GATE: Vec2 = { x: gate.x + gate.w / 2, y: LOBBY3_BAND + 200 };
+/** On the path in front of the tunnel, clear of its doorway. */
+const BEFORE_GATE: Vec2 = { x: gate.x + gate.w / 2, y: LOBBY3_BACK + 240 };
 
 const SPAWNS: Record<string, Vec2> = {
   // Every owl lands in the middle of the arrival's ring of roots.
   default: rectCenter(arrival),
   // An owl that came to look around (the old lobby's first-look, OP-363): in the ring too, beside the rising air and outside it.
-  'first-look': { x: arrival.x + arrival.w / 2 + 220, y: arrival.y + 120 },
+  'first-look': { x: arrival.x + arrival.w / 2 + 180, y: arrival.y + 170 },
   // Back out of the Great Hollow by the gate, and an owl that left the park (C43): in front of the gate.
   [LOBBY3_FROM_HALL]: BEFORE_GATE,
   [LEFT_PARK_SPAWN]: { x: BEFORE_GATE.x, y: BEFORE_GATE.y + 60 },
 };
 
 const DOORS: DoorDef[] = [
-  // The gate's mouth on the floor's back edge: walked into, the owl goes through to the Great Hollow.
+  // The tunnel's far end, where its light is: walked into, the owl goes through to the Great Hollow.
   {
     id: LOBBY3_GATE,
-    rect: { x: gate.x + 160, y: LOBBY3_BAND - 40, w: gate.w - 320, h: 80 },
+    rect: { x: gate.x + 160, y: LOBBY3_BACK - 30, w: gate.w - 320, h: 110 },
     to: { ...LOBBY3_TO_HALL },
-    marker: { x: gate.x + gate.w / 2, y: LOBBY3_BAND - 20 },
+    marker: { x: gate.x + gate.w / 2, y: LOBBY3_BACK + 10 },
     label: 'Into the Great Hollow',
-    labelAt: { x: gate.x + gate.w / 2, y: LOBBY3_BAND + 110 },
+    labelAt: { x: gate.x + gate.w / 2, y: LOBBY3_BACK + 150 },
   },
-  // The floor in front of the mirror's foot: standing here, Look in the mirror opens Your owl.
-  { id: LOBBY3_MIRROR_SPOT, rect: { x: mirror.x + 50, y: mirror.y + mirror.h + 10, w: mirror.w - 100, h: 64 } },
+  // On the grass by the pool's stones: standing here, Look in the mirror opens Your owl.
+  { id: LOBBY3_MIRROR_SPOT, rect: { x: 1250, y: 1770, w: 320, h: 120 } },
+  // On the path beside the notice board, and on the grass below the map.
+  { id: LOBBY3_BOARD_SPOT, rect: { x: 2440, y: 900, w: 200, h: 180 } },
+  { id: LOBBY3_MAP_SPOT, rect: { x: 3230, y: 1335, w: 330, h: 130 } },
 ];
 
 /**
@@ -84,29 +92,15 @@ export const LOBBY3_THERMAL: Thermal = (() => {
   return { id: 'lobby-air', pos, r: air.w / 2, top: Math.ceil((far / GLIDE_SLOPE + 40) / 10) * 10 };
 })();
 
-/** Each piece, its foot at its box's bottom middle; one that lies flat is drawn under the owls (RoomPiece.flat). */
-const PIECES: RoomPiece[] = LOBBY3_PIECES.map((p) => ({ id: p.id, key: lobbyArt(p.id), ...lobbyFoot(p.rect), ...(p.lay === 'flat' ? { flat: true as const } : {}) }));
-
-/** The floor until it is painted: the trunks' bark along the band, the forest floor below (the Great Hollow's). */
-const KIT: RoomKit = {
-  ground: LOBBY3_H,
-  surfaces: [
-    { id: 'trunks', texture: 'kit-tex-bark', rect: { x: 0, y: 0, w: LOBBY3_W, h: LOBBY3_BAND } },
-    { id: 'floor', texture: 'kit-tex-ground-forest-floor', rect: { x: 0, y: LOBBY3_BAND, w: LOBBY3_W, h: LOBBY3_H - LOBBY3_BAND } },
-  ],
-};
-
 export const LOBBY3_ROOM: RoomDef = {
   id: LOBBY3_ID,
   size: { w: LOBBY3_W, h: LOBBY3_H },
-  background: 'kit-tex-inner-wood',
-  backgrounds: [],
+  background: LOBBY3_GROUND[0]!.key,
+  backgrounds: LOBBY3_GROUND.map((t) => ({ ...t })),
   foregrounds: [],
   mood: 'hub',
   walkable: [LOBBY3_FLOOR.map((p) => ({ ...p }))],
   spawns: SPAWNS,
   doors: DOORS,
-  pieces: PIECES,
   thermals: [LOBBY3_THERMAL],
-  kit: KIT,
 };
