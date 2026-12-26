@@ -93,7 +93,7 @@ export const FEET_ART: Readonly<Record<SpeciesId, { top: number; split: number; 
 };
 
 /** How a foot steps (owl canvas pixels): how high it lifts, how far it reaches, and how far a planted one holds the ground as the body rises. */
-export const STEP = { lift: 8, reach: 5, hold: 0.6 } as const;
+export const STEP = { lift: 7, reach: 3.5, hold: 0.2 } as const;
 
 /**
  * Where a foot is drawn on a walk, from where it stands: `phase` the walk's own (the body rises once a
