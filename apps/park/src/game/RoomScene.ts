@@ -1467,6 +1467,7 @@ export class RoomScene extends Phaser.Scene {
           this.collection.setFeathers(total);
           if (item) void this.collection.refresh();
         },
+        ownOwlOnScreen: () => this.ownOwlOnScreen(),
       });
     }
     if (room.id === TAG_ROOM && !this.sideView()) {
@@ -5398,6 +5399,16 @@ export class RoomScene extends Phaser.Scene {
    * of its head or hat, and as wide as its body or two thirds of its height, whichever is more. Null
    * before it has one. What a course's tips keep off (OP-512).
    */
+  /** The visitor's own owl on the screen (CSS px from the window's top left), as drawn now; null before it has one. */
+  private ownOwlOnScreen(): { left: number; right: number; top: number; bottom: number } | null {
+    const owl = this.ownOwlBox();
+    const v = this.cameras.main.worldView;
+    if (!owl || !(v.width > 0 && v.height > 0)) return null;
+    const sx = window.innerWidth / v.width;
+    const sy = window.innerHeight / v.height;
+    return { left: (owl.left - v.x) * sx, top: (owl.top - v.y) * sy, right: (owl.right - v.x) * sx, bottom: (owl.bottom - v.y) * sy };
+  }
+
   private ownOwlBox(): Box | null {
     if (!this.me) return null;
     const feet = this.me.y - this.me.flightHeight();

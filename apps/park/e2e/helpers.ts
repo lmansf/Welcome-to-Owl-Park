@@ -18,6 +18,7 @@ export interface ParkState {
     score: number;
     line: string;
     button: string;
+    buttonFaded: boolean;
     passesAsked: number;
     refused: string[];
     server: boolean;
