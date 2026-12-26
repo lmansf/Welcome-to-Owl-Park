@@ -54,7 +54,9 @@ describe('the shy tree', () => {
     tree.onCaught = caught;
     tree.frames(awake + 1000, owl(), true);
     tree.frames(awake + 4000, owl(), true);
-    expect(tree.peeking(awake + 4000)).toBe(true);
+    expect(tree.peeking(awake + 4000, 2400)).toBe(true);
+    // Not by the pool or the leaves, where its eyes are off the screen and there is something else to do.
+    expect([890, 3770].map((x) => tree.peeking(awake + 4000, x))).toEqual([false, false]);
     expect(tree.frames(awake + 4100, owl({ lookingBack: true }), true)).toEqual([3, 3]);
     tree.frames(awake + 4200, owl({ lookingBack: true }), true);
     expect(caught).toHaveBeenCalledTimes(1);
@@ -66,6 +68,17 @@ describe('the shy tree', () => {
     expect(seen.filter((f) => f >= 19).length).toBeGreaterThan(50);
     // And when its eyes do shut it is a smile, and soon over: never for as long as it hid.
     expect(SHY.smileMs).toBeLessThan(SHY.smileEveryMs / 4);
+  });
+
+  it('says it is peeking for a while, then leaves the owl to find out', () => {
+    const tree = shy();
+    let said = 0;
+    for (let t = 1000; t < 60_000; t += 50) {
+      tree.frames(awake + t, owl(), true);
+      if (tree.peeking(awake + t, 2400)) said += 50;
+    }
+    expect(said).toBeGreaterThan(10_000);
+    expect(said).toBeLessThanOrEqual(SHY.hintForMs + 100);
   });
 
   it('greets an owl it knows and never hides from it', () => {

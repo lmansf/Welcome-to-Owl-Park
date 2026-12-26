@@ -4586,7 +4586,7 @@ export class RoomScene extends Phaser.Scene {
     const wayOut: Action[] = way ? [{ id: `way:${way.id}`, label: way.prompt!, run: () => void this.walkTo(rectCenter(way.rect)) }] : [];
     this.actions = [...goIn, ...wayOut, ...this.actionsHere(spots), ...(this.hollow?.actions() ?? [])];
     // Peeked at from behind and standing still with nothing else to do: how an owl finds out (shyTree.ts).
-    if (this.lobbyView?.peeking(Date.now()) && this.actions.length === 0 && !this.me.walking && this.flier.air.s === GROUNDED) {
+    if (this.lobbyView?.peeking(Date.now(), this.me.pos.x) && this.actions.length === 0 && !this.me.walking && this.flier.air.s === GROUNDED) {
       this.actions.push({ id: 'look-behind', label: LOBBY_WORDS.behind, run: () => this.emote(LOOK_EMOTE) });
     }
     // In the new lobby one prompt at a time (the owner's round one, Dec 26): over the owl on a computer, the button on a touch screen.

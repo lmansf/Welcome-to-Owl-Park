@@ -36,6 +36,9 @@ export const SHY = {
   side: 1300,
   /** Out of the owl's sight has to last this long on the ground before a prompt says how to look (ms). */
   hintMs: 1600,
+  /** The prompt is for an owl in front of the tree (this far to either side of its gate, room px), and has said enough after this long (ms). */
+  hintReach: 900,
+  hintForMs: 14_000,
 } as const;
 
 export type TreeMood = 'asleep' | 'waking' | 'shy' | 'caught' | 'friend';
@@ -75,6 +78,9 @@ interface Eye {
 export class ShyTree {
   mood: TreeMood = 'asleep';
   private at = 0;
+  /** How long the owl has been told it is peeking (ms), and when that was last asked. */
+  private told = 0;
+  private askedAt = 0;
   private readonly eyes: Eye[];
   /** Just caught, for whoever shakes the leaves loose. */
   onCaught: (() => void) | null = null;
@@ -150,9 +156,18 @@ export class ShyTree {
     }
   }
 
-  /** Whether it is peeking and has been a while, so the owl may be told how to look. */
-  peeking(now: number): boolean {
-    return this.mood === 'shy' && this.eyes.some((e) => e.open && e.unseenAt !== null && now - e.unseenAt > SHY.hintMs);
+  /**
+   * Whether it is peeking and has been a while, so an owl standing at `x` may be told. Only in front of the
+   * tree, where its eyes are to be seen, and not for ever: said for `hintForMs` in all, it is left for the owl to find.
+   */
+  peeking(now: number, x: number): boolean {
+    const gate = this.eyes.reduce((t, e) => t + e.x, 0) / this.eyes.length;
+    const can = this.mood === 'shy' && Math.abs(x - gate) < SHY.hintReach && this.eyes.some((e) => e.open && e.unseenAt !== null && now - e.unseenAt > SHY.hintMs);
+    const dt = now - this.askedAt;
+    this.askedAt = now;
+    if (!can || this.told >= SHY.hintForMs) return false;
+    if (dt > 0 && dt < 500) this.told += dt;
+    return true;
   }
 }
 

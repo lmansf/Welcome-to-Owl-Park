@@ -24,7 +24,7 @@ export const LIGHT = {
   welcomeMs: 1100,
   settleAt: 7000,
   settleMs: 2500,
-  settled: 0.6,
+  settled: 0.8,
 } as const;
 
 const clamp01 = (v: number) => Math.max(0, Math.min(1, v));

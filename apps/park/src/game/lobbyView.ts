@@ -265,8 +265,8 @@ export class LobbyView {
   }
 
   /** The tree is peeking at the owl from behind it. */
-  peeking(now: number): boolean {
-    return this.tree.peeking(now);
+  peeking(now: number, x: number): boolean {
+    return this.tree.peeking(now, x);
   }
 
   /** Sizes and places what does not scroll with the room: whenever the camera is fitted again, or drawn back and in. */
@@ -434,9 +434,9 @@ function welcomeTexture(scene: Phaser.Scene, species: string): string | null {
   const t = tex.getContext();
   t.imageSmoothingQuality = 'high';
   const inset = 12;
-  t.globalAlpha = 0.5;
+  t.globalAlpha = 0.35;
   t.drawImage(small, inset, inset, tw - 2 * inset, th - 2 * inset);
-  t.globalAlpha = 0.6;
+  t.globalAlpha = 0.9;
   t.drawImage(shape, inset, inset, tw - 2 * inset, th - 2 * inset);
   // Its colour: palest in the middle.
   t.globalAlpha = 1;
@@ -455,7 +455,7 @@ function welcomeTexture(scene: Phaser.Scene, species: string): string | null {
     const y = next() * th;
     const r = 10 + next() * 26;
     const d = t.createRadialGradient(x, y, 0, x, y, r);
-    d.addColorStop(0, `rgba(0,0,0,${0.1 + next() * 0.28})`);
+    d.addColorStop(0, `rgba(0,0,0,${0.04 + next() * 0.12})`);
     d.addColorStop(1, 'rgba(0,0,0,0)');
     t.fillStyle = d;
     t.fillRect(x - r, y - r, 2 * r, 2 * r);
