@@ -2,7 +2,7 @@ import { describe, expect, it, vi } from 'vitest';
 import { CAUGHT_MS, HANDS, SHY, SHY_SHEET, ShyTree, gazeAt, treeKnows, treeMeets, type Watched } from './shyTree';
 
 const GATE = 2400;
-const owl = (o: Partial<Watched> = {}): Watched => ({ pos: { x: 2400, y: 1740 }, facing: 1, vy: 0, lookingBack: false, ...o });
+const owl = (o: Partial<Watched> = {}): Watched => ({ pos: { x: 2400, y: 1740 }, facing: 1, vy: 0, lookingBack: false, faceShown: true, ...o });
 const SMILE = 1;
 const OPEN = 3;
 /** When a tree lit at 0 first peeps. */
@@ -41,6 +41,14 @@ describe('the shy tree', () => {
     // Still coming nearer: it peeps all the same.
     tree.face(later + SHY.hidesMs, owl({ facing: -1, vy: -200 }), true);
     expect(tree.peeps(later + SHY.hidesMs)).toBe(true);
+  });
+
+  it('keeps its face hidden from an owl that can see only part of it, though its light still goes to look', () => {
+    const tree = shy(FIRST + 500);
+    const off = Array.from({ length: 200 }, (_, i) => tree.face(FIRST + 500 + i * 30, owl({ faceShown: false }), true));
+    expect(off.every((f) => f.eyes === SMILE)).toBe(true);
+    expect(tree.curious(FIRST + 6470)).toBe(true);
+    expect(tree.peeking(FIRST + 6470, 2400)).toBe(false);
   });
 
   it('is caught by a head turned right round, and only while it peeps', () => {

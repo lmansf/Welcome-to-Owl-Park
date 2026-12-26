@@ -84,6 +84,8 @@ export interface Watched {
   vy: number;
   /** Its head is turned right round to its back. */
   lookingBack: boolean;
+  /** The tree's whole face is on the owl's screen. Off its edge, even in part, the tree keeps its face hidden: never one eye alone. */
+  faceShown: boolean;
 }
 
 /** What the tree looks like now: the frame both eyes show, and where its left and right hands are. */
@@ -128,6 +130,12 @@ export class ShyTree {
     return this.mood === 'shy' && now >= this.hiddenTill;
   }
 
+  /** Hidden, but only because the owl has gone off to one side: its light is not so shy (strayLight.ts). */
+  private aside = false;
+  curious(now: number): boolean {
+    return this.peeps(now) || (this.mood === 'shy' && this.aside);
+  }
+
   /** How long ago it was caught (ms), or null when it is not being caught just now. */
   caughtFor(now: number): number | null {
     return this.mood === 'caught' ? now - this.at : null;
@@ -147,11 +155,13 @@ export class ShyTree {
       } else {
         const nearing = owl.vy < -60;
         // It is startled as the owl turns or starts toward it, not for as long as it comes: it cannot help looking.
+        if (!owl.faceShown) this.hiddenTill = Math.max(this.hiddenTill, now + SHY.firstMs / 2);
         if ((this.faced !== null && this.faced !== owl.facing) || (nearing && !this.nearing)) this.hiddenTill = Math.max(this.hiddenTill, now + SHY.hidesMs);
         this.nearing = nearing;
       }
     }
     this.faced = owl.facing;
+    this.aside = !owl.faceShown;
     if (this.mood === 'caught' && now - this.at >= CAUGHT_MS) this.become('friend', now);
     return this.drawn(now, now - this.at, owl);
   }
@@ -179,6 +189,7 @@ export class ShyTree {
         return { eyes: FRAME.smile, hands: both(HANDS.cheeks, 7 * Math.sin(now / 75)) };
       }
       case 'friend': {
+        if (!owl.faceShown) return { eyes: FRAME.smile, hands: both(HANDS.rest) };
         // An owl it knows is waved to as it lands; after that it looks fondly after it, and every so often laughs.
         if (this.knows && t < SHY.waveMs) {
           const [left] = both(HANDS.rest);

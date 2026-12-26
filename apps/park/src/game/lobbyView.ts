@@ -311,7 +311,7 @@ export class LobbyView {
     const lit = litAt(LOBBY3_EYES[0]!.pos.y + 300, this.since(now), calm);
     const step = this.seenAt ? Math.min(0.1, (now - this.seenAt) / 1000) : 1;
     this.seenAt = now;
-    const face = this.tree.face(now, { pos: owl.pos, facing: owl.facing(), vy, lookingBack: owl.lookingBack }, lit >= 1);
+    const face = this.tree.face(now, { pos: owl.pos, facing: owl.facing(), vy, lookingBack: owl.lookingBack, faceShown: this.faceShown() }, lit >= 1);
     for (const img of this.eyes) img.setFrame(`f${face.eyes}`).setAlpha(lit);
     const k = calm ? Math.min(1, step * 5) : Math.min(1, step * HAND.speed);
     this.hands.forEach(({ img, eye, out, at }, i) => {
@@ -324,8 +324,16 @@ export class LobbyView {
     this.showPool(now, owl.pos, lit, step);
     this.rollAcorn(now, owl.pos);
     if (!calm) this.showBreath(now, lit);
-    const mood: StrayMood = this.tree.mood === 'friend' ? 'friend' : this.tree.mood === 'caught' ? 'caught' : this.tree.peeps(now) ? 'peeping' : 'hidden';
+    const mood: StrayMood = this.tree.mood === 'friend' ? 'friend' : this.tree.mood === 'caught' ? 'caught' : this.tree.curious(now) ? 'peeping' : 'hidden';
     this.showPuddle(now, mood, owl.pos);
+  }
+
+  /** Both the tree's eyes are on the screen, whole. */
+  private faceShown(): boolean {
+    const cam = this.scene.cameras.main;
+    const half = { w: cam.width / cam.zoom / 2, h: cam.height / cam.zoom / 2 };
+    const mid = { x: cam.scrollX + cam.width / 2, y: cam.scrollY + cam.height / 2 };
+    return LOBBY3_EYES.every(({ pos }) => Math.abs(pos.x - mid.x) < half.w - 70 && pos.y - 60 > mid.y - half.h);
   }
 
   /** How long ago the tree was caught (ms), while it is being caught; null otherwise. */
@@ -374,10 +382,10 @@ export class LobbyView {
     const look = { tint: [0xfff0c4, 0xffdf9a], blendMode: Phaser.BlendModes.ADD, emitting: false };
     // Down the path to where the air rises, slowing; then up through it.
     const down = this.scene.add
-      .particles(0, 0, wisp, { ...look, lifespan: 2300, frequency: 210, speedY: { min: 150, max: 200 }, speedX: { min: -26, max: 26 }, scale: { start: 0.5, end: 1.15 }, rotate: { min: -14, max: 14 }, alpha: { values: [0, 0.6, 0.45, 0] }, emitZone: area(gate.x - 110, gate.y + 20, 220, 40) })
+      .particles(0, 0, wisp, { ...look, lifespan: 2300, frequency: 210, speedY: { min: 150, max: 200 }, speedX: { min: -26, max: 26 }, scale: { start: 0.5, end: 1.15 }, rotate: { min: -14, max: 14 }, alpha: { values: [0, 0.34, 0.26, 0] }, emitZone: area(gate.x - 110, gate.y + 20, 220, 40) })
       .setDepth(DEPTH.breath);
     const up = this.scene.add
-      .particles(0, 0, wisp, { ...look, lifespan: 2600, frequency: 260, speedY: { min: -170, max: -120 }, scale: { start: 1, end: 0.55 }, rotate: { min: -10, max: 10 }, alpha: { values: [0, 0.6, 0.4, 0] }, emitZone: area(air.x - 90, air.y - 10, 180, 60) })
+      .particles(0, 0, wisp, { ...look, lifespan: 2600, frequency: 260, speedY: { min: -170, max: -120 }, scale: { start: 1, end: 0.55 }, rotate: { min: -10, max: 10 }, alpha: { values: [0, 0.34, 0.24, 0] }, emitZone: area(air.x - 90, air.y - 10, 180, 60) })
       .setDepth(air.y + 40);
     this.breathOut = [down, up];
     const colours = [0xf2a63e, 0xfac454, 0xe27a2c, 0xec9436];
