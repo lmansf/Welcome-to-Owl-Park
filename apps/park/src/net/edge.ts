@@ -80,6 +80,9 @@ interface Pass {
 }
 
 /** The park says this screen's owl is on another screen now (OP-139). */
+/** How long one answer about the ribbon stands (OP-517): the home screen asks again every minute. */
+export const NOTICE_FRESH_MS = 30_000;
+
 class MovedError extends Error {
   constructor() {
     super('the owl is on another screen');
@@ -169,7 +172,22 @@ export class EdgeTransport implements ParkTransport {
   readonly line: LineLink = {
     join: async () => this.lineAnswer(await this.api('/api/line', { method: 'POST', body: JSON.stringify(this.entryToken ? { entry: this.entryToken } : {}) })),
     poll: async (n) => this.lineAnswer(await this.api(`/api/line?n=${encodeURIComponent(String(n))}`)),
-    notice: async () => {
+    notice: () => this.askNotice(),
+  };
+
+  /**
+   * The ribbon's words (OP-075), asked at most once every NOTICE_FRESH_MS (OP-517): asks that come while
+   * one is on its way share it, and asks soon after share its answer. The pen test saw a page ask about
+   * 40 times in its first second; however often the home screen comes up, the park hears one ask.
+   */
+  private noticeAsk: Promise<string | null> | null = null;
+  private noticeAt = Number.NEGATIVE_INFINITY;
+  private noticeWords: string | null = null;
+
+  private askNotice(): Promise<string | null> {
+    if (this.noticeAsk) return this.noticeAsk;
+    if (Date.now() - this.noticeAt < NOTICE_FRESH_MS) return Promise.resolve(this.noticeWords);
+    const ask = (async () => {
       try {
         const res = await fetch(`${this.base}/api/notice`, { cache: 'no-store' });
         const words = res.ok ? ((await res.json()) as { words?: unknown }).words : null;
@@ -177,8 +195,15 @@ export class EdgeTransport implements ParkTransport {
       } catch {
         return null;
       }
-    },
-  };
+    })().then((words) => {
+      this.noticeWords = words;
+      this.noticeAt = Date.now();
+      this.noticeAsk = null;
+      return words;
+    });
+    this.noticeAsk = ask;
+    return ask;
+  }
 
   /**
    * Whether the park is closed for setup (OP-233): asked with the browser's cache, which the Worker lets
