@@ -307,9 +307,18 @@ test.describe('travel from the map (OP-130)', () => {
     await there.focus();
     await page.keyboard.press('Enter');
     await expect(menu).toBeHidden();
-    await expect.poll(async () => (await state(page)).lead).toEqual({ place: 'circuit-1', room: 'circuit-1', next: 'circuit-1' });
-    await expect.poll(async () => (await state(page)).walking, { timeout: 10_000 }).toBe(true);
-    await expect.poll(async () => (await state(page)).trail?.glints ?? [], { timeout: 10_000 }).toEqual(['course-market']);
+    // Read together, from one look at the page: the owl is walking there and the glint is over the doorway it
+    // leads to. Read one after the other, a slow runner could find the owl already through that doorway, in
+    // the course, where there is no trail, by the time it looked for the glint (glints [] on CI).
+    await expect
+      .poll(
+        async () => {
+          const s = await state(page);
+          return { room: s.room, lead: s.lead, walking: s.walking, glints: s.trail?.glints ?? [] };
+        },
+        { timeout: 10_000 },
+      )
+      .toEqual({ room: 'm3-hall', lead: { place: 'circuit-1', room: 'circuit-1', next: 'circuit-1' }, walking: true, glints: ['course-market'] });
   });
 
   test('through the room server: the map stays with the owl, realm to realm, and a travel into the park without the gate is turned away', async ({ page }) => {
@@ -343,8 +352,22 @@ test.describe('travel from the map (OP-130)', () => {
     });
     const card = await mapCard(page, 'grove');
     await expect(card.locator('[data-travel]')).toHaveText('Travel here');
+    // The reason is a line for 3.5 s while the page leaves the room and draws the nest again; a busy runner
+    // can come round to look later than that, so the page keeps every line it shows from here on.
+    await page.evaluate(() => {
+      const w = window as unknown as { linesShown?: string[] };
+      const shown: string[] = [];
+      w.linesShown = shown;
+      const box = document.querySelector('[data-toasts]');
+      const ear = new MutationObserver((changes) => {
+        for (const c of changes) for (const n of c.addedNodes) shown.push(n.textContent ?? '');
+      });
+      if (box) ear.observe(box, { childList: true });
+    });
     await confirmTravel(card);
-    await expect(page.getByText('Enter the park through the gate first.')).toBeVisible({ timeout: 20_000 });
+    await expect
+      .poll(() => page.evaluate(() => (window as unknown as { linesShown?: string[] }).linesShown ?? []), { timeout: 20_000 })
+      .toContain('Enter the park through the gate first.');
     await inRoom(page, home);
     await expect.poll(async () => (await state(page)).travel.gate).toBe(false);
   });

@@ -342,6 +342,15 @@ export async function enterAsGuest(page: Page): Promise<void> {
   await expect(ask).toBeHidden();
 }
 
+/**
+ * How long a test gives the owl to come through the lobby's turnstiles into the hub. The turnstiles' pause
+ * (1.4 s with a ticket card up, then the room's fade) runs on the game's clock, and Phaser counts each of a
+ * page's first 120 frames, and any very slow frame, as at most a sixtieth or a fifth of a second. A CI
+ * runner drawing a live park with software WebGL makes a few frames a second, so that pause can take more
+ * than twenty seconds of real time there; on a player's device it is the 1.4 s it says.
+ */
+export const THROUGH_GATE_MS = 45_000;
+
 export async function walkToDoor(page: Page, doorId: string): Promise<void> {
   const s = await state(page);
   const door = s.doors.find((d) => d.id === doorId);

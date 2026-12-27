@@ -1285,8 +1285,10 @@ export class RoomScene extends Phaser.Scene {
         if (r && this.desk === desk) desk.show(r.month, r.shares);
       });
     }
-    // Seen from above, tall art an owl can stand behind goes see-through while the visitor's own owl is behind it (OP-346).
-    this.seeThrough = this.sideView() ? null : new SeeThrough(this, this.pieces.standing ?? []);
+    // Seen from above, tall art an owl can stand behind goes see-through while the visitor's own owl is behind it (OP-346),
+    // and so does a log or stump an owl walks up against from behind (OP-497).
+    const solidPerches = new Set((room.perches ?? []).filter((p) => p.solid).map((p) => p.id));
+    this.seeThrough = this.sideView() ? null : new SeeThrough(this, this.pieces.standing ?? [], solidPerches);
     this.setRealms(this.transport.kind === 'edge' ? this.realms : { open: [...GATED_ROOMS], portal: true, night: null });
     this.arcade = arcadeFor(room, {
       scene: this,
@@ -2176,7 +2178,7 @@ export class RoomScene extends Phaser.Scene {
     const owlAt = `${Math.round(this.me.pos.x / 20)},${Math.round(this.me.pos.y / 20)},${goal ? `${Math.round(goal.x)},${Math.round(goal.y)}` : '-'}`;
     const signSeen = this.signFocused && this.doorSigns?.onScreen(this.signFocused) ? 1 : 0;
     const namedSeen = [...this.firstNamed].map((id) => (this.doorSigns?.onScreen(id) ? 1 : 0)).join('');
-    const keepOut = this.hintsKeepOut(v);
+    const keepOut = [...this.hintsKeepOut(v), ...this.owlKeepOut(v)];
     const keptKey = keepOut.map((r) => `${Math.round(r.left)},${Math.round(r.top)},${Math.round(r.right)},${Math.round(r.bottom)}`).join(';');
     const at = `${v.x},${v.y},${v.width},${v.height},${window.innerWidth},${window.innerHeight},${owlAt},${signSeen},${namedSeen},${keptKey}`;
     if (at === this.hintsFor.at && this.room.doors === this.hintsFor.doors) return;
@@ -5395,11 +5397,6 @@ export class RoomScene extends Phaser.Scene {
     for (const { t, img } of this.parallax) this.placeParallax(t, img);
   }
 
-  /**
-   * The visitor's own owl as drawn now (room px): from its feet, up in the air as it flies, to the top
-   * of its head or hat, and as wide as its body or two thirds of its height, whichever is more. Null
-   * before it has one. What a course's tips keep off (OP-512).
-   */
   /** The visitor's own owl on the screen (CSS px from the window's top left), as drawn now; null before it has one. */
   private ownOwlOnScreen(): { left: number; right: number; top: number; bottom: number } | null {
     const owl = this.ownOwlBox();
@@ -5410,6 +5407,25 @@ export class RoomScene extends Phaser.Scene {
     return { left: (owl.left - v.x) * sx, top: (owl.top - v.y) * sy, right: (owl.right - v.x) * sx, bottom: (owl.bottom - v.y) * sy };
   }
 
+  /**
+   * The visitor's own owl on the screen (CSS px), for the chips to keep off (OP-527): on an upright
+   * phone the arcade's chip at the Great Hollow's top edge lay over the owl arriving at the knothole.
+   * Rounded to 8 px so the chips are not laid again for every pixel the owl moves.
+   */
+  private owlKeepOut(v: Phaser.Geom.Rectangle): ScreenRect[] {
+    const owl = this.ownOwlBox();
+    if (!owl || !(v.width > 0 && v.height > 0)) return [];
+    const sx = window.innerWidth / v.width;
+    const sy = window.innerHeight / v.height;
+    const snap = (n: number) => Math.round(n / 8) * 8;
+    return [{ left: snap((owl.left - v.x) * sx), top: snap((owl.top - v.y) * sy), right: snap((owl.right - v.x) * sx), bottom: snap((owl.bottom - v.y) * sy) }];
+  }
+
+  /**
+   * The visitor's own owl as drawn now (room px): from its feet, up in the air as it flies, to the top
+   * of its head or hat, and as wide as its body or two thirds of its height, whichever is more. Null
+   * before it has one. What a course's tips keep off (OP-512).
+   */
   private ownOwlBox(): Box | null {
     if (!this.me) return null;
     const feet = this.me.y - this.me.flightHeight();

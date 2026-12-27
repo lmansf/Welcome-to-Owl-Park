@@ -1,6 +1,6 @@
 import type { APIRequestContext, Browser, Page } from '@playwright/test';
 import { expect, test } from './fixtures';
-import { GATE_ASK, GATE_ASK_LINE, enterAsGuest, E2E_ADMIN_KEY, STORE_CARD, state, walkAndStop, walkToDoor } from './helpers';
+import { GATE_ASK, GATE_ASK_LINE, enterAsGuest, E2E_ADMIN_KEY, STORE_CARD, state, walkAndStop, walkToDoor, THROUGH_GATE_MS } from './helpers';
 
 /**
  * A ticket's status shows only at the turnstiles (OP-180, in place of OP-172's card on the plaza),
@@ -69,7 +69,7 @@ test.describe('ticket status only at the turnstiles (OP-180)', () => {
     await expect(a.locator(STORE_CARD)).toBeHidden();
     await expect(raisedCard(a)).toHaveCount(0);
     await enterAsGuest(a);
-    await expect.poll(async () => (await state(a)).room, { timeout: 20_000 }).toBe('hub');
+    await expect.poll(async () => (await state(a)).room, { timeout: THROUGH_GATE_MS }).toBe('hub');
     await expect.poll(async () => (await state(a)).spectator, { timeout: 15_000 }).toBe(true);
     // Out again onto the plaza: nothing of the ticket stays up.
     await walkToDoor(a, 'to-lobby');
