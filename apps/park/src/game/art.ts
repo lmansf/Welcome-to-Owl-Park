@@ -723,6 +723,8 @@ export const ART: Record<string, ArtSpec> = {
   ...Object.fromEntries(LOBBY3_GROUND.map((t) => [t.key, { w: ROOM_W, h: ROOM_H, kind: 'room' as const }])),
   [LOBBY3_LAYERS.far]: { w: 1600, h: 900, kind: 'layer' },
   [LOBBY3_LAYERS.near]: { w: 1600, h: 900, kind: 'layer' },
+  [LOBBY3_LAYERS.front]: { w: 1000, h: 170, kind: 'layer' },
+  [LOBBY3_LAYERS.blush]: { w: 900, h: 352, kind: 'layer' },
   [LOBBY3_LAYERS.dark]: { w: LOBBY3_DARK.w, h: LOBBY3_DARK.h, kind: 'layer' },
   ...Object.fromEntries(LOBBY3_VIEWS.map((v) => [v.key, { w: v.rect.w + 2 * LOBBY3_VIEW_MARGIN, h: v.rect.h + 2 * LOBBY3_VIEW_MARGIN, kind: 'layer' as const }])),
   ...Object.fromEntries(LOBBY3_EYES.map((e) => [e.key, { w: LOBBY3_EYE_FRAME * SHY_SHEET.cols, h: LOBBY3_EYE_FRAME * SHY_SHEET.rows, kind: 'layer' as const }])),

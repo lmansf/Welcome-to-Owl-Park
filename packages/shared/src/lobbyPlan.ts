@@ -10,7 +10,9 @@
  * lands in. Windows grown into the roots look out on other places (scenery, not doors). The notice
  * board (a slab of bark, notes pinned as leaves) and the park map (carved in the trunk) are beside the
  * path. West is the pool an owl sees itself in; east a fallen log to wait on with the leaves blown up
- * past it, and by the way out a nest where things that were dropped get kept.
+ * past it, and by the way out a nest where things that were dropped get kept. In the two corners at the
+ * room's foot, off the floor, are the tree's oldest lamp flower, long since gone to seed and big enough to
+ * sleep in (west), and an acorn's cup as big as a table with the seeds of the next ones in it (east).
  *
  * Kept apart from the room's definition (rooms/newLobby.ts) so the leaf pile (interactables.ts) and the
  * free rooms (wayout.ts) can name its places without importing the rooms.
@@ -122,10 +124,13 @@ export const LOBBY3_GROUND: readonly RoomTile[] = [0, 1, 2].flatMap((row) => [0,
 /**
  * What the lobby's painting is drawn in besides its ground (lobbyView.ts in the park): the forest far
  * behind the trunks, the ferns close to the eye, and the ground round the path with the tree's light
- * still off, laid over the lit ground at `LOBBY3_DARK` until the light comes on.
+ * still off, laid over the lit ground at `LOBBY3_DARK` until the light comes on; and, laid by lobbyShade.ts,
+ * the grass and ferns along the room's foot, nearer than any owl, and the rose light under the tree's bark when it blushes.
  */
-export const LOBBY3_LAYERS = { far: lobbyArt('far'), near: lobbyArt('near'), dark: lobbyArt('dark') } as const;
+export const LOBBY3_LAYERS = { far: lobbyArt('far'), near: lobbyArt('near'), dark: lobbyArt('dark'), front: lobbyArt('front'), blush: lobbyArt('blush') } as const;
 export const LOBBY3_DARK: Rect = { x: 1500, y: 150, w: 1800, h: 1800 };
+export const LOBBY3_FOOT_LEAVES: Rect = { x: 1400, y: 2370, w: 2000, h: 340 };
+export const LOBBY3_BLUSH: Rect = { x: 600, y: 0, w: 3600, h: 1410 };
 
 /**
  * The windows' views: each a picture of its own behind its opening in the ground (`x`, `y`, `w`, `h`, room px),
@@ -154,7 +159,7 @@ export const LOBBY3_SMILE: { key: string; pos: Vec2; w: number; h: number } = { 
 export const LOBBY3_POOL: { key: string; pos: Vec2; w: number; h: number } = { key: lobbyArt('pool-tells'), pos: { x: 900, y: 1490 }, w: 720, h: 330 };
 
 /** The one acorn that rolls, out of the row set along the log: where it lies, how big it is, and how far to either side it may roll. */
-export const LOBBY3_ACORN: { key: string; pos: Vec2; size: number; reach: number } = { key: lobbyArt('acorn'), pos: { x: 3040, y: 1821 }, size: 50, reach: 190 };
+export const LOBBY3_ACORN: { key: string; pos: Vec2; size: number; reach: number } = { key: lobbyArt('acorn'), pos: { x: 3165, y: 1884 }, size: 36, reach: 190 };
 
 const at = (id: string, x: number, y: number, w: number, h: number, lay: LobbyPieceLay = 'stands', cutOut?: { foot: number }): LobbyPiece => ({ id, rect: { x, y, w, h }, lay, ...(cutOut ? { cutOut } : {}) });
 
@@ -169,18 +174,18 @@ export const LOBBY3_PIECES: readonly LobbyPiece[] = [
   at('eye-4', 3780, 870, 370, 330),
   // By the path: the notice board (quests) on the trunk's foot, and the park map carved in the trunk past it.
   at('notice-board', 2840, 500, 260, 430),
-  at('park-map', 3120, 320, 420, 470),
+  at('park-map', 3130, 350, 350, 440),
   // The light of the rising air, on the path between the arrival and the gate.
   at('rising-air', 2200, 820, 400, 400, 'flat'),
   // The ring of woven roots every owl lands in.
   at('arrival', 2050, 1480, 700, 420, 'flat'),
   // The pool under the west roots, where an owl sees itself and changes its look.
   at('mirror', 450, 1340, 880, 360),
-  // A few steps east: a fallen log to wait on, acorns set out along it, and the leaves blown up past it.
-  at('benches', 2860, 1550, 565, 370, 'stands', { foot: 235 }),
-  at('leaves', 3430, 1430, 700, 490, 'flat', { foot: 490 }),
+  // A few steps east: a fallen log to wait on (an owl's seat, no higher than its middle), acorns set out along it, and the leaves blown up past it.
+  at('benches', 2880, 1660, 520, 230, 'stands', { foot: 133 }),
+  at('leaves', 3440, 1520, 640, 330, 'flat', { foot: 330 }),
   // By the way out: a nest where what other owls dropped is kept for them.
-  at('crate', 1740, 2330, 370, 330, 'stands', { foot: 270 }),
+  at('crate', 1810, 2440, 279, 259, 'stands', { foot: 172 }),
   // The path runs on out of the clearing, bottom centre.
   at('way-out', 2200, 2580, 400, 120, 'flat'),
 ];
@@ -196,4 +201,4 @@ export function lobbyPiece(id: string): LobbyPiece {
 export const lobbyFoot = (r: Rect): Vec2 => ({ x: r.x + r.w / 2, y: r.y + r.h });
 
 /** The hop-in leaf pile, in the middle of the leaves (interactables.ts). */
-export const LOBBY3_LEAVES: Vec2 = { x: 3770, y: 1660 };
+export const LOBBY3_LEAVES: Vec2 = { x: 3750, y: 1690 };

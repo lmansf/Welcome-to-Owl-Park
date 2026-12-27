@@ -1,0 +1,198 @@
+/**
+ * The new lobby's one light (`m3-lobby`, lobbyView.ts): what falls on everything in the room alike,
+ * owls too, so it all looks like one painting.
+ *
+ * - A shade, multiplied: the light is the tree's gate's, and away from it the room grows cooler and darker, into its corners.
+ * - A glow, added: warm haze out of the gate, the pool's own light on what is round it, and the two small lights at the
+ *   foot of the room (the old lamp flower gone to seed, and the acorn cup with the seeds of new ones in it).
+ * - A few shafts of the gate's light in the haze, slowly drifting (none in calm motion).
+ * - The grass and ferns along the foot of the room, nearer than any owl: one walking there goes behind them.
+ * - The tree's blush: a rose light under its bark, climbing its roots from the ground up (setBlush).
+ *
+ * The shade and the glow are two small pictures stretched over the room, drawn here, so nothing is loaded for them.
+ */
+import Phaser from 'phaser';
+import { LOBBY3_BLUSH, LOBBY3_FOOT_LEAVES, LOBBY3_H, LOBBY3_LAYERS, LOBBY3_W } from '@owl-park/shared';
+import type { Rgb } from './lobbyLight';
+
+/** A soft ellipse of light or shade: its middle and reach (room px), and its colour from the middle (0) out (1). */
+export interface Pool {
+  x: number;
+  y: number;
+  rx: number;
+  ry: number;
+  stops: ReadonlyArray<readonly [number, Rgb]>;
+}
+
+/** What the room is multiplied by: nothing at the gate and the path, a cool dark at the corners. */
+export const SHADE: readonly Pool[] = [
+  { x: 2400, y: 1050, rx: 3000, ry: 2100, stops: [[0, [255, 255, 255]], [0.36, [248, 251, 255]], [0.6, [186, 206, 228]], [0.82, [116, 146, 182]], [1, [74, 100, 140]]] },
+];
+/** What is added over it: the gate, the pool, the old lamp flower and the seeds in the cup. */
+export const GLOW: readonly Pool[] = [
+  { x: 2400, y: 470, rx: 1700, ry: 1500, stops: [[0, [84, 58, 24]], [0.22, [46, 31, 13]], [0.55, [10, 8, 4]], [1, [0, 0, 0]]] },
+  { x: 880, y: 1500, rx: 950, ry: 620, stops: [[0, [8, 44, 46]], [0.5, [3, 18, 20]], [1, [0, 0, 0]]] },
+  { x: 825, y: 2270, rx: 380, ry: 260, stops: [[0, [52, 30, 8]], [0.4, [18, 10, 3]], [1, [0, 0, 0]]] },
+  { x: 4090, y: 2235, rx: 380, ry: 230, stops: [[0, [48, 30, 10]], [0.4, [16, 10, 3]], [1, [0, 0, 0]]] },
+];
+
+/** The size the two pictures are drawn at, before they are stretched over the room. */
+const DRAWN = { w: 480, h: 270 } as const;
+/** Under the ferns close to the eye and what hangs in the air, over every owl. The blush lies on the ground, under them all. */
+const DEPTH = { blush: -0.86, shade: LOBBY3_H + 50, glow: LOBBY3_H + 51, shaft: LOBBY3_H + 52, front: LOBBY3_H + 70 } as const;
+/** How much of the glow there is before the tree's light has come on. */
+const UNLIT = 0.2;
+/** The shafts: each its turn from straight down (radians), how wide it is, how strong, and how long one drift takes (ms). */
+const SHAFTS = [
+  { turn: 0.42, wide: 420, alpha: 0.1, ms: 23000 },
+  { turn: -0.36, wide: 520, alpha: 0.08, ms: 29000 },
+  { turn: 0.05, wide: 640, alpha: 0.07, ms: 37000 },
+] as const;
+const SHAFT = { x: 2400, y: 430, long: 1750 } as const;
+/** The blush is drawn in this many strips, each with its own strength, so it climbs with a soft front. */
+const BLUSH_STRIPS = 11;
+
+/** The colour of a pool a share `t` of the way out from its middle. */
+export function poolAt(pool: Pool, t: number): Rgb {
+  const s = pool.stops;
+  if (t <= s[0]![0]) return s[0]![1];
+  for (let i = 1; i < s.length; i++) {
+    const [b, to] = s[i]!;
+    if (t > b) continue;
+    const [a, from] = s[i - 1]!;
+    const k = (t - a) / (b - a);
+    return from.map((c, j) => c + (to[j]! - c) * k) as unknown as Rgb;
+  }
+  return s[s.length - 1]![1];
+}
+
+/** What falls on a spot of the room (room px): what it is multiplied by (0 to 1 a channel), and what is added to it (0 to 255). */
+export function fallsOn(x: number, y: number): { shade: Rgb; glow: Rgb } {
+  const out = (p: Pool) => poolAt(p, Math.hypot((x - p.x) / p.rx, (y - p.y) / p.ry));
+  const shade = [1, 1, 1];
+  for (const p of SHADE) out(p).forEach((c, i) => (shade[i]! *= c / 255));
+  const glow = [0, 0, 0];
+  for (const p of GLOW) out(p).forEach((c, i) => (glow[i] = 255 - ((255 - glow[i]!) * (255 - c)) / 255));
+  return { shade: shade as unknown as Rgb, glow: glow as unknown as Rgb };
+}
+
+/** How strong the blush is (0 to 1) at a height of the tree, a share `up` of the way from its foot to its top, once it has come `k` of the way. */
+export function blushAt(up: number, k: number): number {
+  const soft = 0.35;
+  const front = Math.max(0, Math.min(1, k)) * (1 + soft);
+  const t = Math.max(0, Math.min(1, (front - up) / soft));
+  return t * t * (3 - 2 * t);
+}
+
+const css = (c: Rgb) => `rgb(${c.map((v) => Math.round(v)).join(',')})`;
+
+/** The pools drawn over one another in one small picture of the whole room. */
+function draw(scene: Phaser.Scene, key: string, pools: readonly Pool[], ground: string, over: GlobalCompositeOperation): string {
+  if (scene.textures.exists(key)) return key;
+  const c = document.createElement('canvas');
+  c.width = DRAWN.w;
+  c.height = DRAWN.h;
+  const g = c.getContext('2d')!;
+  g.fillStyle = ground;
+  g.fillRect(0, 0, DRAWN.w, DRAWN.h);
+  g.globalCompositeOperation = over;
+  const k = { x: DRAWN.w / LOBBY3_W, y: DRAWN.h / LOBBY3_H };
+  for (const p of pools) {
+    g.save();
+    g.translate(p.x * k.x, p.y * k.y);
+    g.scale(p.rx * k.x, p.ry * k.y);
+    const f = g.createRadialGradient(0, 0, 0, 0, 0, 1);
+    for (const [t, colour] of p.stops) f.addColorStop(t, css(colour));
+    g.fillStyle = f;
+    // Past its reach it keeps its last colour, all the way over the picture.
+    g.fillRect(-20, -20, 40, 40);
+    g.restore();
+  }
+  scene.textures.addCanvas(key, c);
+  return key;
+}
+
+/** One shaft of light: soft at its sides, gone at its far end. */
+function shaftTexture(scene: Phaser.Scene): string {
+  const key = 'lobby-shaft';
+  if (scene.textures.exists(key)) return key;
+  const c = document.createElement('canvas');
+  c.width = 64;
+  c.height = 256;
+  const g = c.getContext('2d')!;
+  const along = g.createLinearGradient(0, 0, 0, 256);
+  along.addColorStop(0, 'rgba(255, 222, 150, 0)');
+  along.addColorStop(0.12, 'rgba(255, 222, 150, 1)');
+  along.addColorStop(1, 'rgba(255, 206, 130, 0)');
+  g.fillStyle = along;
+  g.fillRect(0, 0, 64, 256);
+  g.globalCompositeOperation = 'destination-in';
+  const across = g.createLinearGradient(0, 0, 64, 0);
+  for (const [t, a] of [[0, 0], [0.3, 0.55], [0.5, 1], [0.7, 0.55], [1, 0]] as const) across.addColorStop(t, `rgba(0, 0, 0, ${a})`);
+  g.fillStyle = across;
+  g.fillRect(0, 0, 64, 256);
+  scene.textures.addCanvas(key, c);
+  return key;
+}
+
+export class LobbyShade {
+  private readonly glow: Phaser.GameObjects.Image;
+  private readonly shafts: Array<{ img: Phaser.GameObjects.Image; turn: number; alpha: number; ms: number }> = [];
+  private readonly blush: Array<{ img: Phaser.GameObjects.Image; up: number }> = [];
+  private lit = 0;
+  private blushed = 0;
+
+  constructor(
+    private readonly scene: Phaser.Scene,
+    private readonly opts: { calm: () => boolean },
+  ) {
+    const over = (key: string, blend: Phaser.BlendModes, depth: number) => scene.add.image(0, 0, key).setOrigin(0).setDisplaySize(LOBBY3_W, LOBBY3_H).setBlendMode(blend).setDepth(depth);
+    over(draw(scene, 'lobby-shade', SHADE, '#ffffff', 'multiply'), Phaser.BlendModes.MULTIPLY, DEPTH.shade);
+    this.glow = over(draw(scene, 'lobby-glow', GLOW, '#000000', 'screen'), Phaser.BlendModes.SCREEN, DEPTH.glow).setAlpha(UNLIT);
+    if (!opts.calm()) {
+      for (const { turn, wide, alpha, ms } of SHAFTS) {
+        const img = scene.add.image(SHAFT.x, SHAFT.y, shaftTexture(scene)).setOrigin(0.5, 0).setDisplaySize(wide, SHAFT.long).setRotation(turn).setBlendMode(Phaser.BlendModes.ADD).setDepth(DEPTH.shaft).setAlpha(0);
+        this.shafts.push({ img, turn, alpha, ms });
+      }
+    }
+    if (scene.textures.exists(LOBBY3_LAYERS.front)) {
+      const { x, y, w, h } = LOBBY3_FOOT_LEAVES;
+      scene.add.image(x, y, LOBBY3_LAYERS.front).setOrigin(0).setDisplaySize(w, h).setDepth(DEPTH.front);
+    }
+    if (scene.textures.exists(LOBBY3_LAYERS.blush)) {
+      const { x, y, w, h } = LOBBY3_BLUSH;
+      for (let i = 0; i < BLUSH_STRIPS; i++) {
+        const img = scene.add.image(x, y, LOBBY3_LAYERS.blush).setOrigin(0).setDisplaySize(w, h).setBlendMode(Phaser.BlendModes.ADD).setDepth(DEPTH.blush).setVisible(false);
+        const { width, height } = img.frame;
+        const from = Math.round((i * height) / BLUSH_STRIPS);
+        img.setCrop(0, from, width, Math.round(((i + 1) * height) / BLUSH_STRIPS) - from);
+        this.blush.push({ img, up: 1 - (i + 0.5) / BLUSH_STRIPS });
+      }
+    }
+  }
+
+  /** How far the tree's light has come on (0 to 1): the glow and its shafts come with it. */
+  setLit(k: number): void {
+    if (k === this.lit) return;
+    this.lit = k;
+    this.glow.setAlpha(UNLIT + (1 - UNLIT) * k);
+  }
+
+  /** How far the tree has blushed (0 to 1): from the foot of its roots up. */
+  setBlush(k: number): void {
+    if (k === this.blushed) return;
+    this.blushed = k;
+    for (const { img, up } of this.blush) {
+      const a = blushAt(up, k);
+      img.setVisible(a > 0.004).setAlpha(a);
+    }
+  }
+
+  /** One frame: the shafts lean to and fro, each at its own slow pace. */
+  tick(now: number): void {
+    for (const { img, turn, alpha, ms } of this.shafts) {
+      const t = (now / ms) * Math.PI * 2;
+      img.setRotation(turn + 0.05 * Math.sin(t)).setAlpha(this.opts.calm() ? 0 : this.lit * alpha * (0.7 + 0.3 * Math.sin(t * 1.7 + turn * 9)));
+    }
+  }
+}
