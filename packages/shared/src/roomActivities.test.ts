@@ -28,6 +28,12 @@ describe('the lantern beam in a room', () => {
     expect(new Activities(roomOf('grove', { a: under(0) }), () => now).light('a')).toEqual({ ok: false, reason: 'far' });
   });
 
+  it("a page's own host burns its lanterns as long as it was set to; the room server's default is LANTERN_BURN_MS", () => {
+    const acts = new Activities(roomOf('hub', { a: under(0) }), () => T0, Math.random, 60_000);
+    expect(acts.light('a')).toMatchObject({ ok: true, id: 'lantern-1' });
+    expect(acts.lanternState().lit['lantern-1']).toBe(T0 + 60_000);
+  });
+
   it('two owls light the whole beam together and both are named for the pay', () => {
     const pos: Record<string, Vec2> = { a: under(0), b: under(6) };
     let now = T0;
