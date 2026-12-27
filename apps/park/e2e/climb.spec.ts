@@ -178,7 +178,7 @@ test.describe('the stained-glass climb through the room server', () => {
     expect(JSON.stringify(body)).not.toMatch(/"cid"/);
     await page.locator('.climb [data-stop]').click();
     await expect(page.locator('.climb-layer')).toBeHidden();
-    // The portal switched off: Climb shows the approved phrase and opens nothing. (The room server may
+    // The portal switched off: Climb shows the approved phrase, says the climb is closed, and opens nothing. (The room server may
     // have placed the owl afresh when the socket came back, so it walks to the portal again first.)
     await realms(request, { open: [], portal: false, night: 'easy' });
     await toPortal(page);
@@ -187,8 +187,10 @@ test.describe('the stained-glass climb through the room server', () => {
     await expect
       .poll(() => page.evaluate(() => (window.owlPark.game.scene.getScene('room') as unknown as { realms: { portal: boolean } }).realms.portal), { timeout: 10_000 })
       .toBe(false);
+    // Its button and its answer say in plain words that the climb is closed (OP-522).
+    await expect(actionButton(page, 'portal')).toContainText('closed for now');
     await actionButton(page, 'portal').click();
-    await expect(page.locator('[data-toasts]')).toContainText('Pardon Our Feathers');
+    await expect(page.locator('[data-toasts]')).toContainText('Pardon Our Feathers: the climb is closed for now.');
     await expect(page.locator('.climb-layer')).toBeHidden();
   });
 
