@@ -11,6 +11,7 @@
  *   showing softly through its petals. The rest are shut, a feather tied to each, and glimmer in turn. As the visitor's owl comes
  *   down one is still lit, and only then shuts: somebody has just gone, and a feather comes down after them. The visitor's own is held out behind its back by a sprig of the tree's own root (shyLamp.ts, sprig.ts, sprigView.ts), and hangs over the gate once given.
  * - Where the visitor's light hides once it is caught, and the small gold one of every day after (hideSpots.ts, hideView.ts), which flies up into a shut lantern once it is found and stays lit there.
+ * - The bark where an owl looks (lobbyGaze.ts, lobbyGazeView.ts): it blushes there, and the lanterns by it hide under their leaves.
  * - The views in the windows, each a little way behind its opening, so they slide as an owl walks past.
  * - The pool shows the gate's gold and the lamps' colours broken by its ripples, and, as an owl comes near, that owl
  *   in a crown of flowers.
@@ -27,6 +28,8 @@ import { FAR_RATE, GroundColours, NEAR_RATE, allLit, farSize, fernBack, fernHalf
 import { hexOf, onCanvas, tintedTexture } from './canvasTint';
 import { LampBell, cropAt, lampImage, petalsTexture, ready as lampsReady } from './lampBell';
 import { LobbyMist } from './lobbyMist';
+import { DUCKS, TreeGaze } from './lobbyGaze';
+import { GazeView } from './lobbyGazeView';
 import { LampRow, OFFSETS, glowOf, haloShare, type LampAt } from './lampRow';
 import { DaySurprise, bloomKept, dayOf, dayPlace, finds, givesAway, goldPlaces, hideFlag, keepFind, type DayFrame, type DayPlace } from './hideSpots';
 import { DAY_GOLD, HideView } from './hideView';
@@ -158,6 +161,9 @@ const LANDMARKS = [
   // And what each window looks out on.
   ...LOBBY3_VIEWS.map((v) => v.rect),
 ];
+/** All of it, on the screen in whole or in part: no leaf close to the eye lies over any of it. */
+const NEVER_COVERED = [...LOBBY3_USED, ...LANDMARKS];
+
 export class LobbyView {
   private readonly far: Phaser.GameObjects.Image | null;
   private readonly ferns: Array<{ img: Phaser.GameObjects.Image; side: 1 | -1; end: 1 | -1 }> = [];
@@ -227,6 +233,10 @@ export class LobbyView {
   private last: { at: number; x: number; y: number; vx: number; vy: number } | null = null;
   private lastX = 0;
   private readonly mist: LobbyMist;
+  /** Which of the bark the owls look at, and what is drawn of it; and how far the tree blushes all over for the visitor's own light. */
+  private readonly gaze = new TreeGaze();
+  private readonly gazed: GazeView;
+  private blushing = 0;
   /** The visitor's own lamp has opened, and its owl has looked up at it. */
   private admired = false;
   private lastFeather: Phaser.GameObjects.Image | null = null;
@@ -321,6 +331,7 @@ export class LobbyView {
     this.lit = LOBBY3_GROUND.flatMap((t) => cells(t.key, { x: t.x, y: t.y, w: ROOM_W, h: ROOM_H }));
     this.unlit = this.wasOn ? [] : cells(LOBBY3_LAYERS.dark, LOBBY3_DARK);
     this.mist = new LobbyMist(scene, DEPTH.near + 1);
+    this.gazed = new GazeView(scene);
     this.drift();
     this.breathe();
     if (has(LOBBY3_LAMP_SHEET.key)) this.hangLamps();
@@ -578,7 +589,8 @@ export class LobbyView {
       if (!this.opts.calm()) this.hides.burst(x, 1610, this.leafTexture());
       this.scene.time.delayedCall(1600, () => me?.glanceAt?.(null));
     }
-    if (e === 'pop') me?.glanceAt?.(x);
+    // Not while it looks at the tree: that is blushing where its eyes are, and the light comes up behind its back.
+    if (e === 'pop' && !(me && this.gaze.looks(me.id, Date.now()))) me?.glanceAt?.(x);
     if (e === 'duck') me?.glanceAt?.(null);
     if (e === 'caught') {
       treeMeets(store());
@@ -792,6 +804,7 @@ export class LobbyView {
   /** The tree's blush, and the blossoms that open in its wake; they stay. */
   private showBlush(f: LampFrame, step: number): void {
     this.shade?.setBlush(f.blush);
+    this.blushing = f.blush;
     // The gate goes down for the lamp as slowly as a breath let out.
     this.home += (Math.max(0, Math.min(1, f.own)) - this.home) * Math.min(1, step * 1.1);
     this.shade?.setHome?.(this.home < 0.004 ? 0 : this.home > 0.996 ? 1 : this.home);
@@ -874,6 +887,7 @@ export class LobbyView {
   /** One frame of the lamps on the tree: one lit for every other owl in the room (`others`), the rest buds. */
   lamps(now: number, others: readonly LampOwl[]): void {
     this.others = others;
+    this.minds(now, others);
     if (this.bells.length === 0) return;
     const calm = this.opts.calm();
     const since = this.since(now);
@@ -908,13 +922,16 @@ export class LobbyView {
       b.owl = o?.id ?? null;
       const last = !o && b.open < lastOpen && i === LAST.place;
       const tilt = LOBBY3_LAMPS[i]!.tilt;
+      const shy = this.shies(i, now, b.open > 0.1, calm);
       b.bell.set({
         open: last ? lastOpen : b.open,
         colour: o ? this.colourOf(o.look) : last ? LAST.colour : DAY_GOLD,
         species: o ? speciesOf(o.look).id : last ? LAST.species : null,
         light: 1,
         share,
-        turn: tilt + sway(i) * (o ? 1 : 0.7),
+        turn: tilt + sway(i) * (o ? 1 : 0.7) * (1 - 0.7 * shy.duck) + shy.shake,
+        duck: last ? 0 : shy.duck,
+        away: shy.away,
         hop: o ? this.hopOf(o, now) : 0,
         alpha: last ? 1 : 0.35 + 0.65 * lit,
         ember: calm ? 0.45 * lit : lit * Math.max(this.fedAt(i, now), 0.22 + 0.5 * Math.max(0, Math.sin(now / 1100 - i * 0.74)) ** 6),
@@ -941,6 +958,27 @@ export class LobbyView {
       }
       b.bell.set({ open: b.open, colour: o ? this.colourOf(o.look) : GOLD, species: o ? speciesOf(o.look).id : null, light: 0.8, share, turn: sway(b.at.place + b.at.beside), hop: 0, alpha: Math.min(1, b.open * 4) });
     }
+  }
+
+  /** The bark blushes where it is looked at, and all of it once every owl in the room looks: then its blossoms burst open. */
+  private minds(now: number, others: readonly LampOwl[]): void {
+    const me = this.me;
+    if (!this.hasLanded) return;
+    const owls = [...(me ? [me] : []), ...others].map((o) => ({ id: o.id, pos: o.pos, facing: o.facing?.() ?? 1, lookingBack: o.lookingBack ?? false, mine: o === me }));
+    this.gaze.tick(now, owls, this.since(now));
+    if (this.gaze.bursts(now)) {
+      this.bloomed = 1;
+      this.shakeLeaves();
+    }
+    this.gazed.show(now, this.gaze.heat, 1 - 0.8 * Math.max(0, Math.min(1, this.blushing)));
+  }
+
+  /** How far a lantern has drawn itself up, and which way it turns; one that is lit for an owl never hides all of it. In calm motion they hang still. */
+  private shies(i: number, now: number, lit: boolean, calm: boolean): { duck: number; away: number; shake: number } {
+    if (calm) return { duck: 0, away: 0, shake: 0 };
+    const duck = this.gaze.duck(i) * (lit ? DUCKS.lit : 1);
+    const held = this.gaze.heldFor(i, now);
+    return { duck, away: this.gaze.away(i), shake: held > 0 && held < 1800 ? 1.7 * (1 - held / 1800) * Math.sin(now / 34 + i) : 0 };
   }
 
   /** Whether the tree has the owl's eye just now: from finding its lamp out until that lamp has hung a while. Nothing else is said meanwhile. */
@@ -1130,7 +1168,7 @@ export class LobbyView {
     // Wide of them: the longest leaves reach a good way past the rest.
     const wide = 120 + half.w * 0.22;
     const own = this.mine().map((p) => ({ x: p.x - wide, y: p.y - 210, w: 2 * wide, h: 250 }));
-    const clear = [...LOBBY3_USED, ...LANDMARKS, ...own].map((r) => ({ x: r.x - seen.x, y: r.y - seen.y, w: r.w, h: r.h }));
+    const clear = [...NEVER_COVERED, ...own].map((r) => ({ x: r.x - seen.x, y: r.y - seen.y, w: r.w, h: r.h }));
     // Out of the screen as far as they like, and only a little into it.
     const off = (v: number, out: 1 | -1) => (v * out > 0 ? v : Math.sign(v) * Math.min(BRUSH.in, Math.abs(v)));
     for (const { img, side, end } of this.ferns) {
@@ -1219,7 +1257,7 @@ export class LobbyView {
       }
     }
     this.placeFerns();
-    this.mist.frame(now, litAt(1300, since, calm), calm, LOBBY3_USED, this.mine());
+    this.mist.frame(now, litAt(1300, since, calm), calm, NEVER_COVERED, this.mine());
     for (const o of owls) {
       o.setLight(this.byLamp(o.pos, this.lightAt(o.pos, since, calm)));
       o.offGrass?.(onLeaves(o.pos));

@@ -30,6 +30,8 @@ const GLOWS = { halo: 300, core: 132, waits: 104 } as const;
 const FALLS = { w: 250, h: 150, down: 132, alpha: 0.5 } as const;
 /** The same of a shut one, which has only a small light in it: at rest, and as much more when it brightens. */
 const SPILL = { rest: 0.16, more: 0.14, halo: 0.09 } as const;
+/** Drawn up under its leaves: how much narrower and shorter it is, how far it turns aside (degrees), how big its leaves come down over it (each of the two: across, down, turned), and how much of its light is left. */
+const DUCKED = { across: 0.24, down: 0.4, turn: 12, leaves: [[1.8, 2.25, -10], [1.66, 2.7, 7]], light: 0.3, from: 35 } as const;
 /** How strong the light round a lamp is, alone. */
 const HALO = 0.34;
 
@@ -92,6 +94,9 @@ export interface BellLook {
   ground?: number;
   /** Down in the grass, with its light coming up between the blades. */
   low?: boolean;
+  /** How far it has drawn itself up under its own leaves, 0 to 1 (lobbyGaze.ts), and which way it turns aside. */
+  duck?: number;
+  away?: number;
 }
 
 /** How big its owl is printed: it sits on the front petal, with some of the petal showing all round. */
@@ -117,6 +122,8 @@ export class LampBell {
   private readonly wreath: Phaser.GameObjects.Image;
   private readonly feather: Phaser.GameObjects.Image | null = null;
   private readonly caps: Record<'ajar' | 'open', Phaser.GameObjects.Image>;
+  /** The leaves that come down over it as it hides: only one that hangs on the tree has them. */
+  private readonly hood: Phaser.GameObjects.Image[] = [];
   private shown = '';
   private low = false;
   private haloOf = WARM;
@@ -126,7 +133,7 @@ export class LampBell {
     private readonly scene: Phaser.Scene,
     x: number,
     y: number,
-    size: number,
+    private readonly size: number,
     depth: number,
     private readonly make: BellMake = {},
   ) {
@@ -150,12 +157,13 @@ export class LampBell {
       if (make.flip) this.feather.setFlipX(true).setOrigin(1 - this.feather.originX, this.feather.originY);
     }
     this.caps = { ajar: lampImage(scene, 'cap-ajar', HOOK), open: lampImage(scene, 'cap', HOOK) };
+    if (make.bud !== undefined) this.hood = DUCKED.leaves.map((_, i) => lampImage(scene, i ? 'cap' : 'cap-ajar', HOOK).setFlipX(i === 0).setVisible(false));
     let vine: Phaser.GameObjects.Image[] = [];
     if (make.vine) {
       const img = lampImage(scene, 'strand', VINE);
       vine = [img.setScale(img.scaleX * 1.6, make.vine / img.frame.height)];
     }
-    this.box = scene.add.container(x, y, [...vine, this.halo, this.falls, this.bud, this.petals, this.core, this.wreath, this.mark, this.caps.ajar, this.caps.open, ...(this.feather ? [this.feather] : [])]).setScale(size).setDepth(depth);
+    this.box = scene.add.container(x, y, [...vine, this.halo, this.falls, this.bud, this.petals, this.core, this.wreath, this.mark, this.caps.ajar, this.caps.open, ...this.hood, ...(this.feather ? [this.feather] : [])]).setScale(size).setDepth(depth);
   }
 
   private colouredGlow(tint: number): string {
@@ -186,9 +194,27 @@ export class LampBell {
       this.print(kind).setAlpha(0.96).setY(DOWN.mark - look.hop).setScale(PRINT / SHEET.scale);
     }
     if (as === 'bud' && look.ember !== undefined) this.waits(look.ember);
+    if (this.hood.length) this.hide(Math.max(0, Math.min(1.1, look.duck ?? 0)), look.away ?? 0, look.turn);
     if (look.ground !== undefined) this.sink(look.ground);
     if (look.low) this.showsThrough(look.light, look.colour, look.ground === undefined ? 58 : Math.min(58, (look.ground - this.box.y) / this.box.scaleY - 26));
     return this;
+  }
+
+  /** Shy of being looked at: up to its bough, turned aside, its leaves down over it and its light low. */
+  private hide(d: number, away: number, turn: number): void {
+    this.box.setScale(this.size * (1 - DUCKED.across * d), this.size * (1 - DUCKED.down * d)).setAngle(turn + away * DUCKED.turn * d);
+    DUCKED.leaves.forEach(([across, down, angle], i) => {
+      const img = this.hood[i]!;
+      // Closed over it from the cap it has already, which they start as.
+      const k = { x: 1 + (across - 1) * d, y: 1 + (down - 1) * d };
+      img
+        .setVisible(d > 0.06)
+        .setScale(k.x / SHEET.scale, k.y / SHEET.scale)
+        .setY(DUCKED.from * (1 - k.y))
+        .setAngle(angle * d);
+    });
+    const left = 1 - (1 - DUCKED.light) * d;
+    for (const img of [this.halo, this.falls, this.core]) img.setAlpha(img.alpha * left);
   }
 
   /** Which kind is printed on it. */
