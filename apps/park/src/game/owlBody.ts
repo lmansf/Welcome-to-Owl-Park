@@ -15,6 +15,7 @@
  * All of it runs on springs, so one thing runs into the next with no jump. No Phaser here, so it can be tested.
  */
 import { WING_TURN } from './airTrack';
+import type { LookStep } from './headTurn';
 
 export const BODY = {
   /** Up to this far to go (room px) it walks; once walking, it takes off only after this long (ms). */
@@ -146,6 +147,8 @@ export class OwlBody {
   private lookFor = 0;
   private lookTo: HeadWay = 0;
   private gaze: number | null = null;
+  /** A happy jump still to come, for this much longer (ms). */
+  private owed = 0;
   private away: 1 | -1 = 1;
   private nextGlance = 2600;
   private nextRuffle = 9000;
@@ -165,6 +168,7 @@ export class OwlBody {
     this.mode = 'stand';
     this.t = this.z = this.from = this.steps = this.open = 0;
     this.arriving = false;
+    this.owed = 0;
     this.turnFor = this.downFor = this.ruffleFor = Number.POSITIVE_INFINITY;
     this.drawn = null;
     for (const s of [this.squash, this.lean, this.headRot, this.headX, this.headY, this.lateRot, this.lateY]) s.at = s.v = 0;
@@ -195,11 +199,25 @@ export class OwlBody {
   /** A happy jump with its wings shaken out. */
   delight(): void {
     if (this.mode === 'stand' || this.mode === 'startled') this.go('delighted');
+    // On its way somewhere: once it is there, if that is soon.
+    else if (this.mode !== 'delighted') this.owed = 2500;
   }
 
   /** Look toward a place in the room while it stands (room px); null, wherever it likes. */
   glanceAt(x: number | null): void {
     this.gaze = x;
+  }
+
+  /** Which side of the way it faces (1) or behind it (-1) the look right round ends on: where it was looking, or behind it. */
+  foundSide(dir: 1 | -1, x: number): 1 | -1 {
+    if (this.gaze === null) return -1;
+    return (this.gaze > x ? 1 : -1) === dir ? 1 : -1;
+  }
+
+  /** The look right round has ended on something to that side of the room: it stays on it a while. */
+  found(way: 1 | -1): void {
+    this.look(way, 900);
+    this.nextGlance = Math.max(this.nextGlance, 2800);
   }
 
   private look(way: HeadWay, ms: number): void {
@@ -238,6 +256,14 @@ export class OwlBody {
     const turning = this.turnFor < BODY.turnMs;
     if (this.turnFor >= BODY.turnAt) this.drawn = p.dir;
     const narrow = turning ? 0.3 * (this.turnFor < BODY.turnAt ? smooth(this.turnFor / BODY.turnAt) : 1 - smooth((this.turnFor - BODY.turnAt) / (BODY.turnMs - BODY.turnAt))) : 0;
+
+    if (this.owed > 0) {
+      this.owed -= ms;
+      if (this.mode === 'stand' && !on && this.downFor > 120) {
+        this.owed = 0;
+        this.go('delighted');
+      }
+    }
 
     let crouch = 0;
     let lean = 0;
@@ -437,3 +463,21 @@ export function strokeAt(k: number): { turn: number; beating: boolean } {
   const t = k < down ? smooth(k / down) : 1 - smooth((k - down) / (1 - down));
   return { turn: WING_TURN.up + (WING_TURN.down - WING_TURN.up) * t, beating: true };
 }
+
+/**
+ * The look right round of an owl with a body of its own (LOOK_AROUND's length): its head goes off the other way,
+ * passes its back in a moment, and comes round to what it was after (`side` 1 the way it faces, -1 behind it),
+ * and there it stays.
+ */
+export function lookRound(side: 1 | -1): readonly LookStep[] {
+  const off = side === 1 ? -1 : 1;
+  return [
+    { frame: '3q', side: off, ms: 90 },
+    { frame: 'side', side: off, ms: 100 },
+    { frame: 'back', side: off, ms: 130 },
+    { frame: 'side', side, ms: 110 },
+    { frame: '3q', side, ms: 770 },
+  ];
+}
+/** For how long it has then looked behind it, as the look every other owl takes has it (ms). */
+export const BACK_MS = 400;

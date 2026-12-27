@@ -1,5 +1,6 @@
 import { describe, expect, it } from 'vitest';
-import { BODY, OwlBody, type BodyPose } from './owlBody';
+import { LOOK_MS } from './headTurn';
+import { BODY, OwlBody, lookRound, type BodyPose } from './owlBody';
 
 const DT = 1000 / 60;
 /** A walk of `far` room px, then standing `after` ms: every pose drawn. */
@@ -77,6 +78,34 @@ describe('a painted owl’s body', () => {
     expect(b.at(-1)!.z).toBe(0);
     body.glanceAt(500);
     expect(go(0, { body, after: 1500 }).seen.at(-1)!.way).toBe(1);
+  });
+
+  it('is delighted once it is there, when told so on its way', () => {
+    const { body } = go(0);
+    let now = 9000;
+    const t = (moving: boolean) => body.tick({ now: (now += DT), dt: DT, moving, left: moving ? 90 : 0, gone: moving ? 4 : 0, dir: 1, across: 1, x: 0 });
+    for (let i = 0; i < 10; i++) t(true);
+    body.delight();
+    for (let i = 0; i < 10; i++) expect(t(true).shut).toBe(false);
+    expect(Array.from({ length: 60 }, () => t(false)).some((p) => p.wings?.beating && p.shut)).toBe(true);
+  });
+
+  it('looks right round in the old look’s time, only passes the back of its head, and stays on what it found', () => {
+    for (const side of [1, -1] as const) {
+      const steps = lookRound(side);
+      expect(steps.reduce((t, s) => t + s.ms, 0)).toBe(LOOK_MS);
+      expect(steps.find((s) => s.frame === 'back')!.ms).toBeLessThanOrEqual(150);
+      expect(steps.at(-1)).toMatchObject({ frame: '3q', side });
+      expect(steps[0]!.side).toBe(-side);
+      expect(steps.at(-1)!.ms).toBeGreaterThan(LOOK_MS / 2);
+    }
+    const body = new OwlBody(() => 0.5);
+    expect(body.foundSide(1, 0)).toBe(-1);
+    body.glanceAt(300);
+    expect([body.foundSide(1, 0), body.foundSide(-1, 0)]).toEqual([1, -1]);
+    body.glanceAt(null);
+    body.found(-1);
+    expect(go(0, { body, after: 600 }).seen.at(-1)!.way).toBe(-1);
   });
 
   it('comes down softly when let go of in the air, and is still after a reset', () => {

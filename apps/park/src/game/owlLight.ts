@@ -64,8 +64,8 @@ export function litPicture(alpha: ArrayLike<number>, side: LightSide, w: number 
   const thin = blur(a, w, h, 2);
   const wide = blur(a, w, h, 7);
   const round = blur(a, w, h, 20);
-  const lx = side === 'r' ? 0.8 : -0.8;
-  const ly = -0.6;
+  const lx = side === 'r' ? 0.9 : -0.9;
+  const ly = -0.44;
   const toward = (m: Float32Array, i: number, x: number, y: number) => {
     // How much the outline here faces the light (-1..1): it slopes away from the owl's middle.
     const gx = (m[i - (x > 0 ? 1 : 0)]! - m[i + (x < w - 1 ? 1 : 0)]!) as number;
@@ -84,12 +84,12 @@ export function litPicture(alpha: ArrayLike<number>, side: LightSide, w: number 
       const facesLine = toward(thin, i, x, y);
       const faces = toward(wide, i, x, y);
       const turned = toward(round, i, x, y);
-      const low = clamp01((y / h - 0.62) / 0.38);
+      const low = clamp01((y / h - 0.54) / 0.46);
       // The rim: narrow and bright.
-      const lit = clamp01(Math.max(0, faces - 0.05) * 1.25) * rim * (1 - 0.45 * low);
+      const lit = clamp01(Math.max(0, faces - 0.16) * 1.3) * rim * (1 - 0.75 * low);
       const soft = Math.max(0, turned) * form * 0.3 * (1 - 0.6 * low);
       const warm = clamp01(lit * 0.92 + soft);
-      const cool = clamp01(Math.max(0, -turned) * form * 0.42 + low * low * 0.34);
+      const cool = clamp01(Math.max(0, -turned) * form * 0.42 + low * low * (3 - 2 * low) * 0.46);
       const edge = line * clamp01(0.5 - facesLine) * 0.55;
       // Laid one over another: the shade, then the outline's own hue, then the light.
       let ca: number = cool;
@@ -132,6 +132,11 @@ function ownLight(a: Float32Array, out: Uint8ClampedArray, w: number, h: number)
 export function fromEast(x: number): number {
   const t = clamp01((GATE_LIGHT.x + 520 - x) / 1040);
   return t * t * (3 - 2 * t);
+}
+
+/** How strongly the light from one side is laid, where `share` (0..1) of it comes from there: whole from half way out, and softer on the path, where it comes from straight up the room. */
+export function sideOf(share: number): number {
+  return clamp01(share * 1.6 - 0.2);
 }
 
 /** How strong the gate's light is on an owl at a place (0..1): all of it by the path, less with every step away, never gone. */

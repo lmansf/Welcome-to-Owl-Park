@@ -5,6 +5,7 @@ import { DEFAULT_ANCHORS, artFacing, type OwlAnchors } from '../collect/pixels';
 import { OWL_H, OWL_LAYERS, OWL_W, SPECIES_FLIGHT_LAYERS, SPECIES_LAYERS, WING_H, WING_W, ensurePlaceholder, loadArt, loadFlightArt, loadSpeciesArt, loadStepArt, loadTurnArt, paintedMoves } from './art';
 import { rasterNames } from './artNames';
 import { HEAD_KEYS, LOOK_AROUND, LOOK_EMOTE, LOOK_MS, headBox, headFaceKey, headKey, headPose, type HeadFrame } from './headTurn';
+import { GRASS, drawGrass, grassAt, grassOn } from './owlGrass';
 import { FEET_ART, HEAD_CUT, HEAD_LAP, footAt, stepArt, turnLayers, turnWay, turnedGlasses, turnedHat } from './paintedMoves';
 import { PUBLISHED_ART } from './publishedArt';
 import { playEmote, playFlop, type EmoteHost } from './emotes';
@@ -16,8 +17,8 @@ import type { OwlFit } from './fitOverlay';
 import { ensureVariantTexture, owlAnchors, owlRowSpan } from './items';
 import { Pet } from './Pet';
 import { symbolTexture } from './symbols';
-import { OwlBody, type BodyPose, type HeadWay } from './owlBody';
-import { LIT, fromEast, gateReach, litPicture, shadowAngle, type LightSide } from './owlLight';
+import { BACK_MS, OwlBody, lookRound, type BodyPose, type HeadWay } from './owlBody';
+import { LIT, fromEast, gateReach, litPicture, shadowAngle, sideOf, type LightSide } from './owlLight';
 import { walkPose } from './walkPose';
 
 export { OWL_H, OWL_W };
@@ -124,7 +125,17 @@ interface OwlParts {
   pool: Phaser.GameObjects.Image;
   cast: Phaser.GameObjects.Image;
   contact: Phaser.GameObjects.Image;
+  /** The blades in front of its feet, in two sides that part. */
+  grass: Phaser.GameObjects.Container;
+  left: Phaser.GameObjects.Image;
+  right: Phaser.GameObjects.Image;
 }
+
+/** The row its head is drawn down to: from behind it hangs lower over the shoulders than the face does. */
+function headEnd(kind: SpeciesId, body: string): number {
+  return HEAD_CUT[kind] + (body.includes('turn-back') ? NAPE : 0);
+}
+const NAPE = 20;
 
 const AT_REST: BodyPose = { z: 0, sx: 1, sy: 1, lean: 0, dir: 1, way: 0, head: { x: 0, y: 0, rot: 0 }, late: { x: 0, y: 0, rot: 0 }, wings: null, rise: 0, feet: null, shut: false };
 
@@ -198,6 +209,17 @@ function shadowTexture(scene: Phaser.Scene, kind: 'contact' | 'cast' | 'shade'):
     blob(100, h / 2, 100, h / 2, 0.42);
     blob(175, h / 2, 150, h * 0.42, 0.34);
   }
+  tex.refresh();
+  return key;
+}
+
+/** The grass in front of an owl's feet (owlGrass.ts), one side of where it parts. */
+function grassTexture(scene: Phaser.Scene, side: 0 | 1): string {
+  const key = `owl-grass-${side}`;
+  if (scene.textures.exists(key)) return key;
+  const tex = scene.textures.createCanvas(key, GRASS.w * GRASS.scale, GRASS.h * GRASS.scale);
+  if (!tex) return '__DEFAULT';
+  drawGrass(tex.getContext(), side);
   tex.refresh();
   return key;
 }
@@ -303,6 +325,9 @@ export class Owl extends Phaser.GameObjects.Container implements FxHost, EmoteHo
   private waddleIn = 0;
   /** How its body goes about in the painted lobby (owlBody.ts); null, the whole drawing walks as one. */
   private gait: OwlBody | null = null;
+  /** The light it was last given, whole: what ground it stands on (owlGrass.ts). */
+  private groundTint = 0xffffff;
+  private grassy = 0;
   /** What that needs drawn apart: its head, the light on it, and its shadow on the grass (`part`). */
   private parts: OwlParts | null = null;
   /** What its parts wear now, so they are changed only when it does. */
@@ -514,6 +539,7 @@ export class Owl extends Phaser.GameObjects.Container implements FxHost, EmoteHo
    */
   setLight(tint: number): this {
     // With the light laid over it (owlLight.ts), its own colours keep truer: they take half the ground's.
+    this.groundTint = tint;
     if (this.parts) tint = halfLight(tint);
     if (this.scene.renderer.type === Phaser.CANVAS) return this.bakeLight(canvasLight(tint));
     if (tint === this.light) return this;
@@ -529,6 +555,12 @@ export class Owl extends Phaser.GameObjects.Container implements FxHost, EmoteHo
     for (const img of [this.faceImg, this.blinkImg, this.wearImgs.head, this.wearImgs.face, this.wearImgs.neck]) img.setTint(tint);
     this.lightFeet();
     this.dressed = '';
+    return this;
+  }
+
+  /** The ground it stands on, by the light it throws (whole, lightOn's tint), for an owl that is given no light of its own: on the Canvas renderer, every owl but the visitor's. */
+  standOn(tint: number): this {
+    this.groundTint = tint;
     return this;
   }
 
@@ -803,11 +835,20 @@ export class Owl extends Phaser.GameObjects.Container implements FxHost, EmoteHo
     else ensureHeadFrames(this.scene);
     this.endLook();
     let at = 0;
-    for (const step of LOOK_AROUND) {
+    // With a body of its own it finds what it looked round for, and stays on it.
+    const { gait } = this;
+    const found = gait?.foundSide(this.dir, this.pos.x) ?? null;
+    for (const step of found === null ? LOOK_AROUND : lookRound(found)) {
       this.lookTimers.push(this.scene.time.delayedCall(at, () => this.showHead(step.frame, step.side)));
       at += step.ms;
     }
-    this.lookTimers.push(this.scene.time.delayedCall(LOOK_MS, () => this.endLook()));
+    const toward = found === 1 ? this.dir : (-this.dir as 1 | -1);
+    this.lookTimers.push(
+      this.scene.time.delayedCall(LOOK_MS, () => {
+        this.endLook();
+        if (gait && this.gait === gait) gait.found(toward);
+      }),
+    );
     return true;
   }
 
@@ -815,6 +856,7 @@ export class Owl extends Phaser.GameObjects.Container implements FxHost, EmoteHo
   private showHead(frame: HeadFrame, side: 1 | -1): void {
     if (this.destroyed || !this.scene) return;
     this.headFrame = frame;
+    if (frame === 'back' && this.gait) this.backUntil = Date.now() + BACK_MS;
     const a = this.anchors;
     const box = headBox(a);
     const pose = headPose(frame);
@@ -885,6 +927,7 @@ export class Owl extends Phaser.GameObjects.Container implements FxHost, EmoteHo
   endLook(): void {
     for (const t of this.lookTimers.splice(0)) t.remove(false);
     this.headFrame = 'front';
+    this.backUntil = 0;
     this.turned = null;
     this.head.setScale(1, 1).setPosition(0, 0);
     this.headBase.setVisible(false);
@@ -1004,8 +1047,10 @@ export class Owl extends Phaser.GameObjects.Container implements FxHost, EmoteHo
 
   /** Its head is turned right round to its back (the look around, OP-289). */
   get lookingBack(): boolean {
-    return this.headFrame === 'back';
+    return this.headFrame === 'back' || Date.now() < this.backUntil;
   }
+  /** In the painted lobby its head only passes its back, but it has looked round for as long as it ever did (ms). */
+  private backUntil = 0;
 
   facing(): 1 | -1 {
     return this.dir;
@@ -1331,8 +1376,13 @@ export class Owl extends Phaser.GameObjects.Container implements FxHost, EmoteHo
     const ground = scene.add.container(0, 0, [shade, pool, flat, contact]);
     this.addAt(ground, this.getIndex(this.shadow));
     ground.setVisible(this.shadow.visible);
+    const [left, right] = ([0, 1] as const).map((side) =>
+      scene.add.image(GRASS.part, 14, grassTexture(scene, side)).setOrigin((GRASS.x + GRASS.part) / GRASS.w, (GRASS.y + 14) / GRASS.h).setScale(1 / GRASS.scale),
+    ) as [Phaser.GameObjects.Image, Phaser.GameObjects.Image];
+    const grass = scene.add.container(0, 0, [left, right]).setVisible(false);
+    this.addAt(grass, this.getIndex(this.art) + 1);
     this.shadow.setAlpha(0);
-    this.parts = { behind, front, under, body, face, blink, low, head, ground, shade, pool, cast, contact };
+    this.parts = { grass, left, right, behind, front, under, body, face, blink, low, head, ground, shade, pool, cast, contact };
     this.drawnDir = this.dir;
     this.dressed = '';
   }
@@ -1342,7 +1392,7 @@ export class Owl extends Phaser.GameObjects.Container implements FxHost, EmoteHo
     const p = this.parts;
     if (!p) return;
     this.parts = null;
-    for (const c of [p.behind, p.front, p.under, p.ground]) c.destroy();
+    for (const c of [p.behind, p.front, p.under, p.ground, p.grass]) c.destroy();
     this.head.setPosition(0, 0).setRotation(0);
     for (const img of [this.bodyImg, this.bellyImg, this.accentImg, this.faceImg, this.blinkImg]) img.setCrop().setPosition(-FEET.x, -FEET.y).setRotation(0);
     this.stepping = null;
@@ -1370,12 +1420,13 @@ export class Owl extends Phaser.GameObjects.Container implements FxHost, EmoteHo
     };
     const { layers } = this;
     const under = cut - HEAD_LAP;
+    const nape = headEnd(this.kindWorn(), head[0]!);
     const foot = this.stepping ? at.top : OWL_H;
     [this.bodyImg, this.bellyImg, this.accentImg].forEach((img, i) => wear(img, low[i]!, [look.body, look.belly, look.accent][i]!, under, OWL_H));
-    wear(this.faceImg, layers[3]!, null, cut, foot);
-    wear(this.blinkImg, layers[4]!, null, cut, foot);
-    p.body.forEach((img, i) => wear(img.setVisible(true), head[i]!, [look.body, look.belly, look.accent][i]!, 0, cut));
-    wear(p.face, head[3]!, null, 0, cut);
+    wear(this.faceImg, layers[3]!, null, nape, foot);
+    wear(this.blinkImg, layers[4]!, null, nape, foot);
+    p.body.forEach((img, i) => wear(img.setVisible(true), head[i]!, [look.body, look.belly, look.accent][i]!, 0, nape));
+    wear(p.face, head[3]!, null, 0, nape);
     wear(p.blink, layers[4]!, null, 0, cut);
     this.worn = low;
   }
@@ -1385,7 +1436,7 @@ export class Owl extends Phaser.GameObjects.Container implements FxHost, EmoteHo
     const p = this.parts!;
     const cut = HEAD_CUT[this.kindWorn()];
     const mirrored = this.drawnDir !== this.drawnFacing;
-    const strength = { l: Math.min(1, (mirrored ? east : 1 - east) * 1.5) * reach, r: Math.min(1, (mirrored ? 1 - east : east) * 1.5) * reach, own };
+    const strength = { l: sideOf(mirrored ? east : 1 - east) * reach, r: sideOf(mirrored ? 1 - east : east) * reach, own };
     const lay = (lights: OwlLights, body: string, top: number, end: number) => {
       for (const side of ['l', 'r', 'own'] as const) {
         const img = lights[side];
@@ -1401,7 +1452,7 @@ export class Owl extends Phaser.GameObjects.Container implements FxHost, EmoteHo
       }
     };
     lay(p.low, low, cut - HEAD_LAP, OWL_H);
-    lay(p.head, head, 0, cut);
+    lay(p.head, head, 0, headEnd(this.kindWorn(), head));
   }
 
   /** One frame of a painted owl with a body of its own (owlBody.ts). */
@@ -1491,6 +1542,13 @@ export class Owl extends Phaser.GameObjects.Container implements FxHost, EmoteHo
     p.cast.setRotation(Math.atan2(Math.sin(angle) * 2, Math.cos(angle)))
       .setPosition((Math.cos(angle) * high * 0.5) / unit, (Math.sin(angle) * high * 0.6) / unit)
       .setAlpha((0.8 - 0.4 * up) * reach * (1 - 0.6 * Math.min(1, own)));
+    // The grass it stands in, parting as it steps.
+    this.grassy += (grassOn(this.groundTint) - this.grassy) * Math.min(1, dt * 9);
+    const blades = grassAt(now, this.pos.x, pose.feet ? 1 : 0, Math.max(0, high - 6), calm);
+    const shown = this.grassy * blades.shown * (ground > 0 ? 0 : 1);
+    p.grass.setVisible(shown > 0.02 && this.shadow.visible).setScale(mirror, 1).setAlpha(shown);
+    p.left.setRotation(blades.left);
+    p.right.setRotation(blades.right);
     p.shade.setVisible(this.standsOut).setAlpha(0.8 * (1 - 0.5 * up));
     p.pool.setVisible(own > 0.02);
     if (own > 0.02) p.pool.setTint(this.glow?.tint ?? 0xffe2a0).setDisplaySize(420, 190).setAlpha(0.42 * own * (1 - 0.4 * up));

@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { GATE_LIGHT, LIT, fromEast, gateReach, litPicture, shadowAngle } from './owlLight';
+import { GATE_LIGHT, LIT, fromEast, gateReach, litPicture, shadowAngle, sideOf } from './owlLight';
 
 /** A round owl. */
 const alpha = new Uint8Array(LIT.w * LIT.h);
@@ -21,6 +21,18 @@ describe('the lobby’s light on an owl', () => {
     const l = litPicture(alpha, 'l');
     expect(at(l, 200 - 152, 100)[3]).toBeCloseTo(warm[3]!, -1);
     expect(at(litPicture(alpha, 'own'), 84, 110)[3]).toBeGreaterThan(150);
+  });
+
+  it('puts its foot in the shade, and its bright edge only toward the light', () => {
+    const r = litPicture(alpha, 'r');
+    expect(at(r, 100, 220)[3]).toBeGreaterThan(80);
+    expect(at(r, 100, 220)[2]!).toBeGreaterThan(at(r, 100, 220)[0]!);
+    // Its crown's far side has no warm edge.
+    const far = at(r, 62, 58);
+    expect(far[0]! * far[3]!).toBeLessThan(0.5 * at(r, 138, 58)[0]! * at(r, 138, 58)[3]!);
+    expect(sideOf(0)).toBe(0);
+    expect(sideOf(0.5)).toBeCloseTo(0.6);
+    expect(sideOf(1)).toBe(1);
   });
 
   it('comes from the gate, wherever the owl is', () => {
