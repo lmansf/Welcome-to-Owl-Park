@@ -119,6 +119,8 @@ export function eventTime(e: { timeStamp?: number }): number {
  * Where the space bar is always the jump, even on a focused button (OP-293): the play bar's buttons
  * (Menu, Emotes, Say, the actions, the pad) keep the focus after a click, and the menu gives it back to
  * the Menu button as it closes, so the next Space would open the menu on its map. Each has its own key.
+ * The walk-there chips at the screen's edge are in it too (OP-526): after a click on Next part, Space
+ * walked the owl off to that doorway again instead of jumping. Enter still presses a focused chip.
  */
 export const PARK_KEYS_ATTR = 'data-park-keys';
 

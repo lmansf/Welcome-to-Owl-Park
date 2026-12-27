@@ -542,7 +542,7 @@ export function createHud(parent: HTMLElement, initialLook: OwlLook, settings: S
       <div class="pill" role="status" aria-live="polite"><span class="dot connecting" data-dot></span><span data-count>1 owl here</span><span class="alone" data-alone title="Wandering alone: the park could not connect">${ALONE_ICON}</span></div>
     </div>
     <button class="nest-welcome" data-nest-welcome><b></b><span></span><i aria-hidden="true">×</i></button>
-    <div class="hints" data-hints></div>
+    <div class="hints" data-hints data-park-keys></div>
     <div class="notices" aria-live="polite" data-notices></div>
     <div class="toasts" aria-live="polite" data-toasts></div>
     <div class="bottom" data-park-keys>
