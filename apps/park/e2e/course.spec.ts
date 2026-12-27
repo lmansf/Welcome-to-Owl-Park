@@ -312,3 +312,32 @@ test.describe('a course tip reads in full beside the chips at the screen\'s edge
     });
   }
 });
+
+/**
+ * A click on a walk-there chip left the focus on it, and Space, the jump, pressed it again and walked
+ * the owl off to that doorway (OP-526). The chips are in the play bar's keys now (keyboard.ts,
+ * PARK_KEYS_ATTR): Space is the jump there, as on Menu, Emotes and Say (OP-293).
+ */
+test("after a click on Next part, Space jumps and walks the owl nowhere (OP-526)", async ({ page, isMobile }) => {
+  test.skip(isMobile, 'a keyboard on a computer');
+  await openPark(page, { room: 'canopy-1', spawn: 'from-gate', kit: '1' });
+  const chip = page.locator('[data-hint="to-trunk"]');
+  await expect(chip).toBeVisible();
+  await chip.click();
+  await expect.poll(async () => (await state(page)).walking, { timeout: 5_000 }).toBe(true);
+  // Stop the walk by hand and step back, the focus still on the chip.
+  await page.keyboard.down('ArrowLeft');
+  await page.waitForTimeout(600);
+  await page.keyboard.up('ArrowLeft');
+  await expect.poll(async () => (await state(page)).walking, { timeout: 5_000 }).toBe(false);
+  const before = (await state(page)).pos;
+  // Held until the page has seen the owl in the air: a tap of Space is a hop short enough for a busy
+  // runner to look before and after it and never see it airborne.
+  await page.keyboard.down('Space');
+  await expect.poll(async () => (await state(page)).air.s, { timeout: 2_000, intervals: [20] }).not.toBe(0);
+  await page.keyboard.up('Space');
+  await expect.poll(async () => (await state(page)).air.s, { timeout: 5_000 }).toBe(0);
+  const after = await state(page);
+  expect(after.walking, 'no walk started').toBe(false);
+  expect(Math.abs(after.pos.x - before.x), 'the owl stayed where it jumped').toBeLessThan(60);
+});

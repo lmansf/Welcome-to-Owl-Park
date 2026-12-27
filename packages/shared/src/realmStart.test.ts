@@ -132,3 +132,12 @@ describe("every realm's start, one screen from above (OP-276)", () => {
     });
   }
 });
+
+describe('the glass realm until the new climb opens (OP-522)', () => {
+  it('has no notice and no map line that sends an owl to the climb', async () => {
+    const { SHARE_ACTIVITIES } = await import('./activityShare');
+    for (const line of START_NOTICES['glass'] ?? []) expect(line.toLowerCase(), line).not.toMatch(/climb/);
+    const glass = SHARE_ACTIVITIES.find((a) => a.id === 'glass-realm')!;
+    expect(glass.line.toLowerCase()).not.toMatch(/climb/);
+  });
+});
