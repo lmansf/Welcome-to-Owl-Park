@@ -377,7 +377,7 @@ export class OwlBody {
 
     // A shake of its feathers: fluffed out, quick, dying away.
     const shake = this.ruffleFor >= 0 && this.ruffleFor < BODY.ruffleMs ? (1 - this.ruffleFor / BODY.ruffleMs) * Math.min(1, this.ruffleFor / 60) : 0;
-    const wag = shake > 0 ? shake * Math.sin(this.ruffleFor / 13) : 0;
+    const wag = shake > 0 ? shake * Math.sin(this.ruffleFor / 21) : 0;
     if (shake > 0.35 && this.ruffleFor > 40) shut = true;
 
     const s = this.squash.to(-crouch, ms);
@@ -390,7 +390,7 @@ export class OwlBody {
     const goes = this.mode === 'skim' || this.mode === 'crouch' || this.mode === 'walk' ? 1 : 0;
     const way = this.wayNow(p, turning);
     const headTurn = way * (this.mode === 'stand' ? 0.05 : 0.02);
-    const rot = this.headRot.to(-leanAt * 0.75 + headTurn + (this.mode === 'delighted' ? 0.09 * Math.sin(this.t / 60) : 0), ms) - roll * 0.9 + 0.07 * wag;
+    const rot = this.headRot.to(-leanAt * 0.75 + headTurn + (this.mode === 'delighted' ? 0.09 * Math.sin(this.t / 60) : 0), ms) - roll * 0.9 + 0.055 * wag;
     const hx = this.headX.to(goes * 4 * forward + (this.mode === 'down' ? -3 * forward : 0) + way * 2.5, ms);
     const hy = this.headY.to(crouch ? 5 : 0, ms) + bob * 0.55 - 0.9 * breath;
 
