@@ -1,6 +1,6 @@
-import { LOBBY3_FLOOR, LOBBY3_HATS, LOBBY3_HAT_FRAMES, LOBBY3_LEAVES, pointInPolygon } from '@owl-park/shared';
+import { LOBBY3_FLOOR, LOBBY3_HATS, LOBBY3_HAT_FRAMES, LOBBY3_LAMPS, LOBBY3_LEAVES, LOBBY3_SPRIG, LOBBY3_SPRIG_BARK, LOBBY3_SPRIG_FRAMES, pointInPolygon } from '@owl-park/shared';
 import { describe, expect, it } from 'vitest';
-import { DAY_FOUND, DAY_HIDES_AT, DAY_PLACES, DaySurprise, HIDE, HIDE_SPOTS, PILE, Peek, WAY, bloomKept, dayOf, dayPlace, finds, givesAway, hideFlag, keepFind, looksAt, wayTo, type DayFrame, type Seeker } from './hideSpots';
+import { DAY_FOUND, DAY_HIDES_AT, DAY_PLACES, DaySurprise, GOLD_MOST, HIDE, HIDE_SPOTS, PILE, Peek, WAY, bloomKept, dayOf, dayPlace, finds, givesAway, goldPlaces, hideFlag, keepFind, looksAt, wayTo, type DayFrame, type Seeker } from './hideSpots';
 
 const RING = { x: 2400, y: 1690 };
 const owl = (o: Partial<Seeker> = {}): Seeker => ({ pos: { ...RING }, facing: 1, lookingBack: false, ...o });
@@ -34,6 +34,8 @@ describe('where the tree hides a light', () => {
 
   it('has every hat inside the one picture', () => {
     for (const [name, f] of Object.entries(LOBBY3_HAT_FRAMES)) expect([f.x + f.w <= LOBBY3_HATS.w, f.y + f.h <= LOBBY3_HATS.h], name).toEqual([true, true]);
+    for (const [name, f] of Object.entries(LOBBY3_SPRIG_FRAMES)) expect([f.x + f.w <= LOBBY3_SPRIG.w, f.y + f.h <= LOBBY3_SPRIG.h], name).toEqual([true, true]);
+    expect(LOBBY3_SPRIG_BARK.n * LOBBY3_SPRIG_BARK.step).toBeLessThanOrEqual(LOBBY3_SPRIG_FRAMES['curl-bark'].x);
   });
 });
 
@@ -86,7 +88,7 @@ describe('the light hidden for the day', () => {
     return seen;
   };
 
-  it('waits for the lamp in the grass to have waved, is found by its own button or a look round, and then rests without its hat', () => {
+  it('waits for the lamp in the grass to have waved, is found by its own button or a look round, and then flies up into a lantern, which stays lit', () => {
     for (const place of DAY_PLACES) {
       const d = new DaySurprise(place);
       let found = 0;
@@ -103,14 +105,31 @@ describe('the light hidden for the day', () => {
       expect(seen[4]!.cheer).toBeGreaterThan(0.9);
       expect(Math.max(...seen.map((f) => f.jump))).toBeCloseTo(DAY_FOUND.leap, 0);
       expect([seen.at(-1)!.hat, seen.at(-1)!.cheer, seen.at(-1)!.up]).toEqual([null, 0, 1]);
+      // Its sprig blushes; it is gone from there as it flies; and the lantern opens as it gets there.
+      const flies = seen.findIndex((f) => f.hop !== null);
+      expect(seen[flies - 1]!.pink).toBe(1);
+      expect([seen[flies]!.lit, seen.at(-1)!.shown, seen.at(-1)!.lit, seen.at(-1)!.hop, seen.at(-1)!.act]).toEqual([0, 0, 1, null, 'rests']);
       expect(d.find(20_000)).toBe(false);
     }
   });
 
-  it('found already, only rests there: no hat, no prompt, no cheer', () => {
+  it('found already, is up in its lantern from the start: no hat, no prompt, no cheer', () => {
     const d = new DaySurprise('log', true);
     const f = run(d, 1000, 1200).at(-1)!;
-    expect([f.shown, f.hat, f.cheer, f.jump, d.canFind(d.spot.from)]).toEqual([1, null, 0, 0, false]);
+    expect([f.shown, f.hat, f.cheer, f.jump, d.canFind(d.spot.from)]).toEqual([0, null, 0, 0, false]);
+    expect([f.lit, f.act]).toEqual([1, 'rests']);
+  });
+
+  it('lights a lantern gold for every day’s light found, the nearest first, never one an owl has, and never all of them', () => {
+    const by = HIDE_SPOTS.log.at;
+    const one = goldPlaces(1, LOBBY3_LAMPS, new Set(), by);
+    expect(one).toHaveLength(1);
+    const more = goldPlaces(4, LOBBY3_LAMPS, new Set(), by);
+    expect([more[0], new Set(more).size]).toEqual([one[0], 4]);
+    expect(goldPlaces(4, LOBBY3_LAMPS, new Set(one), by)).not.toContain(one[0]);
+    expect(goldPlaces(99, LOBBY3_LAMPS, new Set(), by)).toHaveLength(GOLD_MOST);
+    expect(GOLD_MOST).toBeLessThan(LOBBY3_LAMPS.length);
+    expect(goldPlaces(3, LOBBY3_LAMPS, new Set(LOBBY3_LAMPS.keys()), by)).toEqual([]);
   });
 
   it('keeps what a device has found: once a day, and a little more blossom for each', () => {

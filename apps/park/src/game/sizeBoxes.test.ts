@@ -1,6 +1,6 @@
 import { PUBLISHED_ART } from './publishedArt';
 import { readFileSync } from 'node:fs';
-import { KIT_ART, KIT_SLOT_SPECS, LOBBY3_ACORN, LOBBY3_GROUND, LOBBY3_HATS, LOBBY3_ID, LOBBY3_LAYERS, LOBBY3_PIECES, LOBBY3_LAMP_SHEET, LOBBY3_POOL, LOBBY3_VIEWS, NEW_MAP, NEW_MAP_HALL, NEW_MAP_LOBBY, lobbyArt } from '@owl-park/shared';
+import { KIT_ART, KIT_SLOT_SPECS, LOBBY3_ACORN, LOBBY3_GROUND, LOBBY3_HATS, LOBBY3_ID, LOBBY3_LAYERS, LOBBY3_PIECES, LOBBY3_LAMP_SHEET, LOBBY3_SPRIG, LOBBY3_POOL, LOBBY3_VIEWS, NEW_MAP, NEW_MAP_HALL, NEW_MAP_LOBBY, lobbyArt } from '@owl-park/shared';
 import { afterEach, describe, expect, it, vi } from 'vitest';
 import { ART, drawnAsSizeBox, loadArtKey, roomOpeningArt, sharpCopy, useSizeBoxes } from './art';
 import { drawnRoom } from './kitView';
@@ -169,7 +169,7 @@ describe('size boxes (?sizes=1)', () => {
 
   it('are gone from the new lobby: everything it is drawn from ships, at the size it is drawn', () => {
     const cutOuts = LOBBY3_PIECES.filter((p) => p.cutOut);
-    const keys = [...LOBBY3_GROUND.map((t) => t.key), ...Object.values(LOBBY3_LAYERS), ...LOBBY3_VIEWS.map((v) => v.key), LOBBY3_LAMP_SHEET.key, LOBBY3_HATS.key, LOBBY3_POOL.key, LOBBY3_ACORN.key, ...cutOuts.map((p) => lobbyArt(p.id))];
+    const keys = [...LOBBY3_GROUND.map((t) => t.key), ...Object.values(LOBBY3_LAYERS), ...LOBBY3_VIEWS.map((v) => v.key), LOBBY3_LAMP_SHEET.key, LOBBY3_HATS.key, LOBBY3_SPRIG.key, LOBBY3_POOL.key, LOBBY3_ACORN.key, ...cutOuts.map((p) => lobbyArt(p.id))];
     const opens = roomOpeningArt(LOBBY3_ID, roomFor(LOBBY3_ID)!);
     expect([...opens].sort()).toEqual([...keys].sort());
     for (const key of keys) {
