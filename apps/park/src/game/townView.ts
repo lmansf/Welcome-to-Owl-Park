@@ -43,12 +43,12 @@ export interface TownRules {
 }
 
 /**
- * The new lobby's: far enough back, and resting high enough, that an owl landing in its ring has the whole
- * tree in front of it, the light in its gate, its windows and its eyes, on a computer and on a phone.
+ * The new lobby's: as close as it can be with an owl in its ring having the gate in front of it, the lamps hung round
+ * it, and the one that comes up out of the grass to either side, on a computer and on a phone.
  */
-export const LOBBY_VIEW: TownRules = { depth: 1800, across: 1190, lead: 0.38 };
+export const LOBBY_VIEW: TownRules = { depth: 1745, across: 1150, lead: 0.382 };
 
-/** On a phone held upright the lobby's view comes down by this much of the row of buttons along its foot: the ring clear of them, the tree's eyes still under the top of the screen. */
+/** On a phone held upright the lobby's view comes down by this much of the row of buttons along its foot: the ring clear of them, the lamps over the gate still under the top of the screen. */
 export const LOBBY_OVER_ROW = 0.6;
 
 export interface Size {
@@ -110,20 +110,12 @@ export function landingClose(ms: number): number {
   return 1 - ease((ms - LOBBY_LANDING.holdMs) / LOBBY_LANDING.backMs);
 }
 
-/** The tree caught: how much further back the camera draws (a share of its zoom), how far up it looks (a share of the view), and how long it takes each way (ms). */
-export const LOBBY_CAUGHT = { back: 0.09, up: 0.06, inMs: 450, outMs: 900 } as const;
+/** The lamp found out: how much closer the camera comes (a share of its zoom), and how long it takes each way (ms). */
+export const LOBBY_CAUGHT = { closer: 0.07, inMs: 700, outMs: 1100 } as const;
 
-/** How far the camera is on the tree, `t` ms after it was caught, of `whole` ms: 0 to 1 and back. */
+/** How far in the camera is, `t` ms after it was caught, of `whole` ms: 0 to 1 and back. */
 export function caughtLook(t: number, whole: number): number {
   return Math.min(ease(t / LOBBY_CAUGHT.inMs), ease((whole - t) / LOBBY_CAUGHT.outMs));
-}
-
-/** By the new lobby's ring the camera stands back as for the tree caught, so its whole face is in the picture: all the way within `full` (room px) of the ring's middle to either side, not at all from `none`. */
-export const LOBBY_RING = { full: 420, none: 1050 } as const;
-
-/** How far back the camera stands (0 to 1) for an owl `away` (room px) to one side of the ring's middle: by where it is, so it eases as the owl walks. */
-export function ringLook(away: number): number {
-  return ease((LOBBY_RING.none - Math.abs(away)) / (LOBBY_RING.none - LOBBY_RING.full));
 }
 
 export type OpeningTimes = { readonly [K in keyof typeof OPENING]: number };

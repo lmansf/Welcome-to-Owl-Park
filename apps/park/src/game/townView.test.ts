@@ -1,8 +1,9 @@
 import { describe, expect, it } from 'vitest';
-import { LOBBY3_EYES, LOBBY3_H, LOBBY3_W, ROOM_H, seenFromSide } from '@owl-park/shared';
+import { LOBBY3_H, LOBBY3_LAMPS, LOBBY3_OWN_LAMP, LOBBY3_W, ROOM_H, seenFromSide } from '@owl-park/shared';
 import { LOBBY3_ROOM } from '@owl-park/shared/rooms';
 import { ROOMS } from '../rooms';
-import { LOBBY_OPENING, LOBBY_RING, ringLook, LOBBY_CAUGHT, LOBBY_LANDING, caughtLook, landingClose, LOBBY_VIEW, OPENING, RISE_HEAD, TOWN_VIEW, coverZoom, lookBetween, openingAt, openingOver, restAt, riseBack, screenZoom, townZoom, wholeLook, wholeZoom, type Size } from './townView';
+import { LAMP } from './shyLamp';
+import { LOBBY_OPENING, LOBBY_CAUGHT, LOBBY_LANDING, caughtLook, landingClose, LOBBY_VIEW, OPENING, RISE_HEAD, TOWN_VIEW, coverZoom, lookBetween, openingAt, openingOver, restAt, riseBack, screenZoom, townZoom, wholeLook, wholeZoom, type Size } from './townView';
 
 const HALL = ROOMS['m3-hall']!.size;
 const LOBBY = ROOMS['lobby']!.size;
@@ -242,14 +243,17 @@ describe('the new lobby’s view', () => {
     return { left: c.x - view.w / 2, right: c.x + view.w / 2, top: c.y - view.h / 2, bottom: c.y + view.h / 2, zoom };
   };
 
-  it('has the tree’s two eyes and the light in its gate in front of an owl that has just landed, on a computer, a tablet and an upright phone', () => {
+  it('has the lamps round the gate, and the one in the grass on either side, in the picture with an owl that has just landed, on a computer, a tablet and an upright phone', () => {
     for (const [w, h] of [[1440, 900], [1920, 1080], [1024, 768], [500, 860], [390, 844]] as const) {
       const v = shown(w, h);
-      for (const e of LOBBY3_EYES) {
+      const bells = [LOBBY3_OWN_LAMP, ...LOBBY3_LAMPS.slice(0, 7)].map((p) => ({ x: p.x, top: p.y + 44 * p.size, half: 50 * p.size }));
+      const at = LOBBY3_ROOM.spawns.default!;
+      for (const side of [-1, 1]) bells.push({ x: at.x + side * (LAMP.far - 60), top: at.y - 240, half: 80 });
+      for (const l of bells) {
         // Whole, clear of the sides of the screen.
-        expect(e.pos.x - 70, `${w}x${h}`).toBeGreaterThan(v.left);
-        expect(e.pos.x + 70, `${w}x${h}`).toBeLessThan(v.right);
-        expect(e.pos.y - 60, `${w}x${h}`).toBeGreaterThan(v.top);
+        expect(l.x - l.half, `${w}x${h}`).toBeGreaterThan(v.left);
+        expect(l.x + l.half, `${w}x${h}`).toBeLessThan(v.right);
+        expect(l.top, `${w}x${h}`).toBeGreaterThan(v.top - 1);
       }
       // The owl is well clear of the foot of the screen, and still a good size.
       expect((v.bottom - LOBBY3_ROOM.spawns.default!.y) * v.zoom, `${w}x${h}`).toBeGreaterThan(90);
@@ -266,13 +270,9 @@ describe('the new lobby’s two moments for the camera', () => {
     expect(LOBBY_LANDING.holdMs + LOBBY_LANDING.backMs).toBeLessThan(LOBBY_OPENING.holdMs - 2000);
   });
 
-  it('draws back on the tree being caught, and comes back to where it was', () => {
+  it('comes in a little as the lamp is found out, and goes back to where it was', () => {
     expect([0, 4000].map((t) => caughtLook(t, 4000))).toEqual([0, 0]);
     expect(caughtLook(2000, 4000)).toBe(1);
-    expect(LOBBY_CAUGHT.back).toBeLessThan(0.2);
-    // By the ring it stands back already, and comes in as the owl walks off to either side.
-    expect([0, LOBBY_RING.full, -LOBBY_RING.full].map(ringLook)).toEqual([1, 1, 1]);
-    expect([LOBBY_RING.none, -2000].map(ringLook)).toEqual([0, 0]);
-    expect(ringLook(700)).toBeCloseTo(ringLook(-700), 9);
+    expect(LOBBY_CAUGHT.closer).toBeLessThan(0.12);
   });
 });

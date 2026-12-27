@@ -3,8 +3,7 @@
  * tested on their own.
  *
  * The room's story is that the tree left a light on for you. As an owl lands in the ring its light
- * comes on: it starts in the tunnel, runs down the path and reaches the ring, where it lies on the
- * grass in the shape of that very owl. What stands in the light takes its colour: an owl is warmed
+ * comes on: it starts in the tunnel, runs down the path and reaches the ring. What stands in the light takes its colour: an owl is warmed
  * by the path and cooled by the grass, read off the painting under it.
  */
 
@@ -19,12 +18,6 @@ export const LIGHT = {
   soft: 420,
   /** In calm motion the light only comes up, all of it at once, over this long. */
   calmMs: 900,
-  /** The welcome (the light in the owl's own shape): when it shows, how long it comes up, when it settles and to how much. */
-  welcomeAt: 1900,
-  welcomeMs: 1100,
-  settleAt: 7000,
-  settleMs: 2500,
-  settled: 0.8,
 } as const;
 
 const clamp01 = (v: number) => Math.max(0, Math.min(1, v));
@@ -45,13 +38,6 @@ export function litAt(y: number, since: number, calm = false): number {
 /** Whether the light is on all the way down to `bottom` (room px): the dark layer can go. */
 export function allLit(bottom: number, since: number, calm = false): boolean {
   return litAt(bottom, since, calm) >= 1;
-}
-
-/** How strongly the welcome shows (0 to 1), `since` ms after the owl landed. */
-export function welcomeAt(since: number): number {
-  const up = smooth((since - LIGHT.waitMs - LIGHT.welcomeAt) / LIGHT.welcomeMs);
-  const down = smooth((since - LIGHT.waitMs - LIGHT.settleAt) / LIGHT.settleMs);
-  return up * (1 - (1 - LIGHT.settled) * down);
 }
 
 /**

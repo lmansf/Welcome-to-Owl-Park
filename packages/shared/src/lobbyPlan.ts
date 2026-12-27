@@ -139,18 +139,7 @@ export const LOBBY3_VIEWS: ReadonlyArray<{ key: string; rect: Rect }> = [
   { key: lobbyArt('view-sea'), rect: { x: 3801, y: 876, w: 340, h: 317 } },
 ];
 
-/** The tree's face over the gate (apps/park shyTree.ts): where its two eyes are, a frame of their picture's size, and the sprays of leaves it hides them behind. */
-export const LOBBY3_EYE_FRAME = 300;
-export const LOBBY3_EYES: ReadonlyArray<{ key: string; pos: Vec2 }> = [
-  { key: lobbyArt('shy-left'), pos: { x: 2068, y: 262 } },
-  { key: lobbyArt('shy-right'), pos: { x: 2728, y: 268 } },
-];
-export const LOBBY3_HANDS: readonly string[] = [lobbyArt('hand-left'), lobbyArt('hand-right')];
-
-/** Its smile, in the bark over the gate: two frames, one over the other (smiling, laughing), each `w` by `h`. */
-export const LOBBY3_SMILE: { key: string; pos: Vec2; w: number; h: number } = { key: lobbyArt('smile'), pos: { x: 2398, y: 300 }, w: 420, h: 200 };
-
-/** What the pool shows of the tree: its lit gate, upside down in the water. No face: eyes looking up out of water are not friendly to everyone. */
+/** What the pool shows of the tree: its lit gate, upside down in the water. */
 export const LOBBY3_POOL: { key: string; pos: Vec2; w: number; h: number } = { key: lobbyArt('pool-tells'), pos: { x: 900, y: 1490 }, w: 720, h: 330 };
 
 /** The one acorn that rolls, out of the row set along the log: where it lies, how big it is, and how far to either side it may roll. */

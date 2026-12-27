@@ -5,26 +5,26 @@
  * - The forest far behind the trunks, seen through the gaps the ground's pictures leave clear, going by
  *   at half the room's pace, and dark ferns close to the eye: so a walk across the lobby shows its depth.
  * - The light the tree left on (lobbyLight.ts): the tunnel and the path are dark until the visitor's own
- *   owl lands in the ring, then their light runs down to it and lies on the grass in that owl's own shape.
+ *   owl lands in the ring, then their light runs down to it.
  * - Every owl in the room drawn in the light of the ground it stands on.
+ * - The lamps (lampRow.ts, lobbyLamps.ts): one lit on the tree for every owl in the room, in its colour, its own shadow
+ *   in it. The visitor's own comes up out of the grass behind its back (shyLamp.ts), and hangs over the gate once given.
  * - The views in the windows, each a little way behind its opening, so they slide as an owl walks past.
- * - The tree's own face (shyTree.ts), in its bark: a smile over the gate, two eyes, and two sprays of leaves it hides them behind, playing
- *   peekaboo with the visitor's owl. Its light gives it away (strayLight.ts). The pool shows the lit gate
- *   upside down, plainer as an owl comes near.
- * - The tree's breath, slow, out of its gate and up through the rising air, with leaves turning in it.
+ * - The pool shows the lit gate upside down, plainer as an owl comes near.
+ * - The tree's breath, slow, out of its gate and up through the rising air.
  * - An acorn out of the row the tree has set along the log for company, nudged toward an owl that comes by.
  * - The log, the leaves and the nest, cut out so an owl can walk behind them (or, the leaves, over them).
  *
- * In calm motion the light only comes up, and the leaves and specks in the air are left out.
+ * In calm motion the light only comes up, the lamps only open and shut, and what drifts in the air is left out.
  */
 import Phaser from 'phaser';
-import { DEFAULT_SPECIES, LOBBY3_DARK, LOBBY3_ACORN, LOBBY3_EYES, LOBBY3_EYE_FRAME, LOBBY3_HANDS, LOBBY3_SMILE, LOBBY3_POOL, LOBBY3_GROUND, LOBBY3_H, LOBBY3_ID, LOBBY3_LAYERS, LOBBY3_PIECES, LOBBY3_VIEWS, LOBBY3_VIEW_MARGIN, LOBBY3_W, ROOM_H, ROOM_W, lobbyArt, lobbyPiece, rectCenter, type OwlLook, type Vec2, speciesOf } from '@owl-park/shared';
-import { OWL_H, OWL_W, SPECIES_FLIGHT_LAYERS, WING_H, WING_W } from './art';
+import { LOBBY3_ACORN, LOBBY3_BLOSSOMS, LOBBY3_DARK, LOBBY3_GROUND, LOBBY3_H, LOBBY3_ID, LOBBY3_LAMPS, LOBBY3_LAMP_FRAMES, LOBBY3_LAMP_SHEET, LOBBY3_LAYERS, LOBBY3_NEST_BUDS, LOBBY3_OWN_LAMP, LOBBY3_PIECES, LOBBY3_POOL, LOBBY3_VIEWS, LOBBY3_VIEW_MARGIN, LOBBY3_W, ROOM_H, ROOM_W, lobbyArt, lobbyPiece, rectCenter, speciesOf, type OwlLook, type Vec2 } from '@owl-park/shared';
 import { FLAT_PIECE_DEPTH } from './ambience';
-import { FAR_RATE, GroundColours, NEAR_RATE, allLit, farSize, fernBack, fernHalf, layerCentre, lightOn, lightTint, litAt, welcomeAt } from './lobbyLight';
+import { FAR_RATE, GroundColours, NEAR_RATE, allLit, farSize, fernBack, fernHalf, layerCentre, lightOn, lightTint, litAt } from './lobbyLight';
 import { hexOf, onCanvas, tintedTexture } from './canvasTint';
-import { SHY_SHEET, ShyTree, treeKnows, treeMeets, type Hand } from './shyTree';
-import { StrayLight, type StrayMood } from './strayLight';
+import { LampBell, cropAt, lampImage, ready as lampsReady } from './lampBell';
+import { LampRow, OFFSETS, glowOf, type LampAt } from './lampRow';
+import { LAMP, ShyLamp, lineAt, treeKnows, treeMeets, type LampFrame } from './shyLamp';
 import { symbolTexture } from './symbols';
 
 /** What shows past the lobby's edges while a camera is drawn back past them: the dark its painting ends in. */
@@ -32,27 +32,28 @@ export const LOBBY3_BEYOND = '#050d1c';
 const FOOT_DARK = 0x050d1c;
 
 /** Depths: behind the ground (the room's tiles, -1), just over it, and over every owl (as a room's overlay). */
-const DEPTH = { far: -1.2, view: -1.1, dark: -0.95, smile: -0.91, eyes: -0.9, hands: -0.89, pool: -0.88, breath: -0.75, welcome: -0.7, stray: -0.65, motes: LOBBY3_H + 80, near: LOBBY3_H + 100 } as const;
+const DEPTH = { far: -1.2, view: -1.1, dark: -0.95, blossom: -0.9, pool: -0.88, breath: -0.75, line: -0.7, motes: LOBBY3_H + 80, near: LOBBY3_H + 100 } as const;
 /** The dark layer is drawn in this many strips, each fading down its own height, so the light's front runs smoothly over it. */
 const STRIPS = 12;
 /** The Canvas renderer draws a picture in one strength all over, so there the strips are thinner and each takes its middle's. */
 const CANVAS_STRIPS = 60;
 /** The colour map's cells: one a hundred room px. */
 const CELL = 100;
-/** The welcome's size on the grass, and its middle (room px): inside the ring, clear of the roots along its front. */
-const WELCOME = { x: 2400, y: 1642, w: 540, h: 262 } as const;
 const GOLD = 0xffce70;
 /** The rising air's light here: the tunnel's gold, and fainter than the moon's over a dark floor. */
 export const LOBBY3_RISING = { tint: 0xffdf9a, shaft: 0.6 } as const;
 /** The foot of the painting eases into the dark past it, this deep (room px), in this many steps. */
 const FOOT = { depth: 260, steps: 13 } as const;
-/** The tree's hands: a spray's size (room px), and how fast one gets to where it is going (a share a second). */
-const HAND = { size: 236, speed: 13 } as const;
-/** The tree's breath: how long one is (ms), out for this share of it; the leaves that turn in it, how high they go and how wide. */
-const BREATH = { ms: 5600, out: 0.55, leaves: 9, high: 330, wide: 118 } as const;
-/** The leaves that lead the way in: how wide their light lies on the ground (room px), how many turn in it, how wide and high; and how long one lies where they have been (ms). */
-const LEAD = { w: 330, h: 164, leaves: 7, wide: 74, high: 120, liesMs: 7000, lies: 14 } as const;
-const LEAF_COLOURS = [0xffd873, 0xfac454, 0xf2a63e, 0xec9436] as const;
+/** The tree's breath: how long one is (ms), and out for this share of it. */
+const BREATH = { ms: 5600, out: 0.55 } as const;
+/** Lamps: how many of the first places are round the gate; how fast one opens and shuts (a share a second); how high a shadow hops. */
+const LAMPS = { near: 12, opens: 3.4, hop: 9 } as const;
+/** The lamp in the grass: how big it is; its stem's root and tip in the stem's picture (its px), how tall it stands (room px). */
+const GRASS_LAMP = { size: 1.2, bell: 0.98, root: { x: 150, y: 404 }, tip: { x: 62, y: 60 }, tall: 232, leans: 20 } as const;
+/** The line of lights in the grass: how many. */
+const LINE = 15;
+/** Its light as the owl has it: over its shoulder (room px from its feet). */
+const HELD = { x: 0, y: -84 } as const;
 /** How near the pool or the acorn an owl has to be (room px). */
 const NEAR_BY = { pool: 760, acorn: 430 } as const;
 
@@ -81,6 +82,34 @@ export interface LitOwl {
   setLight(tint: number): void;
 }
 
+/** An owl with a lamp in the row. */
+export interface LampOwl {
+  readonly id: string;
+  look: OwlLook;
+  pos: Vec2;
+  readonly lookingBack?: boolean;
+}
+
+/** The visitor's own owl; what it does about the lamp is its own (Owl.ts), where it can. */
+export interface OwnOwl extends LampOwl {
+  facing(): 1 | -1;
+  readonly lookingBack: boolean;
+  startle?(dir: 1 | -1): unknown;
+  glanceAt?(x: number | null): unknown;
+  delight?(): unknown;
+  setGlow?(tint: number | null, strength: number): unknown;
+}
+
+/** One light over the whole painting (LobbyShade): told how far the tree blushes, 0 to 1. */
+export interface ShadeLike {
+  setBlush(k: number): void;
+}
+/** The room's own sounds (LobbySound): the music's mood, and one sound, `pan` from -1 (left) to 1. */
+export interface SoundLike {
+  setMood(mood: 'waiting' | 'shy' | 'caught' | 'carried' | 'home'): void;
+  play(name: 'pop' | 'duck' | 'caught' | 'hung' | 'other', pan: number): void;
+}
+
 /** Whether the park draws this room by this file. */
 export function isPaintedLobby(room: { id: string }): boolean {
   return room.id === LOBBY3_ID;
@@ -95,29 +124,40 @@ export class LobbyView {
   /** The painted leaf pile, for the room's own pile to throw up and gather again (LeafPile.ts). */
   leaves: Phaser.GameObjects.Image | null = null;
   private readonly views: Array<{ img: Phaser.GameObjects.Image; x: number; y: number }> = [];
-  private readonly eyes: Phaser.GameObjects.Image[] = [];
-  /** The tree's hands, and where each is just now, on its way to where the tree has it. */
-  private readonly hands: Array<{ img: Phaser.GameObjects.Image; eye: Vec2; out: 1 | -1; at: Hand }> = [];
-  private smile: Phaser.GameObjects.Image | null = null;
-  private smileIn = 0;
+  /** The one light over the painting, and the room's sounds: set here by whoever builds the room (RoomScene), where it has them. */
+  shade: ShadeLike | null = null;
+  sound: SoundLike | null = null;
+  private readonly lamp: ShyLamp;
+  private readonly row = new LampRow(LOBBY3_LAMPS.length, LAMPS.near);
+  /** The lamps on the tree: each place's own, and by owl the small ones beside them. */
+  private readonly bells: Array<{ bell: LampBell; x: number; y: number; open: number; owl: string | null }> = [];
+  private readonly beside = new Map<string, { bell: LampBell; at: LampAt; open: number }>();
+  /** How each owl moves, for its shadow to hop with it: where it was, and till when it hops. */
+  private readonly moves = new Map<string, { x: number; y: number; till: number }>();
+  private own: { bell: LampBell; hook: Phaser.GameObjects.Image } | null = null;
+  private grass: { bell: LampBell; stem: Phaser.GameObjects.Image; tufts: [Phaser.GameObjects.Image, Phaser.GameObjects.Image]; pool: Phaser.GameObjects.Image } | null = null;
+  private readonly line: Array<{ leaf: Phaser.GameObjects.Image; light: Phaser.GameObjects.Image }> = [];
+  private readonly blossoms: Phaser.GameObjects.Image[] = [];
+  private bloomed = 0;
+  private spark: Phaser.GameObjects.Image[] = [];
+  private heldColour = '';
+  private wasCarried = false;
+  private beckon: Phaser.GameObjects.Image | null = null;
+  private ringing = 0;
+  private lampsAt = 0;
+  private me: OwnOwl | null = null;
   /** What stands on the grass and could hide an owl behind it: seen through while the visitor's own is there. */
   private readonly screens: Array<{ img: Phaser.GameObjects.Image; rect: { x: number; y: number; w: number; h: number }; foot: number }> = [];
-  private readonly stray = new StrayLight();
-  private puddle: { glow: Phaser.GameObjects.Image; turning: Phaser.GameObjects.Image[]; drops: Array<{ img: Phaser.GameObjects.Image; at: number }> } | null = null;
   private pool: Phaser.GameObjects.Image | null = null;
   private poolIn = 0;
   private acorn: { img: Phaser.GameObjects.Image; x: number; from: number; to: number; at: number } | null = null;
-  private readonly whirl: Phaser.GameObjects.Image[] = [];
   private breathGlow: Phaser.GameObjects.Image | null = null;
   private breathOut: Phaser.GameObjects.Particles.ParticleEmitter[] = [];
   private seenAt = 0;
-  private readonly tree: ShyTree;
-  /** Where the visitor's own owl was, for how fast it goes up or down the room. */
-  private last: { at: number; y: number; vy: number } | null = null;
+  /** Where the visitor's own owl was, for how fast it goes. */
+  private last: { at: number; x: number; y: number; vx: number; vy: number } | null = null;
   private lastX = 0;
   private fittedFor = '';
-  private welcome: Phaser.GameObjects.Image[] = [];
-  private welcomeFor = '';
   /** No WebGL on this device: no tints, and no picture fading down its height. */
   private readonly canvas: boolean;
   /** When the visitor's own owl landed (this page's ms); null, the light is still off. */
@@ -129,11 +169,11 @@ export class LobbyView {
     private readonly scene: Phaser.Scene,
     private readonly opts: {
       calm: () => boolean;
-      /** The visitor's own look: the welcome takes the shape of its kind of owl. */
+      /** The visitor's own look: its lamp is in its colour, with its kind of owl in it. */
       look: () => OwlLook;
       /** Whether the light waits for the owl to land (it comes in to the ring), or was on already (it comes back by the gate). */
       waits: boolean;
-      /** The tree has just been caught looking. */
+      /** The tree has just been found out. */
       onCaught?: () => void;
     },
   ) {
@@ -148,33 +188,7 @@ export class LobbyView {
       const img = add(c.x, c.y, key, DEPTH.view).setDisplaySize(rect.w + 2 * LOBBY3_VIEW_MARGIN, rect.h + 2 * LOBBY3_VIEW_MARGIN);
       this.views.push({ img, x: c.x, y: c.y });
     }
-    this.tree = new ShyTree(rectCenter(lobbyPiece('gate').rect).x, treeKnows(store()));
-    this.tree.onCaught = () => {
-      treeMeets(store());
-      this.shakeLeaves();
-      opts.onCaught?.();
-    };
-    for (const { key, pos } of LOBBY3_EYES) {
-      if (!has(key)) continue;
-      const img = add(pos.x, pos.y, key, DEPTH.eyes);
-      const { width, height } = img.texture.get('__BASE');
-      const w = width / SHY_SHEET.cols;
-      const h = height / SHY_SHEET.rows;
-      for (let i = 0; i < SHY_SHEET.cols * SHY_SHEET.rows; i++) if (!img.texture.has(`f${i}`)) img.texture.add(`f${i}`, 0, (i % SHY_SHEET.cols) * w, Math.floor(i / SHY_SHEET.cols) * h, w, h);
-      this.eyes.push(img.setFrame('f0').setDisplaySize(LOBBY3_EYE_FRAME, LOBBY3_EYE_FRAME).setAlpha(0));
-    }
-    if (has(LOBBY3_SMILE.key)) {
-      const { key, pos, w, h } = LOBBY3_SMILE;
-      const img = add(pos.x, pos.y, key, DEPTH.smile).setAlpha(0);
-      const half = img.texture.get('__BASE').height / 2;
-      for (const i of [0, 1]) if (!img.texture.has(`f${i}`)) img.texture.add(`f${i}`, 0, 0, i * half, img.texture.get('__BASE').width, half);
-      this.smile = img.setFrame('f0').setDisplaySize(w, h);
-    }
-    LOBBY3_HANDS.forEach((key, i) => {
-      if (!has(key)) return;
-      const eye = LOBBY3_EYES[i]!.pos;
-      this.hands.push({ img: add(eye.x, eye.y, key, DEPTH.hands).setDisplaySize(HAND.size, HAND.size).setAlpha(0), eye, out: i === 0 ? -1 : 1, at: { x: 0, y: 0, turn: 0 } });
-    });
+    this.lamp = new ShyLamp(treeKnows(store()));
     if (has(LOBBY3_POOL.key)) this.pool = add(LOBBY3_POOL.pos.x, LOBBY3_POOL.pos.y, LOBBY3_POOL.key, DEPTH.pool).setDisplaySize(LOBBY3_POOL.w, LOBBY3_POOL.h).setAlpha(0);
     if (has(LOBBY3_ACORN.key)) {
       const { x, y } = LOBBY3_ACORN.pos;
@@ -212,7 +226,7 @@ export class LobbyView {
     this.unlit = this.wasOn ? [] : cells(LOBBY3_LAYERS.dark, LOBBY3_DARK);
     this.drift();
     this.breathe();
-    this.puddle = opts.calm() ? null : this.layPuddle();
+    if (has(LOBBY3_LAMP_SHEET.key)) this.hangLamps();
     this.fit();
   }
 
@@ -294,11 +308,11 @@ export class LobbyView {
     }
   }
 
-  /** The tree laughs, and leaves come down off it over the gate. */
+  /** The tree is found out, and a few petals and leaves come down off it over the gate. */
   private shakeLeaves(): void {
     if (this.opts.calm()) return;
     const e = this.scene.add
-      .particles(0, 0, this.coloured(symbolTexture(this.scene, 'leaf'), 0xf2a63e), {
+      .particles(0, 0, this.coloured(symbolTexture(this.scene, 'leaf'), 0xffc3d6), {
         emitting: false,
         lifespan: { min: 3200, max: 5600 },
         speedY: { min: 90, max: 230 },
@@ -306,58 +320,263 @@ export class LobbyView {
         rotate: { start: 0, end: 420 },
         scale: { min: 0.35, max: 0.75 },
         alpha: { values: [0, 1, 1, 0] },
-        tint: [0xf2a63e, 0xfac454, 0xe27a2c, 0xec9436],
+        tint: [0xffc3d6, 0xffdce8, 0xf79ab8, 0xfac454],
         emitZone: { type: 'random', source: new Phaser.Geom.Rectangle(1700, 120, 1400, 260) } as unknown as Phaser.Types.GameObjects.Particles.EmitZoneData,
       })
       .setDepth(DEPTH.motes);
-    e.explode(46);
+    e.explode(34);
     this.scene.time.delayedCall(6000, () => e.destroy());
   }
 
-  /** One frame of the tree's eyes, watching the visitor's own owl. */
-  watch(now: number, owl: { pos: Vec2; facing(): 1 | -1; lookingBack: boolean }): void {
+  /** The lamps on the tree and in the grass, the line of lights, and the blossoms: all of it drawn once, and only moved after. */
+  private hangLamps(): void {
+    const { scene } = this;
+    if (!lampsReady(scene)) return;
+    const add = (name: Parameters<typeof lampImage>[1], at: Vec2, x: number, y: number, depth: number) => lampImage(scene, name, at).setPosition(x, y).setDepth(depth);
+    LOBBY3_BLOSSOMS.forEach(([x, y, size, turn, kind]) => {
+      const img = add(`blossom-${kind as 0 | 1 | 2 | 3}`, { x: 60, y: 60 }, x, y, DEPTH.blossom).setAngle(turn);
+      this.blossoms.push(img.setData('size', img.scaleX * size * 1.5).setVisible(false));
+    });
+    // Round the gate a lamp hangs in the tunnel's mouth: over an owl further in, and behind one still on the path.
+    const deep = (y: number) => (y < 700 ? 900 : y + 280);
+    const hook = (p: { x: number; y: number; size: number; twig: 0 | 1 | 2 }) => {
+      const img = add(`twig-${p.twig}`, { x: 100, y: 146 }, p.x, p.y + 4 * p.size, deep(p.y) - 0.1);
+      return img.setScale(img.scaleX * p.size * 0.9);
+    };
+    for (const p of LOBBY3_LAMPS) {
+      hook(p);
+      this.bells.push({ bell: new LampBell(scene, p.x, p.y, p.size, deep(p.y)), x: p.x, y: p.y, open: 0, owl: null });
+    }
+    const o = LOBBY3_OWN_LAMP;
+    const ownHook = hook(o);
+    const beckon = this.glow(o.x, o.y + 34, 240, 240, 0xffd682, deep(o.y) - 0.2);
+    this.own = { bell: new LampBell(scene, o.x, o.y, o.size, deep(o.y) + 0.1), hook: ownHook };
+    this.beckon = beckon;
+    add('nest', { x: 180, y: 100 }, LOBBY3_NEST_BUDS.x, LOBBY3_NEST_BUDS.y, lobbyPiece('crate').rect.y + (lobbyPiece('crate').cutOut?.foot ?? 0) + 0.1);
+    for (let i = 0; i < LINE; i++) {
+      const light = this.glow(0, 0, 130, 78, 0xa8ffcf, DEPTH.line);
+      const leaf = add(i % 2 ? 'clover-1' : 'clover-0', { x: 60, y: 60 }, 0, 0, DEPTH.line).setAngle(i * 47);
+      this.line.push({ light, leaf: leaf.setData('size', leaf.scaleX * (0.62 + 0.16 * (i % 3))) });
+    }
+    const pool = this.glow(0, 0, 460, 170, 0xffce6e, DEPTH.line + 0.01).setBlendMode(Phaser.BlendModes.NORMAL);
+    const stem = add('stem', GRASS_LAMP.root, 0, 0, 0);
+    // One tuft at its root, and one for its head to go down into.
+    const tuft = (size: number) => {
+      const img = add('tuft', { x: 130, y: 98 }, 0, 0, 0);
+      return img.setScale(img.scaleX * size);
+    };
+    stem.setScale(stem.scaleX * GRASS_LAMP.size);
+    this.grass = { stem, tufts: [tuft(1.15), tuft(1.05)], pool, bell: new LampBell(scene, 0, 0, GRASS_LAMP.bell, 0) };
+    this.spark = [this.glow(0, 0, 330, 330, GOLD, DEPTH.motes), this.glow(0, 0, 92, 92, 0xfffbe6, DEPTH.motes)];
+    this.lamp.onEvent = (e, x) => this.heard(e, x);
+    if (treeKnows(store())) this.bloomed = 0.3;
+  }
+
+  private glow(x: number, y: number, w: number, h: number, tint: number, depth: number): Phaser.GameObjects.Image {
+    const img = this.scene.add.image(x, y, this.coloured('fx-glow', tint)).setBlendMode(Phaser.BlendModes.ADD).setDepth(depth).setDisplaySize(w, h).setVisible(false);
+    return this.canvas ? img : img.setTint(tint);
+  }
+
+  /** What the lamp in the grass has just done: its sound, and what the owl makes of it. */
+  private heard(e: 'pop' | 'duck' | 'caught' | 'given' | 'hung', x: number): void {
+    const cam = this.scene.cameras.main;
+    const pan = Math.max(-1, Math.min(1, (x - (cam.scrollX + cam.width / 2)) / (cam.width / cam.zoom / 2)));
+    const me = this.me;
+    if (e !== 'given') this.sound?.play(e, pan);
+    this.sound?.setMood(e === 'caught' ? 'caught' : e === 'given' ? 'carried' : e === 'hung' ? 'home' : 'shy');
+    if (e === 'pop') me?.glanceAt?.(x);
+    if (e === 'duck') me?.glanceAt?.(null);
+    if (e === 'caught') {
+      treeMeets(store());
+      me?.glanceAt?.(x);
+      this.shakeLeaves();
+      this.opts.onCaught?.();
+    }
+    if (e === 'given') me?.delight?.();
+  }
+
+  /** One frame of the lamp that is shy of the visitor's own owl. */
+  watch(now: number, owl: OwnOwl): void {
     const dt = this.last ? (now - this.last.at) / 1000 : 0;
-    const vy = this.last && dt > 0 && dt < 0.5 ? this.last.vy + ((owl.pos.y - this.last.y) / dt - this.last.vy) * Math.min(1, dt * 12) : 0;
-    this.last = { at: now, y: owl.pos.y, vy };
-    this.lastX = owl.pos.x;
+    const k = Math.min(1, dt * 12);
+    const speed = (v: number, d: number) => (this.last && dt > 0 && dt < 0.5 ? v + (d / dt - v) * k : 0);
+    this.last = { at: now, x: owl.pos.x, y: owl.pos.y, vx: speed(this.last?.vx ?? 0, owl.pos.x - (this.last?.x ?? 0)), vy: speed(this.last?.vy ?? 0, owl.pos.y - (this.last?.y ?? 0)) };
+    this.me = owl;
     const calm = this.opts.calm();
-    const lit = litAt(LOBBY3_EYES[0]!.pos.y + 300, this.since(now), calm);
+    const since = this.since(now);
     const step = this.seenAt ? Math.min(0.1, (now - this.seenAt) / 1000) : 1;
     this.seenAt = now;
-    const face = this.tree.face(now, { pos: owl.pos, facing: owl.facing(), vy, lookingBack: owl.lookingBack, faceShown: this.faceShown() }, lit >= 1);
-    this.smileIn += ((face.smile === 'none' ? 0 : 1) - this.smileIn) * Math.min(1, step * 6);
-    this.smile?.setFrame(face.smile === 'laughing' ? 'f1' : 'f0').setAlpha(lit * this.smileIn);
     for (const { img, rect, foot } of this.screens) {
       const behind = owl.pos.y < foot && owl.pos.y > rect.y + 40 && owl.pos.x > rect.x - 20 && owl.pos.x < rect.x + rect.w + 20;
       img.setAlpha(img.alpha + ((behind ? 0.45 : 1) - img.alpha) * Math.min(1, step * 8));
     }
-    for (const img of this.eyes) img.setFrame(`f${face.eyes}`).setAlpha(lit);
-    const k = calm ? Math.min(1, step * 5) : Math.min(1, step * HAND.speed);
-    this.hands.forEach(({ img, eye, out, at }, i) => {
-      const to = face.hands[i]!;
-      at.x += (to.x - at.x) * k;
-      at.y += (to.y - at.y) * k;
-      at.turn += (to.turn - at.turn) * k;
-      img.setPosition(eye.x + out * at.x, eye.y + at.y).setAngle(out * at.turn).setAlpha(lit);
-    });
-    this.showPool(now, owl.pos, lit, step);
+    const f = this.lamp.tick(now, { pos: owl.pos, facing: owl.facing(), vx: this.last.vx, vy: this.last.vy, lookingBack: owl.lookingBack }, this.hasLanded && litAt(LOBBY3_DARK.y + LOBBY3_DARK.h, since, calm) >= 1, calm);
+    this.showGrassLamp(now, f, owl, calm);
+    this.showLine(now, f, calm);
+    this.showBlush(f, step);
+    this.showOwn(now, f, owl);
+    this.ringing = f.ring;
+    this.showPool(now, owl.pos, litAt(560, since, calm), step);
     this.rollAcorn(now, owl.pos);
-    if (!calm) this.showBreath(now, lit);
-    const mood: StrayMood = this.tree.mood === 'friend' ? 'friend' : this.tree.mood === 'caught' ? 'caught' : this.tree.curious(now) ? 'peeping' : 'hidden';
-    this.showPuddle(now, mood, owl.pos);
+    if (!calm) this.showBreath(now, litAt(560, since, calm));
   }
 
-  /** Both the tree's eyes are on the screen, whole. */
-  private faceShown(): boolean {
-    const cam = this.scene.cameras.main;
-    const half = { w: cam.width / cam.zoom / 2, h: cam.height / cam.zoom / 2 };
-    const mid = { x: cam.scrollX + cam.width / 2, y: cam.scrollY + cam.height / 2 };
-    return LOBBY3_EYES.every(({ pos }) => Math.abs(pos.x - mid.x) < half.w - 70 && pos.y - 60 > mid.y - half.h);
+  private colourOf(look: OwlLook): number {
+    return glowOf(look.accent);
   }
 
-  /** How long ago the tree was caught (ms), while it is being caught; null otherwise. */
+  private showGrassLamp(now: number, f: LampFrame, owl: OwnOwl, calm: boolean): void {
+    const g = this.grass;
+    if (!g) return;
+    const { x, y, side, up, open, lean, tremble, waving, light } = f.ground;
+    const shown = up > 0.01;
+    for (const img of [g.stem, ...g.tufts]) img.setVisible(shown);
+    if (!shown) {
+      g.bell.box.setVisible(false);
+      g.pool.setVisible(false);
+      return;
+    }
+    const { size, tall, root, tip, leans } = GRASS_LAMP;
+    const shake = calm ? 0 : tremble * Math.sin(now / 21) * 3.2;
+    // Toward the owl: it hangs its head to that side already. A wave is the whole of it, there and back.
+    const turn = -side * (lean * leans - (waving && !calm ? 9 * Math.sin(now / 150) : 0)) + (calm ? 0 : 1.6 * Math.sin(now / 760)) + shake;
+    const sunk = (1 - up) * tall;
+    const rootY = y + sunk;
+    g.stem.setPosition(x, rootY).setFlipX(side < 0).setAngle(turn).setDepth(y);
+    // Flipped, its root is as far from the other edge of its picture.
+    const fr = LOBBY3_LAMP_FRAMES.stem;
+    g.stem.setOrigin(side < 0 ? 1 - (root.x - fr.left) / fr.w : (root.x - fr.left) / fr.w, (root.y - fr.top) / fr.h);
+    cropAt(g.stem.setVisible(true), y + 2);
+    const r = (turn * Math.PI) / 180;
+    const dx = (side * (tip.x - root.x) * size) / 2;
+    const dy = ((tip.y - root.y) * size) / 2;
+    const bx = x + dx * Math.cos(r) - dy * Math.sin(r);
+    const by = rootY + dx * Math.sin(r) + dy * Math.cos(r);
+    g.bell.box.setPosition(bx, by).setDepth(y + 0.1);
+    const colour = this.colourOf(owl.look);
+    g.bell.set({ open, colour, species: null, light, turn: turn * 0.5 + (calm ? 0 : 3 * Math.sin(now / 430)) + shake, hop: 0, alpha: 1, ground: y + 2 });
+    // Down in the grass it still shines through: it is no good at hiding.
+    g.pool.setVisible(light > 0.02).setPosition(x - side * 34, y + 4).setAlpha(Math.min(0.8, 0.42 * light + (up < 0.5 ? 0.45 : 0)));
+    const wiggle = calm ? 0 : (tremble * 5 + (up < 0.5 ? 2.4 : 0)) * Math.sin(now / 48);
+    g.tufts[0].setPosition(x, y + 6).setAngle(wiggle).setDepth(y + 0.2);
+    const down = Math.max(0, Math.min(1, (0.85 - up) * 6));
+    g.tufts[1].setVisible(down > 0).setPosition(x - side * 54, y + 9).setAngle(-wiggle).setAlpha(down).setDepth(y + 0.3);
+  }
+
+  /** The line of lights under the grass, from the tree to its lamp: out along it, clover opening as it comes. */
+  private showLine(now: number, f: LampFrame, calm: boolean): void {
+    const { x, y, line } = f.ground;
+    // Found out, the blush runs home along it.
+    const back = f.blush > 0 && this.lamp.mood === 'caught' ? f.blush : 0;
+    this.line.forEach(({ leaf, light }, i) => {
+      const k = (i + 0.6) / LINE;
+      const on = Math.max(0, Math.min(1, line * (LINE + 1) - i));
+      const p = lineAt(k, x, y);
+      const pulse = calm ? 0 : 0.18 * Math.sin(now / 230 - i * 0.7);
+      const pink = back > 0 && 1 - k < back * 1.2;
+      leaf.setVisible(on > 0.02).setPosition(p.x + 16 * Math.sin(i * 2.3), p.y).setScale((leaf.getData('size') as number) * (0.4 + 0.6 * on));
+      light.setVisible(on > 0.02).setPosition(p.x, p.y + 4).setAlpha(on * (pink ? 0.7 : 0.42 + pulse));
+      if (!this.canvas) light.setTint(pink ? 0xff9ec0 : 0xa8ffcf);
+    });
+  }
+
+  /** The tree's blush, and the blossoms that open in its wake; they stay. */
+  private showBlush(f: LampFrame, step: number): void {
+    this.shade?.setBlush(f.blush);
+    this.bloomed = Math.max(this.bloomed, f.blush);
+    if (this.bloomed <= 0) return;
+    const n = this.blossoms.length;
+    this.blossoms.forEach((img, i) => {
+      const to = Math.max(0, Math.min(1, (this.bloomed * 1.15 - i / n) * 6));
+      const at = ((img.getData('at') as number | undefined) ?? 0) + (to - ((img.getData('at') as number | undefined) ?? 0)) * Math.min(1, step * 7);
+      if (Math.abs(at - ((img.getData('at') as number | undefined) ?? 0)) < 0.0005 && at > 0) return;
+      img.setData('at', at).setVisible(at > 0.03).setScale((img.getData('size') as number) * at);
+    });
+  }
+
+  /** The place kept over the gate, the light on its way to the owl or to it, and the light the owl carries. */
+  private showOwn(now: number, f: LampFrame, owl: OwnOwl): void {
+    const o = LOBBY3_OWN_LAMP;
+    const colour = this.colourOf(owl.look);
+    if (this.own) {
+      const sway = this.opts.calm() ? 0 : 1.6 * Math.sin(now / 900) + f.ring * 5 * Math.sin(now / 110);
+      this.own.bell.set({ open: f.own, colour, species: speciesOf(owl.look).id, light: 1, turn: sway, hop: this.hopOf(owl, now), alpha: f.own > 0.02 ? 1 : 0 });
+    }
+    this.beckon?.setVisible(f.beckons > 0.02).setAlpha(0.55 * f.beckons * (0.8 + 0.2 * Math.sin(now / 380)));
+    const held = { x: owl.pos.x + HELD.x, y: owl.pos.y + HELD.y };
+    const g = f.ground;
+    const from = f.hop?.to === 'gate' ? held : { x: g.x - g.side * 120, y: g.y - 120 };
+    const to = f.hop?.to === 'gate' ? { x: o.x, y: o.y + 120 * o.size } : held;
+    for (const [i, img] of this.spark.entries()) {
+      img.setVisible(f.hop !== null);
+      if (!f.hop) continue;
+      const t = f.hop.t * f.hop.t * (3 - 2 * f.hop.t);
+      img.setPosition(from.x + (to.x - from.x) * t, from.y + (to.y - from.y) * t - Math.sin(t * Math.PI) * (f.hop.to === 'gate' ? 60 : 110)).setAlpha(i ? 1 : 0.75);
+    }
+    if (f.carried && !this.wasCarried) {
+      this.wasCarried = true;
+      this.heard('given', owl.pos.x);
+    }
+    const glows = f.carried ? `${colour}` : '';
+    if (glows !== this.heldColour) {
+      this.heldColour = glows;
+      owl.setGlow?.(f.carried ? colour : null, f.carried ? 1 : 0);
+    }
+  }
+
+  /** How high an owl's shadow hops just now: with its owl, as it goes anywhere or turns its head right round. */
+  private hopOf(owl: LampOwl, now: number): number {
+    if (this.opts.calm()) return 0;
+    let m = this.moves.get(owl.id);
+    if (!m) this.moves.set(owl.id, (m = { x: owl.pos.x, y: owl.pos.y, till: 0 }));
+    if (Math.hypot(owl.pos.x - m.x, owl.pos.y - m.y) > 6 || owl.lookingBack) Object.assign(m, { x: owl.pos.x, y: owl.pos.y, till: now + 320 });
+    return now < m.till ? LAMPS.hop * Math.abs(Math.sin(now / 105)) : 0;
+  }
+
+  /** One frame of the lamps on the tree: one lit for every other owl in the room (`others`), the rest buds. */
+  lamps(now: number, others: readonly LampOwl[]): void {
+    if (this.bells.length === 0) return;
+    const calm = this.opts.calm();
+    const since = this.since(now);
+    const step = this.lampsAt ? Math.min(0.1, (now - this.lampsAt) / 1000) : 0;
+    this.lampsAt = now;
+    const by = new Map(others.map((o) => [o.id, o]));
+    const at = this.row.owls(by.keys());
+    const owner = new Map<number, LampOwl>();
+    for (const [id, a] of at) if (a.beside === 0) owner.set(a.place, by.get(id)!);
+    const sway = (i: number) => (calm ? 0 : 2.2 * Math.sin(now / 1100 + i * 1.9) + this.ringing * 7 * Math.sin(now / 110 + i * 0.7));
+    const toward = (open: number, to: number) => open + Math.max(-step * LAMPS.opens, Math.min(step * LAMPS.opens, to - open));
+    this.bells.forEach((b, i) => {
+      const o = owner.get(i);
+      const lit = litAt(b.y + 260, since, calm);
+      b.open = toward(b.open, o && lit >= 1 ? 1 : 0);
+      if (o && b.owl !== o.id && b.open < 0.05 && this.ringing === 0 && since > 6000 && since < Infinity) this.sound?.play('other', 0);
+      b.owl = o?.id ?? null;
+      b.bell.set({ open: b.open, colour: o ? this.colourOf(o.look) : GOLD, species: o ? speciesOf(o.look).id : null, light: 1, turn: sway(i) * (o ? 1 : 0.7), hop: o ? this.hopOf(o, now) : 0, alpha: 0.35 + 0.65 * lit });
+    });
+    for (const [id, a] of at) {
+      if (a.beside === 0 || this.beside.has(id)) continue;
+      const p = LOBBY3_LAMPS[a.place]!;
+      const off = OFFSETS[a.beside]!;
+      const depth = this.bells[a.place]!.bell.box.depth + 0.01 * a.beside;
+      this.beside.set(id, { at: a, open: 0, bell: new LampBell(this.scene, p.x + off.x * p.size, p.y + off.y * p.size, p.size * off.size, depth) });
+    }
+    for (const [id, b] of this.beside) {
+      const o = by.get(id);
+      const a = at.get(id);
+      b.open = toward(b.open, o && a === b.at ? 1 : 0);
+      if ((!o || a !== b.at) && b.open <= 0) {
+        b.bell.destroy();
+        this.beside.delete(id);
+        continue;
+      }
+      b.bell.set({ open: b.open, colour: o ? this.colourOf(o.look) : GOLD, species: o ? speciesOf(o.look).id : null, light: 0.8, turn: sway(b.at.place + b.at.beside), hop: 0, alpha: Math.min(1, b.open * 4) });
+    }
+  }
+
+  /** How long ago the visitor's lamp was found out (ms), while it is; null otherwise. */
   caughtFor(now: number): number | null {
-    return this.tree.caughtFor(now);
+    return this.lamp.caughtFor(now);
   }
 
   /** What the pool shows: the lit gate, upside down, plainer as the owl comes near. */
@@ -390,7 +609,7 @@ export class LobbyView {
     a.img.setPosition(a.x, pos.y - 7 * Math.abs(Math.sin(t * Math.PI * 2)) * (1 - t)).setAngle(((a.x - pos.x) / (Math.PI * size)) * 360);
   }
 
-  /** The tree breathing: a glow and wisps out of its gate and down the path, and leaves turning up through the rising air. */
+  /** The tree breathing: a glow and wisps out of its gate and down the path, and up through the rising air. */
   private breathe(): void {
     if (this.opts.calm()) return;
     const air = rectCenter(lobbyPiece('rising-air').rect);
@@ -407,81 +626,21 @@ export class LobbyView {
       .particles(0, 0, wisp, { ...look, lifespan: 2600, frequency: 260, speedY: { min: -170, max: -120 }, scale: { start: 1, end: 0.55 }, rotate: { min: -10, max: 10 }, alpha: { values: [0, 0.34, 0.24, 0] }, emitZone: area(air.x - 90, air.y - 10, 180, 60) })
       .setDepth(air.y + 40);
     this.breathOut = [down, up];
-    const colours = [0xf2a63e, 0xfac454, 0xe27a2c, 0xec9436];
-    for (let i = 0; i < BREATH.leaves; i++) {
-      const c = colours[i % colours.length]!;
-      const img = this.scene.add.image(air.x, air.y, this.coloured(symbolTexture(this.scene, 'leaf'), c)).setScale(0.55 + 0.1 * (i % 3)).setAlpha(0);
-      if (!this.canvas) img.setTint(c);
-      this.whirl.push(img);
-    }
   }
 
-  /** One frame of the breath: how far out it is; held while the tree is found out. */
+  /** One frame of the breath: how far out it is; held while the tree is found out. The gate itself never dims. */
   private showBreath(now: number, lit: number): void {
-    const held = this.tree.mood === 'caught' && (this.caughtFor(now) ?? 0) < 1500;
+    const held = (this.caughtFor(now) ?? Infinity) < 1500;
     const t = (now % BREATH.ms) / BREATH.ms;
     const out = !held && lit >= 1 && t < BREATH.out;
-    const strong = held ? 0 : Math.max(0, Math.sin((Math.min(1, t / BREATH.out)) * Math.PI)) * lit;
+    const strong = held ? 0 : Math.max(0, Math.sin(Math.min(1, t / BREATH.out) * Math.PI)) * lit;
     this.breathGlow?.setAlpha(0.3 * strong);
     for (const e of this.breathOut) if (e.emitting !== out) e.emitting = out;
-    const air = rectCenter(lobbyPiece('rising-air').rect);
-    this.whirl.forEach((img, i) => {
-      // Round and up, wider as they go, faster on the breath out; behind the light on the far side.
-      const k = ((now / 5200 + i / BREATH.leaves) % 1 + 1) % 1;
-      const turn = now / 620 + i * 2.4 + k * 5;
-      const wide = BREATH.wide * (0.45 + 0.55 * k);
-      img.setPosition(air.x + Math.cos(turn) * wide, air.y + 30 - k * BREATH.high + Math.sin(turn) * wide * 0.34)
-        .setAngle((turn * 57.3 * 0.7) % 360)
-        .setDepth(air.y + Math.sin(turn) * 40)
-        .setAlpha(lit * Math.min(1, k * 7, (1 - k) * 4));
-    });
   }
 
-  /** The tree's light come out to look (strayLight.ts): a few gold leaves turning in a glow, which leave a trail of leaves lying back to the gate. */
-  private layPuddle(): NonNullable<LobbyView['puddle']> {
-    const glow = this.scene.add.image(0, 0, puddleTexture(this.scene)).setBlendMode(Phaser.BlendModes.ADD).setDepth(DEPTH.stray).setDisplaySize(LEAD.w, LEAD.h).setVisible(false);
-    const leaf = (i: number) => {
-      const c = LEAF_COLOURS[i % LEAF_COLOURS.length]!;
-      const img = this.scene.add.image(0, 0, this.coloured(symbolTexture(this.scene, 'leaf'), c)).setVisible(false);
-      return this.canvas ? img : img.setTint(c);
-    };
-    return {
-      glow,
-      turning: Array.from({ length: LEAD.leaves }, (_, i) => leaf(i).setScale(0.8 + 0.14 * (i % 3))),
-      drops: Array.from({ length: LEAD.lies }, (_, i) => ({ img: leaf(i).setDepth(DEPTH.stray).setScale(0.62), at: Number.NEGATIVE_INFINITY })),
-    };
-  }
-
-  private showPuddle(now: number, mood: StrayMood, owl: Vec2): void {
-    if (!this.puddle) return;
-    const p = this.stray.tick(now, mood, owl);
-    const { glow, turning, drops } = this.puddle;
-    glow.setVisible(p.shown).setPosition(p.x, p.y).setAlpha(0.62 * (1 - p.z / 160));
-    turning.forEach((img, i) => {
-      // Round and round over the light, each at its own height, drawn in as they leap and out as they land.
-      const k = i / LEAD.leaves;
-      const turn = now / 340 + i * 2.4;
-      const wide = LEAD.wide * (0.55 + 0.45 * Math.sin(i * 1.7) ** 2) * p.flat;
-      img.setVisible(p.shown)
-        .setPosition(p.x + Math.cos(turn) * wide, p.y - 14 - p.z - k * LEAD.high / Math.max(0.8, p.flat) + Math.sin(turn) * wide * 0.36)
-        .setAngle((turn * 57.3 * 0.8 + i * 50) % 360)
-        .setDepth(p.y + Math.sin(turn) * 30);
-    });
-    if (p.landed) {
-      const d = drops.reduce((a, b) => (b.at < a.at ? b : a));
-      d.at = now;
-      // Its tip toward the gate, near enough.
-      d.img.setPosition(p.x + 26 * Math.sin(now), p.y + 10 * Math.cos(now * 1.3)).setAngle((Math.atan2(620 - p.y, 2400 - p.x) * 180) / Math.PI + 24 * Math.sin(now * 0.7));
-    }
-    for (const d of drops) {
-      const k = 1 - (now - d.at) / LEAD.liesMs;
-      d.img.setVisible(k > 0).setAlpha(Math.min(1, Math.max(0, k) * 3));
-    }
-  }
-
-  /** The tree is peeking at the owl from behind it. */
-  peeking(now: number, x: number): boolean {
-    return this.tree.peeking(now, x);
+  /** The visitor's lamp is up in the grass behind its owl, and the owl may be told. */
+  peeking(now: number): boolean {
+    return this.lamp.hint(now);
   }
 
   /** Sizes and places what does not scroll with the room: whenever the camera is fitted again, or drawn back and in. */
@@ -559,7 +718,6 @@ export class LobbyView {
       }
     }
     this.placeFerns();
-    this.showWelcome(this.wasOn ? 0 : welcomeAt(since), now, calm);
     for (const o of owls) o.setLight(this.lightAt(o.pos, since, calm));
   }
 
@@ -572,62 +730,10 @@ export class LobbyView {
     return lightTint(lightOn(dark ? [0, 1, 2].map((k) => dark[k]! + (lit[k]! - dark[k]!) * on) as unknown as readonly [number, number, number] : lit));
   }
 
-  /** The light on the grass in the shape of the visitor's own owl, wings open, `k` strong. */
-  private showWelcome(k: number, now: number, calm: boolean): void {
-    if (k <= 0) {
-      for (const img of this.welcome) img.setVisible(false);
-      return;
-    }
-    const species = speciesOf(this.opts.look()).id;
-    if (species !== this.welcomeFor) {
-      const key = welcomeTexture(this.scene, species) ?? welcomeTexture(this.scene, DEFAULT_SPECIES);
-      if (!key) return;
-      for (const img of this.welcome) img.destroy();
-      // Two of the one picture: gold laid over the grass, thin enough to leave the blades showing, and a little added light so it glows.
-      const lay = (blend: Phaser.BlendModes) => this.scene.add.image(WELCOME.x, WELCOME.y, key).setDisplaySize(WELCOME.w, WELCOME.h).setBlendMode(blend).setDepth(DEPTH.welcome);
-      const halo = this.scene.add.image(WELCOME.x, WELCOME.y, this.coloured('fx-glow', GOLD)).setTint(GOLD).setBlendMode(Phaser.BlendModes.ADD).setDepth(DEPTH.welcome);
-      halo.setDisplaySize(WELCOME.w * 1.5, WELCOME.h * 1.5);
-      this.welcome = [halo, lay(Phaser.BlendModes.NORMAL), lay(Phaser.BlendModes.ADD)];
-      this.welcomeFor = species;
-    }
-    const breath = calm ? 1 : 1 + 0.06 * Math.sin(now / 420);
-    const [halo, over, glow] = this.welcome;
-    halo?.setVisible(true).setAlpha(0.14 * k * breath);
-    over?.setVisible(true).setAlpha(0.62 * k * breath);
-    glow?.setVisible(true).setAlpha(0.1 * k * breath);
+  /** For the page's debug state and its tests: whether the light is on, and how it stands with the visitor's lamp. */
+  state(): { lit: boolean; lamp: string; lamps: number } {
+    return { lit: this.strips.length === 0, lamp: this.lamp.mood, lamps: this.bells.filter((b) => b.owl !== null).length + this.beside.size };
   }
-
-  /** For the page's debug state and its tests: whether the light is on, and how strong the welcome is. */
-  state(now: number): { lit: boolean; welcome: number; shape: string; tree: string } {
-    const since = this.since(now);
-    return { lit: this.strips.length === 0, welcome: this.wasOn ? 0 : welcomeAt(since), shape: this.welcomeFor, tree: this.tree.mood };
-  }
-}
-
-/** A puddle of light: bright in the middle, soft at its edge, a little uneven round it. */
-function puddleTexture(scene: Phaser.Scene): string {
-  const key = 'lobby-puddle';
-  if (scene.textures.exists(key)) return key;
-  const c = document.createElement('canvas');
-  c.width = 256;
-  c.height = 128;
-  const g = c.getContext('2d')!;
-  g.save();
-  g.scale(1, 0.5);
-  const blob = (x: number, y: number, r: number, a: number) => {
-    const f = g.createRadialGradient(x, y, 0, x, y, r);
-    f.addColorStop(0, `rgba(255, 250, 220, ${a})`);
-    f.addColorStop(0.45, `rgba(255, 226, 140, ${a * 0.85})`);
-    f.addColorStop(0.78, `rgba(255, 200, 96, ${a * 0.34})`);
-    f.addColorStop(1, 'rgba(255, 190, 84, 0)');
-    g.fillStyle = f;
-    g.fillRect(x - r, y - r, 2 * r, 2 * r);
-  };
-  blob(128, 128, 118, 0.95);
-  for (const [x, y, r] of [[62, 96, 48], [196, 104, 52], [92, 186, 46], [174, 180, 50]] as const) blob(x, y, r, 0.4);
-  g.restore();
-  scene.textures.addCanvas(key, c);
-  return key;
 }
 
 /** A wisp of warm breath: one soft curl. */
@@ -650,96 +756,5 @@ function wispTexture(scene: Phaser.Scene): string {
     g.stroke();
   }
   scene.textures.addCanvas(key, c);
-  return key;
-}
-
-/** A small, steady stream of numbers in 0..1 from a seed: the same dapples every time. */
-function steady(seed: number): () => number {
-  let s = seed;
-  return () => {
-    s = (s * 1664525 + 1013904223) >>> 0;
-    return s / 4294967296;
-  };
-}
-
-/**
- * The welcome's picture, drawn from this kind of owl's own flight body and wings: their shape, wings
- * open, laid flat, its edge soft, the eyes left dimmer so it reads as an owl, and the light dappled as
- * it is through leaves. Null until those pictures have loaded.
- */
-function welcomeTexture(scene: Phaser.Scene, species: string): string | null {
-  const key = `lobby-welcome-${species}`;
-  if (scene.textures.exists(key)) return key;
-  const body = SPECIES_FLIGHT_LAYERS[species as keyof typeof SPECIES_FLIGHT_LAYERS]?.[0];
-  const face = species === DEFAULT_SPECIES ? 'owl-face' : `owl-${species}-face`;
-  if (!body || ![body, 'owl-wing-body', face].every((k) => scene.textures.exists(k))) return null;
-  const source = (k: string) => scene.textures.get(k).getSourceImage() as CanvasImageSource;
-  const make = (w: number, h: number) => {
-    const c = document.createElement('canvas');
-    c.width = w;
-    c.height = h;
-    return { c, g: c.getContext('2d')! };
-  };
-  // The owl with its wings open, in its own units (its canvas is 200 x 240): the wings' roots at its shoulders.
-  const W = 460;
-  const H = 250;
-  const { c: shape, g } = make(W, H);
-  const left = (W - OWL_W) / 2;
-  const root = { x: 12, y: 72 };
-  const shoulder = { x: 46, y: 132 };
-  for (const side of [1, -1] as const) {
-    g.save();
-    g.translate(left + OWL_W / 2 - 8 + side * shoulder.x * 0.55, shoulder.y + 6);
-    g.scale(side * 0.95, 0.95);
-    g.rotate(0.06);
-    g.drawImage(source('owl-wing-body'), -root.x, -root.y, WING_W, WING_H);
-    g.restore();
-  }
-  g.drawImage(source(body), left, 6, OWL_W, OWL_H);
-  // The eyes, let through a little.
-  const { c: eyes, g: e } = make(W, H);
-  e.drawImage(source(face), left, 6, OWL_W, OWL_H);
-  e.clearRect(0, H * 0.7, W, H);
-  g.globalCompositeOperation = 'destination-out';
-  g.globalAlpha = 0.6;
-  g.drawImage(eyes, 0, 0);
-  // Softened by drawing it small and large again (a canvas's own blur is not in every browser), then a crisper copy over it.
-  const tw = WELCOME.w;
-  const th = WELCOME.h;
-  const { c: small, g: s } = make(Math.round(tw / 9), Math.round(th / 9));
-  s.imageSmoothingQuality = 'high';
-  s.drawImage(shape, 0, 0, small.width, small.height);
-  const tex = scene.textures.createCanvas(key, tw, th);
-  if (!tex) return null;
-  const t = tex.getContext();
-  t.imageSmoothingQuality = 'high';
-  const inset = 12;
-  t.globalAlpha = 0.35;
-  t.drawImage(small, inset, inset, tw - 2 * inset, th - 2 * inset);
-  t.globalAlpha = 0.9;
-  t.drawImage(shape, inset, inset, tw - 2 * inset, th - 2 * inset);
-  // Its colour: palest in the middle.
-  t.globalAlpha = 1;
-  t.globalCompositeOperation = 'source-in';
-  const gold = t.createRadialGradient(tw / 2, th / 2, 20, tw / 2, th / 2, tw / 2);
-  gold.addColorStop(0, '#ffe9a6');
-  gold.addColorStop(0.55, '#ffcf6c');
-  gold.addColorStop(1, '#f0a33c');
-  t.fillStyle = gold;
-  t.fillRect(0, 0, tw, th);
-  // The dapples.
-  t.globalCompositeOperation = 'destination-out';
-  const next = steady(7);
-  for (let i = 0; i < 90; i++) {
-    const x = next() * tw;
-    const y = next() * th;
-    const r = 10 + next() * 26;
-    const d = t.createRadialGradient(x, y, 0, x, y, r);
-    d.addColorStop(0, `rgba(0,0,0,${0.04 + next() * 0.12})`);
-    d.addColorStop(1, 'rgba(0,0,0,0)');
-    t.fillStyle = d;
-    t.fillRect(x - r, y - r, 2 * r, 2 * r);
-  }
-  tex.refresh();
   return key;
 }

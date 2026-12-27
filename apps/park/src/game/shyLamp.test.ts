@@ -1,0 +1,178 @@
+import { describe, expect, it } from 'vitest';
+import { CAUGHT_MS, FOUND, GATE_MOUTH, HANG, KNOWN, LAMP, LAMP_GROUND, ShyLamp, lineAt, treeKnows, treeMeets, type LampEvent, type LampFrame, type Watched } from './shyLamp';
+
+const RING = { x: 2400, y: 1690 };
+const owl = (o: Partial<Watched> = {}): Watched => ({ pos: { ...RING }, facing: 1, vx: 0, vy: 0, lookingBack: false, ...o });
+
+/** A lamp and its clock, run a frame at a time. */
+class Run {
+  now = 1000;
+  events: LampEvent[] = [];
+  f!: LampFrame;
+  constructor(readonly lamp = new ShyLamp(false)) {
+    lamp.onEvent = (e) => this.events.push(e);
+  }
+  for(ms: number, o: Partial<Watched> = {}, calm = false): LampFrame[] {
+    const seen: LampFrame[] = [];
+    for (let t = 0; t < ms; t += 16) {
+      this.now += 16;
+      seen.push((this.f = this.lamp.tick(this.now, owl(o), true, calm)));
+    }
+    return seen;
+  }
+}
+const UP = LAMP.firstMs + LAMP.upMs * 2;
+
+describe('the lamp the tree is too shy to hand over', () => {
+  it('waits for the light, then comes up behind the owl’s back, whichever way it faces', () => {
+    const lamp = new ShyLamp(false);
+    expect(lamp.tick(500, owl(), false).ground.up).toBe(0);
+    for (const facing of [1, -1] as const) {
+      const r = new Run();
+      r.for(UP, { facing });
+      expect(Math.sign(r.f.ground.x - RING.x)).toBe(-facing);
+      expect([r.f.ground.up, r.f.ground.open]).toEqual([1, 1]);
+      expect(r.f.ground.line).toBeGreaterThan(0.9);
+      expect(r.events).toEqual(['pop']);
+    }
+  });
+
+  it('dares nearer while the owl keeps still, a step at a time, and no nearer than it dares', () => {
+    const r = new Run();
+    r.for(UP);
+    const first = RING.x - r.f.ground.x;
+    expect(first).toBeCloseTo(LAMP.far, 0);
+    r.for(700);
+    expect(RING.x - r.f.ground.x).toBeCloseTo(first - LAMP.step, -1);
+    r.for(12_000);
+    expect(RING.x - r.f.ground.x).toBeGreaterThanOrEqual(LAMP.near - 1);
+    expect(RING.x - r.f.ground.x).toBeLessThan(LAMP.near + 2);
+  });
+
+  it('shuts and ducks as the owl turns to it, all but its tip, and comes up on the other side', () => {
+    const r = new Run();
+    r.for(UP);
+    r.for(LAMP.duckMs + 300, { facing: -1 });
+    expect(r.f.ground.up).toBeCloseTo(LAMP.tip, 1);
+    expect([r.f.ground.open, r.f.ground.tremble]).toEqual([0, 1]);
+    expect(r.f.ground.light).toBeGreaterThan(0.2);
+    expect(r.f.ground.line).toBeLessThan(0.8);
+    r.for(LAMP.hidesMs + LAMP.upMs, { facing: -1 });
+    expect(r.f.ground.x).toBeGreaterThan(RING.x);
+    expect(r.events).toEqual(['pop', 'duck', 'pop']);
+  });
+
+  it('is scared by an owl coming at it backwards, not by one walking off, which it follows', () => {
+    const near = new Run();
+    near.for(12_000);
+    near.for(40, { vx: -LAMP.charge * 2 });
+    expect(near.events.at(-1)).toBe('duck');
+    const off = new Run();
+    off.for(UP);
+    off.for(200, { pos: { x: RING.x + 150, y: RING.y }, vx: 200 });
+    expect(off.events).toEqual(['pop']);
+    off.for(3000, { pos: { x: 3200, y: 2000 } });
+    expect(off.f.ground.x).toBeCloseTo(3200 - LAMP.far, -1);
+  });
+
+  it('keeps to the grass: against the roots it comes up on the only side there is', () => {
+    const r = new Run();
+    r.for(UP, { pos: { x: LAMP_GROUND.left + 40, y: 1700 }, facing: 1 });
+    expect(r.f.ground.x).toBeGreaterThan(LAMP_GROUND.left + 40);
+    const [a, b] = [lineAt(0, 2800, 1650), lineAt(1, 2800, 1650)];
+    expect([Math.round(a.x), Math.round(a.y), Math.round(b.x), Math.round(b.y)]).toEqual([2400, 1130, 2800, 1650]);
+  });
+
+  it('is found out only by a head turned right round while it is up', () => {
+    const early = new Run();
+    early.for(200, { lookingBack: true });
+    expect(early.lamp.mood).toBe('shy');
+    const turned = new Run();
+    turned.for(UP);
+    turned.for(300, { facing: -1 });
+    turned.for(300, { facing: -1, lookingBack: true });
+    expect(turned.lamp.mood).toBe('shy');
+    const r = new Run();
+    r.for(UP);
+    r.for(32, { lookingBack: true });
+    expect(r.lamp.mood).toBe('caught');
+    expect(r.events).toEqual(['pop', 'caught']);
+  });
+
+  it('found out, freezes, blushes, leans down and gives the owl its light, which stays with it', () => {
+    const r = new Run();
+    r.for(UP);
+    r.for(16, { lookingBack: true });
+    const seen = r.for(CAUGHT_MS);
+    const at = (ms: number) => seen[Math.floor(ms / 16)]!;
+    expect([at(300).blush, at(300).ground.open]).toEqual([0, 1]);
+    expect(at(120).ground.light).toBeGreaterThan(1.5);
+    expect(at(FOUND.freezeMs + FOUND.climbMs + 50).blush).toBe(1);
+    expect(at(FOUND.leansAt + FOUND.leanMs).ground.lean).toBeGreaterThan(0.95);
+    expect(at(FOUND.hopsAt + 200).hop?.to).toBe('owl');
+    expect(at(FOUND.hopsAt + FOUND.hopMs + 50).carried).toBe(true);
+    r.for(20_000);
+    expect([r.f.carried, r.f.beckons, r.f.ground.up]).toEqual([true, 1, 0]);
+    expect(r.f.blush).toBeCloseTo(FOUND.blushRest, 5);
+  });
+
+  it('flies to its place over the gate as the owl comes up the path, opens there, and the others ring once', () => {
+    const r = new Run();
+    r.for(UP);
+    r.for(16, { lookingBack: true });
+    r.for(CAUGHT_MS + 200);
+    expect(r.f.own).toBe(0);
+    const pos = { x: 2400, y: GATE_MOUTH.y - 20 };
+    const fly = r.for(HANG.flyMs, { pos });
+    expect(fly.some((f) => f.hop?.to === 'gate')).toBe(true);
+    r.for(HANG.openMs + 100, { pos });
+    expect([r.lamp.mood, r.f.own, r.f.carried]).toEqual(['hung', 1, false]);
+    expect(r.f.ring).toBeGreaterThan(0.5);
+    r.for(HANG.ringMs, { pos });
+    expect(r.f.ring).toBe(0);
+    expect(r.events.at(-1)).toBe('hung');
+  });
+
+  it('knows an owl it has met: its lamp is lit already, opens wide, and the one in the grass only waves', () => {
+    const r = new Run(new ShyLamp(true));
+    r.for(16);
+    expect(r.f.own).toBeGreaterThan(0.2);
+    r.for(KNOWN.wavesAt + 1200);
+    expect([r.f.own, r.f.ground.waving]).toEqual([1, true]);
+    expect(r.f.ground.up).toBeGreaterThan(0.9);
+    r.for(KNOWN.waveMs);
+    expect(r.f.ground.up).toBe(0);
+    r.for(3000, { lookingBack: true });
+    expect(r.lamp.mood).toBe('hung');
+    expect(r.events).toEqual([]);
+  });
+
+  it('in calm motion only opens and shuts: never past its height', () => {
+    const r = new Run();
+    const seen = r.for(UP + 400, {}, true);
+    expect(Math.max(...seen.map((f) => f.ground.up))).toBe(1);
+  });
+
+  it('may be told of a while after it is up, and not all the time', () => {
+    const r = new Run();
+    r.for(LAMP.firstMs + 100);
+    expect(r.lamp.hint(r.now)).toBe(false);
+    r.for(LAMP.upMs + LAMP.hintMs);
+    expect(r.lamp.hint(r.now)).toBe(true);
+    r.for(LAMP.hintForMs + 100);
+    expect(r.lamp.hint(r.now)).toBe(false);
+    r.for(LAMP.hintRestMs);
+    expect(r.lamp.hint(r.now)).toBe(true);
+  });
+
+  it('is remembered on this device, and ?meet=1 meets it for the first time again', () => {
+    const kept = new Map<string, string>();
+    const storage = { getItem: (k: string) => kept.get(k) ?? null, setItem: (k: string, v: string) => void kept.set(k, v) };
+    expect(treeKnows(storage, '')).toBe(false);
+    treeMeets(storage);
+    expect(treeKnows(storage, '')).toBe(true);
+    expect(treeKnows(storage, '?meet=1')).toBe(false);
+    expect(treeKnows(null, '')).toBe(false);
+    expect(() => treeMeets(null)).not.toThrow();
+  });
+});
