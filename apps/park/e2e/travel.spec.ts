@@ -352,8 +352,22 @@ test.describe('travel from the map (OP-130)', () => {
     });
     const card = await mapCard(page, 'grove');
     await expect(card.locator('[data-travel]')).toHaveText('Travel here');
+    // The reason is a line for 3.5 s while the page leaves the room and draws the nest again; a busy runner
+    // can come round to look later than that, so the page keeps every line it shows from here on.
+    await page.evaluate(() => {
+      const w = window as unknown as { linesShown?: string[] };
+      const shown: string[] = [];
+      w.linesShown = shown;
+      const box = document.querySelector('[data-toasts]');
+      const ear = new MutationObserver((changes) => {
+        for (const c of changes) for (const n of c.addedNodes) shown.push(n.textContent ?? '');
+      });
+      if (box) ear.observe(box, { childList: true });
+    });
     await confirmTravel(card);
-    await expect(page.getByText('Enter the park through the gate first.')).toBeVisible({ timeout: 20_000 });
+    await expect
+      .poll(() => page.evaluate(() => (window as unknown as { linesShown?: string[] }).linesShown ?? []), { timeout: 20_000 })
+      .toContain('Enter the park through the gate first.');
     await inRoom(page, home);
     await expect.poll(async () => (await state(page)).travel.gate).toBe(false);
   });
