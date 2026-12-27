@@ -1,6 +1,6 @@
 import { LOBBY3_DARK, LOBBY3_H, LOBBY3_W, lobbyPiece, rectCenter } from '@owl-park/shared';
 import { describe, expect, it } from 'vitest';
-import { canvasLight, FAR_RATE, GroundColours, LIGHT, allLit, farSize, fernBack, fernHalf, layerCentre, lightOn, lightTint, litAt, timesTint, welcomeAt } from './lobbyLight';
+import { canvasLight, FAR_RATE, GroundColours, LIGHT, allLit, farSize, fernBack, fernHalf, layerCentre, lightOn, lightTint, litAt, timesTint } from './lobbyLight';
 
 const ROOM = { w: LOBBY3_W, h: LOBBY3_H };
 /** A computer, a phone held upright, a phone on its side, a tablet: what the town view shows of a room (room px). */
@@ -37,13 +37,6 @@ describe('the light the tree left on (the new lobby)', () => {
     expect(litAt(ring, LIGHT.waitMs + LIGHT.calmMs, true)).toBe(1);
   });
 
-  it('lies on the grass as an owl once it has reached the ring, and settles without going out', () => {
-    expect(welcomeAt(0)).toBe(0);
-    const starts = LIGHT.waitMs + LIGHT.welcomeAt;
-    expect(litAt(ring, starts)).toBeGreaterThan(0);
-    expect(welcomeAt(starts + LIGHT.welcomeMs)).toBe(1);
-    expect(welcomeAt(60_000)).toBeCloseTo(LIGHT.settled, 5);
-  });
 });
 
 describe('the lobby’s layers', () => {
