@@ -187,7 +187,7 @@ export class HideView {
     const x = at.x + (Math.cos(r) * tug) / z;
     const y = at.y + (Math.sin(r) * tug) / z;
     // Its tip is painted downward.
-    leaf.setVisible(true).setOrigin(0.5, 0.5).setPosition(x, y).setAngle(at.turn - 90 + (calm ? 0 : 7 * Math.sin(now / 190))).setScale(((leaf.getData('size') as number) * 0.62) / z).setDepth(this.depth.over + 1);
+    leaf.setVisible(true).setOrigin(0.5, 0.5).setPosition(x, y).setAngle(at.turn - 90 + (calm ? 0 : 7 * Math.sin(now / 190))).setScale(((leaf.getData('size') as number) * 0.34) / z).setDepth(this.depth.over + 1);
     light.setVisible(true).setPosition(x, y).setDisplaySize(124 / z, 124 / z).setAlpha(0.55).setDepth(this.depth.over + 0.9);
   }
 

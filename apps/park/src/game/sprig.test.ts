@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { HOLDS, Limb, ROOT_ENDS, SPRIG_FEET, along, bones, hangs, poseOf, rootWay, type SprigAct, type SprigPlace } from './sprig';
+import { HOLDS, Limb, ROOT_ENDS, SPRIG_FEET, along, bones, hangs, poseOf, rootWay, roundRing, type SprigAct, type SprigPlace } from './sprig';
 
 const at: SprigPlace = { root: { x: 2260, y: 1630 }, lamp: { x: 2385, y: 1450 }, owl: 1, size: 1 };
 const ACTS: SprigAct[] = ['offers', 'hugs', 'flees', 'cowers', 'droops', 'gives', 'waves', 'rests', 'beckons', 'takes'];
@@ -65,5 +65,16 @@ describe('the sprig that is the tree’s own hand', () => {
       for (let i = 1; i < humps.length; i++) expect(Math.hypot(humps[i]!.x - humps[i - 1]!.x, humps[i]!.y - humps[i - 1]!.y)).toBeCloseTo(apart, -1);
       for (const h of humps) expect(Math.abs(h.turn)).toBeLessThanOrEqual(90);
     }
+  });
+
+  it('goes round behind the ring an owl lands in, and under its rim to a sprig inside it', () => {
+    const over = roundRing(rootWay(ROOT_ENDS.left, { x: 3200, y: 1640 }, 24));
+    expect([over[0], over.at(-1)]).toEqual([ROOT_ENDS.left, { x: 3200, y: 1640 }]);
+    for (const p of over) if (Math.abs(p.x - 2405) < 300) expect(p.y).toBeLessThan(1520);
+    const inside = roundRing(rootWay(ROOT_ENDS.left, { x: 2330, y: 1650 }, 24));
+    expect(inside.at(-1)!.x).toBeLessThan(2130);
+    expect(inside.length).toBeGreaterThan(1);
+    const clear = rootWay(ROOT_ENDS.right, { x: 3300, y: 1500 });
+    expect(roundRing(clear).at(-1)).toEqual(clear.at(-1));
   });
 });

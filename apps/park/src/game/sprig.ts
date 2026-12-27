@@ -199,6 +199,24 @@ export function rootWay(home: Vec2, to: Vec2, n = 16): Vec2[] {
   });
 }
 
+/** The ring of roots an owl lands in, outside its rim (room px). */
+const RING = { x: 2405, y: 1662, w: 405, h: 262 } as const;
+const inRing = (p: Vec2, by = 1) => Math.hypot((p.x - RING.x) / RING.w, (p.y - RING.y) / RING.h) < by;
+
+/**
+ * The same way with the ring of roots left whole: round behind it, never over it or in front of the owl that stands there. A
+ * root whose sprig is up inside the ring goes under the rim, so its way ends there.
+ */
+export function roundRing(way: readonly Vec2[]): Vec2[] {
+  const end = way.at(-1);
+  if (!end) return [];
+  if (inRing(end, 0.98)) {
+    const at = way.findIndex((p) => inRing(p, 0.98));
+    return way.slice(0, Math.max(2, at + 1));
+  }
+  return eased(way.map((p, i) => (i === 0 || i === way.length - 1 || !inRing(p) ? p : { x: p.x, y: RING.y - RING.h * Math.sqrt(1 - ((p.x - RING.x) / RING.w) ** 2) })), 2);
+}
+
 /** A way with its corners taken off; its ends stay where they are. */
 export function eased(way: readonly Vec2[], times = 4): Vec2[] {
   let out = [...way];

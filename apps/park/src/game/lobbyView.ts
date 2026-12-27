@@ -38,7 +38,7 @@ import { GazeView } from './lobbyGazeView';
 import { LampRow, OFFSETS, glowOf, haloShare, type LampAt } from './lampRow';
 import { DaySurprise, PILE, bloomKept, dayOf, dayPlace, finds, givesAway, goldPlaces, hideFlag, keepFind, type DayFrame, type DayPlace } from './hideSpots';
 import { DAY_GOLD, HideView } from './hideView';
-import { HOLDS, PILE_ROOT, ROOT_ENDS, SPRIG_FEET, eased, rootWay } from './sprig';
+import { HOLDS, PILE_ROOT, ROOT_ENDS, SPRIG_FEET, eased, rootWay, roundRing } from './sprig';
 import { RootView, SprigView, clump, sprigImage } from './sprigView';
 import { HANG, ShyLamp, boltAt, treeKnows, treeMeets, type LampEvent, type LampFrame, type LampMood } from './shyLamp';
 import { symbolTexture } from './symbols';
@@ -810,6 +810,7 @@ export class LobbyView {
         const run = [...Array(13)].map((_, i) => boltAt((trail.k * i) / 12, trail.from)).filter((p, i) => i > 0 && p.x < foot.x - 30);
         this.way = run.length ? eased([...rootWay(home, { x: trail.from.x - 30, y: trail.from.y - 20 }, 8), ...run, foot]) : rootWay(home, foot);
       } else this.way = own.end === 'pile' ? eased(PILE_ROOT) : rootWay(home, foot);
+      this.way = roundRing(this.way);
     }
     root.set(now, this.way, own.grown, own.end === 'pile' ? f.hand.runs : 0, mood === 'shy' || bolts ? 0.8 : 0.3, calm, own.sinks, (p) => this.lightAt(p, Number.POSITIVE_INFINITY, calm));
   }
