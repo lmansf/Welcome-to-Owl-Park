@@ -324,7 +324,9 @@ export interface Hud {
   onCoveredChange(cb: () => void): () => void;
   /**
    * Where the HUD's own buttons stand on the screen (CSS px): Menu, Emotes, Say, a game's Start or Join,
-   * and on a touch screen the face buttons shown. The hint chips keep off them (OP-467).
+   * on a touch screen the face buttons shown, and the action buttons showing (Vote for this realm, Climb
+   * and the like). The hint chips keep off them (OP-467; the action buttons since OP-527: at the glass
+   * idol on an upright phone the arcade's chip ran under Vote for this realm).
    */
   controlBoxes(): Array<{ left: number; top: number; right: number; bottom: number }>;
 }
@@ -542,7 +544,7 @@ export function createHud(parent: HTMLElement, initialLook: OwlLook, settings: S
       <div class="pill" role="status" aria-live="polite"><span class="dot connecting" data-dot></span><span data-count>1 owl here</span><span class="alone" data-alone title="Wandering alone: the park could not connect">${ALONE_ICON}</span></div>
     </div>
     <button class="nest-welcome" data-nest-welcome><b></b><span></span><i aria-hidden="true">×</i></button>
-    <div class="hints" data-hints></div>
+    <div class="hints" data-hints data-park-keys></div>
     <div class="notices" aria-live="polite" data-notices></div>
     <div class="toasts" aria-live="polite" data-toasts></div>
     <div class="bottom" data-park-keys>
@@ -1585,7 +1587,7 @@ export function createHud(parent: HTMLElement, initialLook: OwlLook, settings: S
     selectDecorateSpot: (spot) => decorate?.select(spot),
     closeDecorate: () => decorate?.close(),
     controlBoxes: () =>
-      [...root.querySelectorAll<HTMLElement>('[data-menu-btn], [data-emotes-btn], [data-say-btn], .tag-btn, .pad-btn')]
+      [...root.querySelectorAll<HTMLElement>('[data-menu-btn], [data-emotes-btn], [data-say-btn], .tag-btn, .pad-btn, [data-actions] > button')]
         .map((el) => el.getBoundingClientRect())
         .filter((r) => r.width > 0 && r.height > 0)
         .map((r) => ({ left: r.left, top: r.top, right: r.right, bottom: r.bottom })),

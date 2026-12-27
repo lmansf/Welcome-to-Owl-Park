@@ -39,7 +39,9 @@ test.describe('activities (this device)', () => {
 
   test('one owl lights the whole lantern beam, and it glows and pays', async ({ page }) => {
     test.slow(); // seven lanterns, each a few seconds after the last
-    await openPark(page, { collector: 'e2e-lanterns', tz: 'UTC' });
+    // A minute's burn (`?burn=`, this page's own beam only): seven lights and three walks take longer than
+    // the lanterns' 25 s on a slow runner, so the first went out before the seventh was lit.
+    await openPark(page, { collector: 'e2e-lanterns', tz: 'UTC', burn: '60' });
     // Two lanterns from each of three places along the beam, then the last: one owl alone has to be
     // quick for the first to be still burning when the seventh is lit (each owl lights one every 2.5 s).
     const stops = [800, 800, 970, 970, 1125, 1125, 1235];
