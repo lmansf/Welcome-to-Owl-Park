@@ -7,8 +7,9 @@
  * - The light the tree left on (lobbyLight.ts): the tunnel and the path are dark until the visitor's own
  *   owl lands in the ring, then their light runs down to it.
  * - Every owl in the room drawn in the light of the ground it stands on.
- * - The lamps (lampRow.ts, lobbyLamps.ts): one lit on the tree for every owl in the room, in its colour, its own shadow
- *   in it. The visitor's own comes up out of the grass behind its back (shyLamp.ts), and hangs over the gate once given.
+ * - The lamps (lampRow.ts, lobbyLamps.ts): one lit on the tree for every owl in the room, in its colour, its own kind
+ *   printed on it in light. The rest are shut, a feather tied to each, and glimmer in turn. As the visitor's owl comes
+ *   down one is still lit, and only then shuts: somebody has just gone, and a feather comes down after them. The visitor's own comes up out of the grass behind its back (shyLamp.ts), and hangs over the gate once given.
  * - The views in the windows, each a little way behind its opening, so they slide as an owl walks past.
  * - The pool shows the lit gate upside down, plainer as an owl comes near.
  * - The tree's breath, slow, out of its gate and up through the rising air.
@@ -18,7 +19,7 @@
  * In calm motion the light only comes up, the lamps only open and shut, and what drifts in the air is left out.
  */
 import Phaser from 'phaser';
-import { LOBBY3_ACORN, LOBBY3_BLOSSOMS, LOBBY3_DARK, LOBBY3_GROUND, LOBBY3_H, LOBBY3_ID, LOBBY3_LAMPS, LOBBY3_LAMP_FRAMES, LOBBY3_LAMP_SHEET, LOBBY3_LAYERS, LOBBY3_NEST_BUDS, LOBBY3_OWN_LAMP, LOBBY3_PIECES, LOBBY3_POOL, LOBBY3_VIEWS, LOBBY3_VIEW_MARGIN, LOBBY3_W, ROOM_H, ROOM_W, lobbyArt, lobbyPiece, rectCenter, speciesOf, type OwlLook, type Vec2 } from '@owl-park/shared';
+import { LOBBY3_ACORN, LOBBY3_BLOSSOMS, LOBBY3_DARK, LOBBY3_GROUND, LOBBY3_H, LOBBY3_ID, LOBBY3_LAMPS, LOBBY3_LAMP_FRAMES, LOBBY3_LAMP_SHEET, LOBBY3_LAYERS, LOBBY3_NEST_BUDS, LOBBY3_OWN_LAMP, LOBBY3_PIECES, LOBBY3_POOL, LOBBY3_SPRAYS, LOBBY3_VIEWS, LOBBY3_VIEW_MARGIN, LOBBY3_W, ROOM_H, ROOM_W, lobbyArt, lobbyPiece, rectCenter, speciesOf, type LampFrameName, type OwlLook, type SpeciesId, type Vec2 } from '@owl-park/shared';
 import { FLAT_PIECE_DEPTH } from './ambience';
 import { FAR_RATE, GroundColours, NEAR_RATE, allLit, farSize, fernBack, fernHalf, layerCentre, lightOn, lightTint, litAt } from './lobbyLight';
 import { hexOf, onCanvas, tintedTexture } from './canvasTint';
@@ -50,8 +51,16 @@ const BREATH = { ms: 5600, out: 0.55 } as const;
 const LAMPS = { near: 12, opens: 3.4, hop: 9 } as const;
 /** The lamp in the grass: how big it is; its stem's root and tip in the stem's picture (its px), how tall it stands (room px). */
 const GRASS_LAMP = { size: 1.2, bell: 0.98, root: { x: 150, y: 404 }, tip: { x: 62, y: 60 }, tall: 232, leans: 20 } as const;
+/** The kinds shut lamps dream of, in turn. */
+const KINDS: readonly SpeciesId[] = ['great-horned', 'snowy', 'barn', 'screech', 'burrowing'];
+/** The one still lit as the visitor's owl comes down: which, whose kind of owl and colour it was; when it shuts and how slowly (ms after the landing), and where its feather comes to lie (room px). */
+const LAST = { place: 4, species: 'barn', colour: 0xf0c08a, shutsAt: 4800, shutMs: 1500, falls: 5600, fallMs: 6200, lies: { x: 2262, y: 1236 } } as const;
+/** The leaves close to the eye brush past faster than the ground while the camera moves (its rate), as far as they may out of the screen and into it (room px), and come to rest after (s). */
+const BRUSH = { rate: 1.25, out: 170, in: 34, rest: 0.9 } as const;
 /** The line of lights in the grass: how many. */
 const LINE = 15;
+/** Boughs and twigs are painted at a px a room px, on a sheet of two. */
+const SHEET_SCALE = 2;
 /** Its light as the owl has it: over its shoulder (room px from its feet). */
 const HELD = { x: 0, y: -84 } as const;
 /** How near the pool or the acorn an owl has to be (room px). */
@@ -90,6 +99,8 @@ export interface LampOwl {
   readonly lookingBack?: boolean;
   glanceAt?(x: number | null): unknown;
   delight?(): unknown;
+  /** Looks up at a place (room px) for a while (ms), glad of it. */
+  admire?(x: number, y: number, ms: number): unknown;
   /** The ground it stands on, by its light (Owl.standOn), where it is given no light of its own. */
   standOn?(tint: number): unknown;
 }
@@ -138,7 +149,7 @@ export class LobbyView {
   /** How each owl moves, for its shadow to hop with it: where it was, and till when it hops. */
   private readonly moves = new Map<string, { x: number; y: number; till: number }>();
   private own: { bell: LampBell; hook: Phaser.GameObjects.Image } | null = null;
-  private grass: { bell: LampBell; stem: Phaser.GameObjects.Image; tufts: [Phaser.GameObjects.Image, Phaser.GameObjects.Image]; pool: Phaser.GameObjects.Image } | null = null;
+  private grass: { bell: LampBell; stem: Phaser.GameObjects.Image; tufts: [Phaser.GameObjects.Image, Phaser.GameObjects.Image]; pool: Phaser.GameObjects.Image; poolOf: number } | null = null;
   private readonly line: Array<{ leaf: Phaser.GameObjects.Image; light: Phaser.GameObjects.Image }> = [];
   private readonly blossoms: Phaser.GameObjects.Image[] = [];
   private bloomed = 0;
@@ -160,6 +171,14 @@ export class LobbyView {
   /** Where the visitor's own owl was, for how fast it goes. */
   private last: { at: number; x: number; y: number; vx: number; vy: number } | null = null;
   private lastX = 0;
+  /** The visitor's own lamp has opened, and its owl has looked up at it. */
+  private admired = false;
+  private lastFeather: Phaser.GameObjects.Image | null = null;
+  /** How far the leaves close to the eye have been brushed aside, and where the camera was. */
+  private brushedAt = 0;
+  /** The wind in the leaves close to the eye, about -1.5 to 1.5. */
+  private stir = 0;
+  private brushed = { x: 0, y: 0, camX: Number.NaN, camY: Number.NaN };
   /** How long the visitor's own lamp has hung lit over the gate (s). */
   private settled = 0;
   /** How far the gate's own light has gone down for it. */
@@ -340,41 +359,52 @@ export class LobbyView {
     const { scene } = this;
     if (!lampsReady(scene)) return;
     const add = (name: Parameters<typeof lampImage>[1], at: Vec2, x: number, y: number, depth: number) => lampImage(scene, name, at).setPosition(x, y).setDepth(depth);
+    for (const [x, y, which, turn, flip, size] of LOBBY3_SPRAYS) {
+      const img = add(`spray-${which}`, { x: 12, y: 104 }, x, y, DEPTH.blossom - 0.01).setAngle(turn);
+      if (flip) img.setFlipX(true).setOrigin(1 - img.originX, img.originY);
+      img.setScale(img.scaleX * SHEET_SCALE * size);
+    }
     LOBBY3_BLOSSOMS.forEach(([x, y, size, turn, kind]) => {
-      const img = add(`blossom-${kind as 0 | 1 | 2 | 3}`, { x: 60, y: 60 }, x, y, DEPTH.blossom).setAngle(turn);
-      this.blossoms.push(img.setData('size', img.scaleX * size * 1.5).setVisible(false));
+      const img = add(`blossom-${kind}` as LampFrameName, { x: 60, y: 60 }, x, y, DEPTH.blossom).setAngle(turn);
+      // Its lit side is painted to the right: the gate's, on the left of the tree.
+      if (x > LOBBY3_W / 2) img.setFlipX(true).setOrigin(1 - img.originX, img.originY);
+      this.blossoms.push(img.setData('size', img.scaleX * size * 1.2).setVisible(false));
     });
     // Round the gate a lamp hangs in the tunnel's mouth: over an owl further in, and behind one still on the path.
     const deep = (y: number) => (y < 700 ? 900 : y + 280);
-    const hook = (p: { x: number; y: number; size: number; twig: 0 | 1 | 2 }) => {
-      const img = add(`twig-${p.twig}`, { x: 100, y: 146 }, p.x, p.y + 4 * p.size, deep(p.y) - 0.1);
-      return img.setScale(img.scaleX * p.size * 0.9);
+    const bough = (name: LampFrameName, p: { y: number; bough: Vec2 }) => {
+      const f = LOBBY3_LAMP_FRAMES[name];
+      const img = add(name, { x: 0, y: 0 }, p.bough.x, p.bough.y, deep(p.y) - 0.1);
+      return img.setOrigin(-f.left / f.w, -f.top / f.h).setScale(img.scaleX * SHEET_SCALE);
     };
-    for (const p of LOBBY3_LAMPS) {
-      hook(p);
-      this.bells.push({ bell: new LampBell(scene, p.x, p.y, p.size, deep(p.y)), x: p.x, y: p.y, open: 0, owl: null });
-    }
+    LOBBY3_LAMPS.forEach((p, i) => {
+      bough(`bough-${i}` as LampFrameName, p);
+      const make = { flip: p.x < LOBBY3_W / 2, far: Math.abs(p.x - LOBBY3_W / 2) > 760, feather: ((i * 5 + 1) % 6) as 0 | 1 | 2 | 3 | 4 | 5, dreams: KINDS[(i * 3) % KINDS.length]! };
+      this.bells.push({ bell: new LampBell(scene, p.x, p.y, p.size, deep(p.y), make), x: p.x, y: p.y, open: 0, owl: null });
+    });
     const o = LOBBY3_OWN_LAMP;
-    const ownHook = hook(o);
+    const ownHook = bough('bough-own', o);
     const beckon = this.glow(o.x, o.y + 34, 240, 240, 0xffd682, deep(o.y) - 0.2);
     this.own = { bell: new LampBell(scene, o.x, o.y, o.size, deep(o.y) + 0.1), hook: ownHook };
     this.beckon = beckon;
+    // The feather of the one who has just gone: in calm motion it lies there already.
+    if (!this.wasOn) this.lastFeather = add('feather-1', { x: 40, y: 56 }, 0, 0, DEPTH.line + 0.02).setVisible(false);
     add('nest', { x: 180, y: 100 }, LOBBY3_NEST_BUDS.x, LOBBY3_NEST_BUDS.y, lobbyPiece('crate').rect.y + (lobbyPiece('crate').cutOut?.foot ?? 0) + 0.1);
     for (let i = 0; i < LINE; i++) {
       // Each its own size, so they read as what grows there and not as marks on the path.
-      const light = this.glow(0, 0, 120 + 46 * (i % 3), 58 + 16 * ((i * 2) % 3), 0xbfe8a8, DEPTH.line);
+      const light = this.glow(0, 0, 100 + 46 * (i % 3), 46 + 16 * ((i * 2) % 3), 0xbfe8a8, DEPTH.line);
       const leaf = add(i % 2 ? 'clover-1' : 'clover-0', { x: 60, y: 60 }, 0, 0, DEPTH.line).setAngle(i * 47);
       this.line.push({ light, leaf: leaf.setData('size', leaf.scaleX * (0.36 + 0.13 * ((i * 2) % 3))) });
     }
-    const pool = this.glow(0, 0, 460, 170, 0xffce6e, DEPTH.line + 0.01).setBlendMode(Phaser.BlendModes.NORMAL);
+    const pool = this.glow(0, 0, 420, 150, 0xffffff, DEPTH.line + 0.01).setBlendMode(Phaser.BlendModes.NORMAL);
     const stem = add('stem', GRASS_LAMP.root, 0, 0, 0);
-    // One tuft at its root, and one for its head to go down into.
-    const tuft = (size: number) => {
-      const img = add('tuft', { x: 130, y: 98 }, 0, 0, 0);
+    // Grass at its root, and more of it for its head to go down behind.
+    const tuft = (size: number, flip: boolean) => {
+      const img = add('blades', { x: 210, y: 140 }, 0, 0, 0).setFlipX(flip);
       return img.setScale(img.scaleX * size);
     };
     stem.setScale(stem.scaleX * GRASS_LAMP.size);
-    this.grass = { stem, tufts: [tuft(1.15), tuft(1.05)], pool, bell: new LampBell(scene, 0, 0, GRASS_LAMP.bell, 0) };
+    this.grass = { stem, tufts: [tuft(0.62, true), tuft(1.02, false)], pool, poolOf: -1, bell: new LampBell(scene, 0, 0, GRASS_LAMP.bell, 0) };
     this.spark = [this.glow(0, 0, 210, 210, GOLD, DEPTH.motes), this.glow(0, 0, 70, 70, 0xfffbe6, DEPTH.motes)];
     this.lamp.onEvent = (e, x) => this.heard(e, x);
     if (treeKnows(store())) this.bloomed = 0.3;
@@ -454,7 +484,7 @@ export class LobbyView {
     // Flipped, its root is as far from the other edge of its picture.
     const fr = LOBBY3_LAMP_FRAMES.stem;
     g.stem.setOrigin(side < 0 ? 1 - (root.x - fr.left) / fr.w : (root.x - fr.left) / fr.w, (root.y - fr.top) / fr.h);
-    cropAt(g.stem.setVisible(true), y + 2);
+    cropAt(g.stem.setVisible(true), y + 9);
     const r = (turn * Math.PI) / 180;
     const dx = (side * (tip.x - root.x) * size) / 2;
     const dy = ((tip.y - root.y) * size) / 2;
@@ -462,14 +492,20 @@ export class LobbyView {
     const by = rootY + dx * Math.sin(r) + dy * Math.cos(r);
     g.bell.box.setPosition(bx, by).setDepth(y + 0.1);
     const colour = this.colourOf(owl.look);
-    // Found out, there is an owl's shadow in it, and the owl can see whose it is.
-    g.bell.set({ open, colour, species: f.blush > 0 ? speciesOf(owl.look).id : null, light, turn: turn * 0.5 + (calm ? 0 : 3 * Math.sin(now / 430)) + shake, hop: 0, alpha: 1, ground: y + 2 });
+    // Found out, there is an owl printed on it, and the owl can see whose it is. Ducked, its petals still show a little over the grass.
+    const low = up < 0.55;
+    g.bell.set({ open: low ? Math.max(open, 0.2) : open, low, colour, species: f.blush > 0 ? speciesOf(owl.look).id : null, light, turn: turn * 0.5 + (calm ? 0 : 3 * Math.sin(now / 430)) + shake, hop: 0, alpha: 1, ground: y + 9 });
     // Down in the grass it still shines through: it is no good at hiding.
-    g.pool.setVisible(light > 0.02).setPosition(x - side * 34, y + 4).setAlpha(Math.min(0.8, 0.42 * light + (up < 0.5 ? 0.16 : 0)));
+    if (g.poolOf !== colour) {
+      g.poolOf = colour;
+      if (this.canvas) g.pool.setTexture(this.coloured('fx-glow', colour)).setDisplaySize(420, 150);
+      else g.pool.setTint(colour);
+    }
+    g.pool.setVisible(light > 0.02).setPosition(x - side * 34, y + 4).setAlpha(Math.min(0.5, 0.34 * light + (low ? 0.2 : 0)));
     const wiggle = calm ? 0 : (tremble * 5 + (up < 0.5 ? 2.4 : 0)) * Math.sin(now / 48);
-    g.tufts[0].setPosition(x, y + 6).setAngle(wiggle).setDepth(y + 0.2);
+    g.tufts[0].setPosition(x, y + 10).setAngle(wiggle * 0.5).setDepth(y + 0.2);
     const down = Math.max(0, Math.min(1, (0.85 - up) * 6));
-    g.tufts[1].setVisible(down > 0).setPosition(x - side * 54, y + 9).setAngle(-wiggle).setAlpha(down).setDepth(y + 0.3);
+    g.tufts[1].setVisible(down > 0).setPosition(x - side * 46, y + 15).setAngle(-wiggle * 0.4).setAlpha(down).setDepth(y + 0.3);
   }
 
   /** The line of lights under the grass, from the tree to its lamp: out along it, clover opening as it comes. */
@@ -478,13 +514,13 @@ export class LobbyView {
     // Found out, the blush runs home along it.
     const back = f.blush > 0 && this.lamp.mood === 'caught' ? f.blush : 0;
     this.line.forEach(({ leaf, light }, i) => {
-      const k = (i + 0.6) / LINE;
+      const k = (i + 0.6 + 0.34 * Math.sin(i * 3.7)) / LINE;
       const on = Math.max(0, Math.min(1, line * (LINE + 1) - i));
       const p = lineAt(k, x, y);
       const pulse = calm ? 0 : 0.18 * Math.sin(now / 230 - i * 0.7);
       const pink = back > 0 && 1 - k < back * 1.2;
-      leaf.setVisible(on > 0.02).setPosition(p.x + 34 * Math.sin(i * 2.3), p.y + 12 * Math.sin(i * 1.7)).setScale((leaf.getData('size') as number) * (0.4 + 0.6 * on));
-      light.setVisible(on > 0.02).setPosition(p.x + 26 * Math.sin(i * 2.3), p.y + 4).setAlpha(on * (pink ? 0.2 : 0.08 + 0.05 * (i % 3) + 0.25 * pulse));
+      leaf.setVisible(on > 0.02).setPosition(p.x + 24 * Math.sin(i * 2.3), p.y + 10 * Math.sin(i * 1.7)).setScale((leaf.getData('size') as number) * (0.4 + 0.6 * on));
+      light.setVisible(on > 0.02).setPosition(p.x + 18 * Math.sin(i * 2.3), p.y + 4).setAlpha(on * (pink ? 0.2 : 0.05 + 0.03 * (i % 3) + 0.2 * pulse));
       if (!this.canvas) light.setTint(pink ? 0xff9ec0 : 0xa8ffcf);
     });
   }
@@ -514,6 +550,10 @@ export class LobbyView {
     if (this.own) {
       const sway = this.opts.calm() ? 0 : 1.6 * Math.sin(now / 900) + f.ring * 5 * Math.sin(now / 110);
       this.own.bell.set({ open: f.own, colour, species: speciesOf(owl.look).id, light: 1, turn: sway, hop: this.hopOf(owl, now), alpha: f.own > 0.02 ? 1 : 0 });
+    }
+    if (f.own > 0.5 && !this.admired) {
+      this.admired = true;
+      owl.admire?.(o.x, o.y + 110 * o.size, 2600);
     }
     this.beckon?.setVisible(f.beckons > 0.02).setAlpha(0.55 * f.beckons * (0.8 + 0.2 * Math.sin(now / 380)));
     const held = { x: owl.pos.x + HELD.x, y: owl.pos.y + HELD.y };
@@ -560,16 +600,33 @@ export class LobbyView {
     for (const [id, a] of at) if (a.beside === 0) owner.set(a.place, by.get(id)!);
     const sway = (i: number) => (calm ? 0 : 2.2 * Math.sin(now / 1100 + i * 1.9) + this.ringing * 7 * Math.sin(now / 110 + i * 0.7));
     const toward = (open: number, to: number) => open + Math.max(-step * LAMPS.opens, Math.min(step * LAMPS.opens, to - open));
+    // Somebody else has that lamp already: then nobody has just gone from it.
+    if (owner.has(LAST.place) && since < LAST.falls) {
+      this.lastFeather?.destroy();
+      this.lastFeather = null;
+    }
+    const lastOpen = this.showLast(since, calm);
     this.bells.forEach((b, i) => {
       const o = owner.get(i);
       const lit = litAt(b.y + 260, since, calm);
       b.open = toward(b.open, o && lit >= 1 ? 1 : 0);
       if (o && b.owl !== o.id && b.open < 0.05 && this.ringing === 0 && since > 6000 && since < Infinity) {
         this.sound?.play('other', 0);
-        this.greet(o, others);
+        this.greet(o, others, { x: b.x, y: b.y + 110 * LOBBY3_LAMPS[i]!.size });
       }
       b.owl = o?.id ?? null;
-      b.bell.set({ open: b.open, colour: o ? this.colourOf(o.look) : GOLD, species: o ? speciesOf(o.look).id : null, light: 1, turn: sway(i) * (o ? 1 : 0.7), hop: o ? this.hopOf(o, now) : 0, alpha: 0.35 + 0.65 * lit, ember: calm ? 0.3 * lit : lit * (0.22 + 0.5 * Math.max(0, Math.sin(now / 900 - i * 0.55)) ** 6) });
+      const last = !o && b.open < lastOpen && i === LAST.place;
+      const tilt = LOBBY3_LAMPS[i]!.tilt;
+      b.bell.set({
+        open: last ? lastOpen : b.open,
+        colour: o ? this.colourOf(o.look) : last ? LAST.colour : GOLD,
+        species: o ? speciesOf(o.look).id : last ? LAST.species : null,
+        light: 1,
+        turn: tilt + sway(i) * (o ? 1 : 0.7),
+        hop: o ? this.hopOf(o, now) : 0,
+        alpha: last ? 1 : 0.35 + 0.65 * lit,
+        ember: calm ? 0.45 * lit : lit * (0.22 + 0.5 * Math.max(0, Math.sin(now / 1100 - i * 0.74)) ** 6),
+      });
     });
     for (const [id, a] of at) {
       if (a.beside === 0 || this.beside.has(id)) continue;
@@ -596,9 +653,27 @@ export class LobbyView {
     return this.lamp.mood !== 'asleep' && this.lamp.mood !== 'shy' && this.settled < 5;
   }
 
+  /** The lamp of whoever has just gone: open until the visitor's owl has seen the room, then it shuts and a feather comes down off it. How far open it is. */
+  private showLast(since: number, calm: boolean): number {
+    if (this.wasOn) return 0;
+    const f = this.lastFeather;
+    const from = LOBBY3_LAMPS[LAST.place]!;
+    const t = calm ? 1 : Math.max(0, Math.min(1, (since - LAST.falls) / LAST.fallMs));
+    f?.setVisible(calm ? since > 0 : since >= LAST.falls);
+    if (f?.visible) {
+      // From side to side as it falls, less and less, and then it lies.
+      const swing = Math.sin(t * 17) * (1 - t) ** 0.6;
+      f.setPosition(from.x + (LAST.lies.x - from.x) * t ** 1.5 + 90 * swing, from.y + 120 + (LAST.lies.y - from.y - 120) * t).setAngle(-68 + 46 * swing * (1 - t) - 30 * (1 - t)).setDepth(t < 1 ? DEPTH.motes - 1 : DEPTH.line + 0.02);
+    }
+    if (calm) return 0;
+    const shut = Math.max(0, Math.min(1, (since - LAST.shutsAt) / LAST.shutMs));
+    return 1 - shut * shut * (3 - 2 * shut);
+  }
+
   /** An owl's own lamp opens as it comes in: it is glad of it, and a few owls close by look over at it. */
-  private greet(o: LampOwl, others: readonly LampOwl[]): void {
+  private greet(o: LampOwl, others: readonly LampOwl[], lamp: Vec2): void {
     o.delight?.();
+    o.admire?.(lamp.x, lamp.y, 2200);
     let looks = 0;
     for (const p of this.me ? [this.me, ...others] : others) {
       if (p === o || looks >= 4 || Math.hypot(p.pos.x - o.pos.x, p.pos.y - o.pos.y) > 900) continue;
@@ -659,10 +734,10 @@ export class LobbyView {
     const look = { tint: [0xfff0c4, 0xffdf9a], blendMode: Phaser.BlendModes.ADD, emitting: false };
     // Down the path to where the air rises, slowing; then up through it.
     const down = this.scene.add
-      .particles(0, 0, wisp, { ...look, lifespan: 2300, frequency: 210, speedY: { min: 150, max: 200 }, speedX: { min: -26, max: 26 }, scale: { start: 0.5, end: 1.15 }, rotate: { min: -14, max: 14 }, alpha: { values: [0, 0.34, 0.26, 0] }, emitZone: area(gate.x - 110, gate.y + 20, 220, 40) })
+      .particles(0, 0, wisp, { ...look, lifespan: 2300, frequency: 210, speedY: { min: 150, max: 200 }, speedX: { min: -26, max: 26 }, scale: { start: 0.5, end: 1.15 }, rotate: { min: -14, max: 14 }, alpha: { values: [0, 0.2, 0.15, 0] }, emitZone: area(gate.x - 110, gate.y + 20, 220, 40) })
       .setDepth(DEPTH.breath);
     const up = this.scene.add
-      .particles(0, 0, wisp, { ...look, lifespan: 2600, frequency: 260, speedY: { min: -170, max: -120 }, scale: { start: 1, end: 0.55 }, rotate: { min: -10, max: 10 }, alpha: { values: [0, 0.34, 0.24, 0] }, emitZone: area(air.x - 90, air.y - 10, 180, 60) })
+      .particles(0, 0, wisp, { ...look, lifespan: 2600, frequency: 260, speedY: { min: -170, max: -120 }, scale: { start: 1, end: 0.55 }, rotate: { min: -10, max: 10 }, alpha: { values: [0, 0.22, 0.16, 0] }, emitZone: area(air.x - 90, air.y - 10, 180, 60) })
       .setDepth(air.y + 40);
     this.breathOut = [down, up];
   }
@@ -713,10 +788,32 @@ export class LobbyView {
     const mid = { x: LOBBY3_W / 2, y: LOBBY3_H / 2 };
     const own = this.last ? [{ x: this.lastX - 120, y: this.last.y - 210, w: 240, h: 250 }] : [];
     const clear = [...LOBBY3_USED, ...own].map((r) => ({ x: r.x - seen.x, y: r.y - seen.y, w: r.w, h: r.h }));
+    // Out of the screen as far as they like, and only a little into it.
+    const off = (v: number, out: 1 | -1) => (v * out > 0 ? v : Math.sign(v) * Math.min(BRUSH.in, Math.abs(v)));
     for (const { img, side, end } of this.ferns) {
       const back = fernBack(view, half, side, end, clear);
-      img.setPosition(layerCentre(NEAR_RATE, mid.x, cam.width) - side * half.outer, layerCentre(NEAR_RATE, mid.y, cam.height) + end * back).setDisplaySize(half.w, half.h / 2);
+      const x = off(this.brushed.x, side) + side * 7 * this.stir;
+      const y = off(this.brushed.y, end) * 0.6 + 5 * this.stir * side;
+      img.setAngle(side * end * 0.7 * this.stir).setPosition(layerCentre(NEAR_RATE, mid.x, cam.width) - side * half.outer + x, layerCentre(NEAR_RATE, mid.y, cam.height) + end * back + y).setDisplaySize(half.w, half.h / 2);
     }
+  }
+
+  /** The leaves close to the eye brush past as the camera moves, faster than the ground, and come to rest again; and they stir, more than the forest far behind. */
+  private brush(now: number, calm: boolean): void {
+    const cam = this.scene.cameras.main;
+    const b = this.brushed;
+    const at = { x: cam.scrollX, y: cam.scrollY };
+    const dt = this.brushedAt ? Math.min(0.1, Math.max(0, (now - this.brushedAt) / 1000)) : 0;
+    this.brushedAt = now;
+    const d = { x: at.x - b.camX, y: at.y - b.camY };
+    // Not for a camera put somewhere else at a stroke.
+    const moved = !calm && Math.hypot(d.x, d.y) < 300;
+    const rest = Math.exp(-dt / BRUSH.rest);
+    const go = (v: number, by: number) => Math.max(-BRUSH.out, Math.min(BRUSH.out, v * rest - (moved ? by * BRUSH.rate : 0)));
+    this.brushed = { x: calm ? 0 : go(b.x, d.x), y: calm ? 0 : go(b.y, d.y), camX: at.x, camY: at.y };
+    const wind = calm ? 0 : Math.sin(now / 1900) + 0.5 * Math.sin(now / 830);
+    this.stir = wind;
+    if (this.far) this.far.setX(layerCentre(FAR_RATE, LOBBY3_W / 2, cam.width) + (calm ? 0 : 5 * Math.sin(now / 5200)));
   }
 
   /** The visitor's own owl is down: the light starts. Once only. */
@@ -743,6 +840,7 @@ export class LobbyView {
   frame(now: number, owls: readonly LitOwl[]): void {
     const calm = this.opts.calm();
     const cam = this.scene.cameras.main;
+    this.brush(now, calm);
     if (this.fittedFor !== `${cam.width}:${cam.height}:${cam.zoom}`) this.fit();
     const slide = (d: number) => Math.max(-LOBBY3_VIEW_MARGIN + 2, Math.min(LOBBY3_VIEW_MARGIN - 2, d * VIEW_SLIDE));
     const mid = { x: cam.scrollX + cam.width / 2, y: cam.scrollY + cam.height / 2 };

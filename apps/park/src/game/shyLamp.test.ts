@@ -97,7 +97,9 @@ describe('the lamp the tree is too shy to hand over', () => {
     r.for(UP, { pos: { x: LAMP_GROUND.left + 40, y: 1700 }, facing: 1 });
     expect(r.f.ground.x).toBeGreaterThan(LAMP_GROUND.left + 40);
     const [a, b] = [lineAt(0, 2800, 1650), lineAt(1, 2800, 1650)];
-    expect([Math.round(a.x), Math.round(a.y), Math.round(b.x), Math.round(b.y)]).toEqual([2400, 1130, 2800, 1650]);
+    expect([Math.round(a.x), Math.round(a.y), Math.round(b.x), Math.round(b.y)]).toEqual([2718, 1236, 2800, 1650]);
+    // The line keeps off the path: in the grass on the lamp's own side of it.
+    for (const x of [2000, 2185, 2615, 2800]) for (let k = 0; k <= 1; k += 0.1) expect(Math.abs(lineAt(k, x, 1650).x - 2400), `${x} ${k}`).toBeGreaterThan(185);
   });
 
   it('is found out only by a head turned right round while it is up', () => {
