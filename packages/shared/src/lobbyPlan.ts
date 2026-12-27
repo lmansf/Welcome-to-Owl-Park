@@ -8,7 +8,7 @@
  * The story it tells: the tree left a light on for you. A lit tunnel through the roots, top centre, is
  * the way into the Great Hollow, and its light runs down the path to the ring of woven roots an owl
  * lands in. Windows grown into the roots look out on other places (scenery, not doors). The notice
- * board (a slab of bark, notes pinned as leaves) and the park map (carved in the trunk) are beside the
+ * board (a slab of bark where owls leave word: leaves, old lamp petals and feathers tied on) and the park map (carved in the trunk) are beside the
  * path. West is the pool an owl sees itself in; east a fallen log to wait on with the leaves blown up
  * past it, and by the way out a nest where things that were dropped get kept. In the two corners at the
  * room's foot, off the floor, are the tree's oldest lamp flower, long since gone to seed and big enough to
@@ -170,7 +170,8 @@ export const LOBBY3_PIECES: readonly LobbyPiece[] = [
   at('arrival', 2050, 1480, 700, 420, 'flat'),
   // The pool under the west roots, where an owl sees itself and changes its look.
   at('mirror', 450, 1340, 880, 360),
-  // A few steps east: a fallen log to wait on (an owl's seat, no higher than its middle), acorns set out along it, and the leaves blown up past it.
+  // A few steps east: a fallen log to wait on (an owl's seat, no higher than its middle), scratched by those who waited before, with an
+  // acorn cup light left burning on it and acorns set out along it. Past it the leaves, where the old lamps fall: last year's dried petals lie among them.
   at('benches', 2880, 1660, 520, 230, 'stands', { foot: 133 }),
   at('leaves', 3440, 1520, 640, 330, 'flat', { foot: 330 }),
   // By the way out: a nest where what other owls dropped is kept for them.
