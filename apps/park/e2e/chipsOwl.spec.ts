@@ -1,6 +1,18 @@
 import type { Page } from '@playwright/test';
 import { expect, test } from './fixtures';
-import { cameraView, heldCameraAtRest, heldPass, heldUntil, holdTheClock, openHeld, stateNow, toScreen } from './helpers';
+import {
+  cameraView,
+  heldCameraAtRest,
+  heldPass,
+  heldUntil,
+  holdTheClock,
+  openHeld,
+  openPark,
+  state,
+  stateNow,
+  toScreen,
+  walkToDoor,
+} from './helpers';
 
 /**
  * On an upright phone the arcade's walk-there chip lay over the visitor's own owl arriving at the
@@ -44,6 +56,44 @@ for (const size of [
     for (let i = 0; i < 4; i++) {
       expect(await chipsOverOwl(page)).toEqual([]);
       await heldPass(page, 500);
+    }
+  });
+}
+
+/** The walk-there chips showing that lie over an action button showing (CSS px), by chip id and the button's words. */
+async function chipsOverActions(page: Page): Promise<string[]> {
+  return page.evaluate(() => {
+    const boxes = (sel: string) =>
+      [...document.querySelectorAll<HTMLElement>(sel)]
+        .filter((el) => el.offsetParent !== null)
+        .map((el) => ({ el, r: el.getBoundingClientRect() }))
+        .filter(({ r }) => r.width > 0 && r.height > 0);
+    const chips = boxes('#hud [data-hint]');
+    const acts = boxes('#hud [data-actions] > button');
+    return chips.flatMap((c) =>
+      acts
+        .filter((a) => c.r.left < a.r.right && c.r.right > a.r.left && c.r.top < a.r.bottom && c.r.bottom > a.r.top)
+        .map((a) => `${c.el.dataset['hint'] ?? ''} over ${a.el.textContent ?? ''}`),
+    );
+  });
+}
+
+for (const size of [
+  { width: 390, height: 844 },
+  { width: 500, height: 860 },
+]) {
+  test(`at the glass idol at ${size.width} wide, the arcade's chip keeps off Vote for this realm (OP-527)`, async ({ page }) => {
+    test.slow(); // the opening look over the whole hollow, and a walk across it
+    await page.setViewportSize(size);
+    await openPark(page, { room: 'm3-hall', newmap: '1', spawn: 'from-lobby', collector: `e2e-chips-actions-${size.width}` });
+    await walkToDoor(page, 'idol-glass');
+    await expect.poll(async () => (await state(page)).actions, { timeout: 20_000 }).toContain('idol');
+    await expect(page.locator('#hud [data-actions] > button').first()).toBeVisible();
+    // The arcade is still named at the screen's edge (OP-370), and no chip lies over the action buttons, as the owl stands there.
+    await expect(page.locator('#hud [data-hint="down"]')).toBeVisible();
+    for (let i = 0; i < 4; i++) {
+      expect(await chipsOverActions(page)).toEqual([]);
+      await page.waitForTimeout(500);
     }
   });
 }
