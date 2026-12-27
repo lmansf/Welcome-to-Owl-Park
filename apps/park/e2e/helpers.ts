@@ -385,7 +385,7 @@ export async function state(page: Page): Promise<ParkState> {
   }
 }
 
-export type CameraView = { viewX: number; viewY: number; viewW: number; viewH: number; zoom: number; dpr: number; port: { x: number; y: number; w: number; h: number } };
+export type CameraView = { viewX: number; viewY: number; viewW: number; viewH: number; zoom: number; dpr: number; port: { x: number; y: number; w: number; h: number }; follow: { x: number; y: number } };
 
 export async function cameraView(page: Page): Promise<CameraView> {
   const cam = await page.evaluate(() => window.owlPark.camera());

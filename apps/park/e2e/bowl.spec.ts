@@ -1,7 +1,7 @@
 import { expect, test } from './fixtures';
 import { BOWL_PINS, BOWL_SPOT } from '../../../packages/shared/src/party/bowling';
 import { TAG_ROOM } from '../../../packages/shared/src/party/tag';
-import { doAction, openPark, state, toScreen, walkAndStop } from './helpers';
+import { doAction, openPark, state, walkAndStop } from './helpers';
 
 /**
  * Pinecone bowling in the Great Hollow (OP-403, D5; the Party Grove's until Nov 19), on for every visitor since Nov 20, on this page alone:
@@ -85,16 +85,24 @@ test.describe('bowling on a narrow screen (OP-531)', () => {
       expect(covered).toEqual([]);
       await doAction(page, 'bowl:roll');
       await expect.poll(async () => (await state(page)).bowl?.phase, { timeout: 10_000 }).toBe('settling');
-      // Give the camera a moment to come along the lane, then every pin is on the screen.
+      // While the pins fall the camera aims along the lane so that every pin is in its view. Checked where it
+      // aims, from one look at the page: the camera eases a share of the way each frame, so a runner drawing
+      // a few frames a second could still be on its way when the pins settle (a very slow phone the same).
+      const pins = BOWL_PINS.map((p) => p.x);
       await expect
         .poll(
-          async () => {
-            const xs = await Promise.all(BOWL_PINS.map(async (p) => (await toScreen(page, p.x, p.y)).x));
-            return xs.every((x) => x >= 0 && x <= size.width);
-          },
-          { timeout: 3_000 },
+          () =>
+            page.evaluate((xs) => {
+              const cam = window.owlPark.camera();
+              const s = window.owlPark.state();
+              if (!cam || !s || s.bowl?.phase !== 'settling') return 'not settling';
+              const centre = s.pos.x - cam.follow.x;
+              const out = xs.filter((x) => x < centre - cam.viewW / 2 || x > centre + cam.viewW / 2);
+              return out.length === 0 ? 'all pins in view' : `pins out of view at ${out.join(', ')} (aimed at ${Math.round(centre)}, view ${Math.round(cam.viewW)} wide)`;
+            }, pins),
+          { timeout: 3_000, intervals: [20] },
         )
-        .toBe(true);
+        .toBe('all pins in view');
     });
   }
 });
