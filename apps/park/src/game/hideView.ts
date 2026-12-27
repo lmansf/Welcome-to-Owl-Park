@@ -232,7 +232,7 @@ export class HideView {
     if (home) this.root.set(now, rootWay(home, root), this.grown, f.hat !== 0 && f.pink > 0.5 ? (f.pink - 0.5) * 2 : 0, 0.5, calm, false, this.lit);
     // Not before the whole of its root is there.
     const act = f.act !== 'gone' && this.grown < 0.98 ? 'gone' : f.act;
-    this.sprig.set(now, { act, at: { root, lamp, owl: owl.x < root.x ? -1 : 1, size }, depth, pink: f.pink, tremble: Math.max(f.shiver, f.act === 'offers' ? 0.16 : 0), light: this.lit(root), capped: f.hat !== null && f.hat > 0.2, bare: f.place === 'board' || f.place === 'nest' }, calm);
+    this.sprig.set(now, { act, at: { root, lamp, owl: owl.x < root.x ? -1 : 1, size }, depth, pink: f.pink, tremble: Math.max(f.shiver, f.act === 'offers' ? 0.16 : 0), light: this.lit(root), capped: f.hat === 0, bare: f.place === 'board' || f.place === 'nest' }, calm);
   }
 
   /** On the board it holds one of the leaves up in front of itself, and looks round it. */
