@@ -192,8 +192,8 @@ export class LampBell {
 
   /** Shut and down in the grass, its light still gives it away: round its head, which is all there is to see. */
   private showsThrough(light: number): void {
-    this.halo.setVisible(light > 0.01).setAlpha(Math.min(0.65, 1.7 * light)).setY(66);
-    this.core.setVisible(light > 0.01).setAlpha(Math.min(0.9, 2.2 * light)).setY(72);
+    this.halo.setVisible(light > 0.01).setAlpha(Math.min(0.5, 1.3 * light)).setY(66);
+    this.core.setVisible(light > 0.01).setAlpha(Math.min(0.42, 1.1 * light)).setY(72);
   }
 
   /** Leaves out what of it is under the ground (its sway is small enough here to take it as upright). */
