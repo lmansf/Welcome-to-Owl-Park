@@ -89,6 +89,9 @@ function store(): Storage | null {
   }
 }
 
+/** Past here (room px) the lamp that bolts is over the leaves it dives into. */
+const DIVES_FROM = 3400;
+
 export interface LitOwl {
   /** Where it stands (room px). */
   pos: Vec2;
@@ -546,7 +549,8 @@ export class LobbyView {
   private showDay(now: number, owl: OwnOwl, seeker: { pos: Vec2; facing: 1 | -1; lookingBack: boolean }, calm: boolean): void {
     const d = this.today;
     const colour = this.colourOf(owl.look);
-    let to = this.lamp.hidesAt;
+    // Only once it is in there: while it runs, it is itself the thing to look at.
+    let to = this.lamp.mood === 'bolting' ? null : this.lamp.hidesAt;
     if (d) {
       const f = d.tick(now, seeker, this.hasLanded && this.since(now) > 0, this.others.some((o) => givesAway(o, d.spot.at)), calm);
       this.hides.day(now, f, colour, speciesOf(owl.look).id, calm);
@@ -621,9 +625,11 @@ export class LobbyView {
     }
     g.pool.setVisible(light > 0.02 && !leaves).setPosition(x - side * 34, y + 4).setAlpha(Math.min(0.5, 0.34 * light + (low ? 0.2 : 0)));
     const wiggle = calm ? 0 : (tremble * 5 + (up < 0.5 ? 2.4 : 0)) * Math.sin(now / 48);
-    g.tufts[0].setVisible(!heaped).setPosition(x, y + 10).setAngle(wiggle * 0.5).setDepth(y + 0.2);
+    // No grass where it dives: those are leaves.
+    const diving = this.lamp.mood === 'bolting' && x > DIVES_FROM;
+    g.tufts[0].setVisible(!heaped && !diving).setPosition(x, y + 10).setAngle(wiggle * 0.5).setDepth(y + 0.2);
     const down = Math.max(0, Math.min(1, (0.85 - up) * 6));
-    g.tufts[1].setVisible(down > 0 && !heaped).setPosition(x - side * 46, y + 15).setAngle(-wiggle * 0.4).setAlpha(down).setDepth(y + 0.3);
+    g.tufts[1].setVisible(down > 0 && !heaped && !diving).setPosition(x - side * 46, y + 15).setAngle(-wiggle * 0.4).setAlpha(down).setDepth(y + 0.3);
   }
 
   /** The line of lights under the grass, from the tree to its lamp: out along it, clover opening as it comes. */
@@ -687,7 +693,7 @@ export class LobbyView {
     for (const [i, img] of this.spark.entries()) {
       img.setVisible(f.hop !== null || f.carried);
       if (!f.hop) {
-        if (f.carried) img.setPosition(held.x, held.y).setAlpha(i ? 0.95 : 0.6);
+        if (f.carried) img.setPosition(held.x, held.y).setAlpha(i ? 0.95 : 0.8);
         continue;
       }
       const t = f.hop.t * f.hop.t * (3 - 2 * f.hop.t);
@@ -695,6 +701,9 @@ export class LobbyView {
     }
     if (f.carried && !this.wasCarried) {
       this.wasCarried = true;
+      // In its own colour, and laid over the gold of the path, where light on light would be lost.
+      const ring = this.spark[0];
+      if (ring) (this.canvas ? ring.setTexture(this.coloured('fx-glow', colour)) : ring.setTint(colour)).setBlendMode(Phaser.BlendModes.NORMAL).setDisplaySize(190, 190);
       this.heard('given', owl.pos.x);
     }
     const glows = f.carried ? `${colour}` : '';
@@ -739,7 +748,7 @@ export class LobbyView {
       const o = owner.get(i);
       const lit = litAt(b.y + 260, since, calm);
       b.open = toward(b.open, o && lit >= 1 ? 1 : 0);
-      if (o && b.owl !== o.id && b.open < 0.05 && this.ringing === 0 && since > 6000 && since < Infinity) {
+      if (o && b.owl !== o.id && b.open < 0.05 && this.cheer === 0 && since > 6000 && since < Infinity) {
         this.sound?.play('other', 0);
         this.greet(o, others, { x: b.x, y: b.y + 110 * LOBBY3_LAMPS[i]!.size });
       }
