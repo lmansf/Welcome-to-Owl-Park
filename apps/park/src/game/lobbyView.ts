@@ -354,9 +354,9 @@ export class LobbyView {
     this.beckon = beckon;
     add('nest', { x: 180, y: 100 }, LOBBY3_NEST_BUDS.x, LOBBY3_NEST_BUDS.y, lobbyPiece('crate').rect.y + (lobbyPiece('crate').cutOut?.foot ?? 0) + 0.1);
     for (let i = 0; i < LINE; i++) {
-      const light = this.glow(0, 0, 130, 78, 0xa8ffcf, DEPTH.line);
+      const light = this.glow(0, 0, 112, 66, 0xa8ffcf, DEPTH.line);
       const leaf = add(i % 2 ? 'clover-1' : 'clover-0', { x: 60, y: 60 }, 0, 0, DEPTH.line).setAngle(i * 47);
-      this.line.push({ light, leaf: leaf.setData('size', leaf.scaleX * (0.62 + 0.16 * (i % 3))) });
+      this.line.push({ light, leaf: leaf.setData('size', leaf.scaleX * (0.44 + 0.12 * (i % 3))) });
     }
     const pool = this.glow(0, 0, 460, 170, 0xffce6e, DEPTH.line + 0.01).setBlendMode(Phaser.BlendModes.NORMAL);
     const stem = add('stem', GRASS_LAMP.root, 0, 0, 0);
@@ -475,7 +475,7 @@ export class LobbyView {
       const pulse = calm ? 0 : 0.18 * Math.sin(now / 230 - i * 0.7);
       const pink = back > 0 && 1 - k < back * 1.2;
       leaf.setVisible(on > 0.02).setPosition(p.x + 16 * Math.sin(i * 2.3), p.y).setScale((leaf.getData('size') as number) * (0.4 + 0.6 * on));
-      light.setVisible(on > 0.02).setPosition(p.x, p.y + 4).setAlpha(on * (pink ? 0.7 : 0.42 + pulse));
+      light.setVisible(on > 0.02).setPosition(p.x, p.y + 4).setAlpha(on * (pink ? 0.55 : 0.24 + 0.6 * pulse));
       if (!this.canvas) light.setTint(pink ? 0xff9ec0 : 0xa8ffcf);
     });
   }
@@ -520,7 +520,7 @@ export class LobbyView {
     const glows = f.carried ? `${colour}` : '';
     if (glows !== this.heldColour) {
       this.heldColour = glows;
-      owl.setGlow?.(f.carried ? colour : null, f.carried ? 1 : 0);
+      owl.setGlow?.(f.carried ? colour : null, f.carried ? 0.6 : 0);
     }
   }
 

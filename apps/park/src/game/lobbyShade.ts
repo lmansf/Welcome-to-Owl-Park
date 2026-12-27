@@ -50,8 +50,10 @@ const SHAFTS = [
   { turn: 0.05, wide: 640, alpha: 0.07, ms: 37000 },
 ] as const;
 const SHAFT = { x: 2400, y: 430, long: 1750 } as const;
-/** The blush is drawn in this many strips, each with its own strength, so it climbs with a soft front. */
-const BLUSH_STRIPS = 11;
+/** The blush as far as it has climbed, its colour, and how finely its front is drawn. */
+const BLUSHING = 'lobby-blushing';
+const BLUSH_ROSE = '#ffc4dc';
+const BLUSH_STOPS = 14;
 
 /** The colour of a pool a share `t` of the way out from its middle. */
 export function poolAt(pool: Pool, t: number): Rgb {
@@ -150,7 +152,8 @@ function canBlend(scene: Phaser.Scene): void {
 export class LobbyShade {
   private readonly glow: Phaser.GameObjects.Image;
   private readonly shafts: Array<{ img: Phaser.GameObjects.Image; turn: number; alpha: number; ms: number }> = [];
-  private readonly blush: Array<{ img: Phaser.GameObjects.Image; up: number }> = [];
+  private blush: Phaser.GameObjects.Image | null = null;
+  private climbing: Phaser.Textures.CanvasTexture | null = null;
   private lit = 0;
   private blushed = 0;
 
@@ -174,13 +177,10 @@ export class LobbyShade {
     }
     if (scene.textures.exists(LOBBY3_LAYERS.blush)) {
       const { x, y, w, h } = LOBBY3_BLUSH;
-      for (let i = 0; i < BLUSH_STRIPS; i++) {
-        const img = scene.add.image(x, y, LOBBY3_LAYERS.blush).setOrigin(0).setDisplaySize(w, h).setBlendMode(Phaser.BlendModes.ADD).setDepth(DEPTH.blush).setVisible(false);
-        const { width, height } = img.frame;
-        const from = Math.round((i * height) / BLUSH_STRIPS);
-        img.setCrop(0, from, width, Math.round(((i + 1) * height) / BLUSH_STRIPS) - from);
-        this.blush.push({ img, up: 1 - (i + 0.5) / BLUSH_STRIPS });
-      }
+      const { width, height } = scene.textures.get(LOBBY3_LAYERS.blush).get('__BASE');
+      if (scene.textures.exists(BLUSHING)) scene.textures.remove(BLUSHING);
+      this.climbing = scene.textures.createCanvas(BLUSHING, width, height);
+      this.blush = scene.add.image(x, y, this.climbing ? BLUSHING : LOBBY3_LAYERS.blush).setOrigin(0).setDisplaySize(w, h).setBlendMode(Phaser.BlendModes.ADD).setDepth(DEPTH.blush).setVisible(false);
     }
   }
 
@@ -191,14 +191,35 @@ export class LobbyShade {
     this.glow.setAlpha(UNLIT + (1 - UNLIT) * k);
   }
 
-  /** How far the tree has blushed (0 to 1): from the foot of its roots up. */
+  /** How far the tree has blushed (0 to 1): from the foot of its roots up, with a soft front. */
   setBlush(k: number): void {
+    if (Math.abs(k - this.blushed) < 0.008 && k !== 0 && k !== 1) return;
     if (k === this.blushed) return;
     this.blushed = k;
-    for (const { img, up } of this.blush) {
-      const a = blushAt(up, k);
-      img.setVisible(a > 0.004).setAlpha(a);
+    this.blush?.setVisible(k > 0.004);
+    const c = this.climbing;
+    if (!c || k <= 0.004) return;
+    const { width, height, context: g } = c;
+    g.globalCompositeOperation = 'source-over';
+    g.clearRect(0, 0, width, height);
+    const src = this.scene.textures.get(LOBBY3_LAYERS.blush).getSourceImage() as CanvasImageSource;
+    g.drawImage(src, 0, 0, width, height);
+    // Once more over itself, and rosier for it: the ridges glow, the cracks keep their dark.
+    g.globalCompositeOperation = 'lighter';
+    g.drawImage(src, 0, 0, width, height);
+    g.globalCompositeOperation = 'multiply';
+    g.fillStyle = BLUSH_ROSE;
+    g.fillRect(0, 0, width, height);
+    g.globalCompositeOperation = 'multiply';
+    const up = g.createLinearGradient(0, height, 0, 0);
+    for (let i = 0; i <= BLUSH_STOPS; i++) {
+      const v = Math.round(255 * blushAt(i / BLUSH_STOPS, k));
+      up.addColorStop(i / BLUSH_STOPS, `rgb(${v}, ${v}, ${v})`);
     }
+    g.fillStyle = up;
+    g.fillRect(0, 0, width, height);
+    g.globalCompositeOperation = 'source-over';
+    c.refresh();
   }
 
   /** One frame: the shafts lean to and fro, each at its own slow pace. */
