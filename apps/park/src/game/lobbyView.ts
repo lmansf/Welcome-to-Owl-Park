@@ -552,7 +552,7 @@ export class LobbyView {
       b.open = toward(b.open, o && lit >= 1 ? 1 : 0);
       if (o && b.owl !== o.id && b.open < 0.05 && this.ringing === 0 && since > 6000 && since < Infinity) this.sound?.play('other', 0);
       b.owl = o?.id ?? null;
-      b.bell.set({ open: b.open, colour: o ? this.colourOf(o.look) : GOLD, species: o ? speciesOf(o.look).id : null, light: 1, turn: sway(i) * (o ? 1 : 0.7), hop: o ? this.hopOf(o, now) : 0, alpha: 0.35 + 0.65 * lit });
+      b.bell.set({ open: b.open, colour: o ? this.colourOf(o.look) : GOLD, species: o ? speciesOf(o.look).id : null, light: 1, turn: sway(i) * (o ? 1 : 0.7), hop: o ? this.hopOf(o, now) : 0, alpha: 0.35 + 0.65 * lit, ember: calm ? 0.3 * lit : lit * (0.22 + 0.5 * Math.max(0, Math.sin(now / 900 - i * 0.55)) ** 6) });
     });
     for (const [id, a] of at) {
       if (a.beside === 0 || this.beside.has(id)) continue;
@@ -572,6 +572,11 @@ export class LobbyView {
       }
       b.bell.set({ open: b.open, colour: o ? this.colourOf(o.look) : GOLD, species: o ? speciesOf(o.look).id : null, light: 0.8, turn: sway(b.at.place + b.at.beside), hop: 0, alpha: Math.min(1, b.open * 4) });
     }
+  }
+
+  /** How far the tree's light has come on at its gate (0 to 1). */
+  litNow(now: number): number {
+    return litAt(560, this.since(now), this.opts.calm());
   }
 
   /** How long ago the visitor's lamp was found out (ms), while it is; null otherwise. */

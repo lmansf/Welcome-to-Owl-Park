@@ -74,7 +74,7 @@ function shadowTexture(scene: Phaser.Scene, species: SpeciesId): string | null {
   if (!tex) return null;
   const g = tex.context;
   g.imageSmoothingQuality = 'high';
-  g.globalAlpha = 0.58;
+  g.globalAlpha = 0.8;
   g.drawImage(small, 10, 12, 100, 120);
   g.strokeStyle = '#7a462c';
   g.lineWidth = 5;
@@ -99,6 +99,8 @@ export interface BellLook {
   hop: number;
   /** All of it, 0 to 1. */
   alpha: number;
+  /** Still a bud, how much of the light in it shows at its tip, 0 to 1. */
+  ember?: number;
   /** What is under this (room px) is out of sight in the grass; none, nothing is. */
   ground?: number;
 }
@@ -149,8 +151,8 @@ export class LampBell {
     this.caps.ajar.setVisible(as === 'ajar');
     this.caps.open.setVisible(as === 'open');
     if (as !== 'bud') this.dress(as, look.colour);
-    this.halo.setVisible(lit > 0.01).setAlpha(Math.min(1, 0.55 * lit)).setY(DOWN.bell + 8);
-    this.core.setVisible(lit > 0.01).setAlpha(Math.min(1, 0.72 * lit)).setY(DOWN.light);
+    this.halo.setVisible(lit > 0.01).setAlpha(Math.min(1, 0.72 * lit)).setY(DOWN.bell + 8);
+    this.core.setVisible(lit > 0.01).setAlpha(Math.min(1, 0.42 * lit)).setY(DOWN.light);
     const shows = as === 'open' && look.species !== null && lit > 0.3;
     if (shows && this.shadowOf !== look.species) {
       const key = shadowTexture(this.scene, look.species!);
@@ -160,6 +162,7 @@ export class LampBell {
       }
     }
     this.shadow.setVisible(shows && this.shadowOf === look.species).setY(DOWN.shadow - look.hop);
+    if (as === 'bud' && look.ember) this.waits(look.ember);
     if (look.ground !== undefined) this.sink(look.ground);
     if (look.ground !== undefined && as === 'bud') this.showsThrough(look.light);
     return this;
@@ -179,6 +182,12 @@ export class LampBell {
       this.halo.setTint(colour);
     }
     this.petals.setOrigin((HOOK.x - f.left) / f.w, (HOOK.y - f.top) / f.h).setScale(1 / SHEET.scale);
+  }
+
+  /** A bud on the tree, its light still to come: a little of it at the tip. */
+  private waits(k: number): void {
+    this.halo.setVisible(true).setAlpha(0.34 * k).setY(DOWN.bell + 44);
+    this.core.setVisible(true).setAlpha(0.62 * k).setY(DOWN.bell + 44);
   }
 
   /** Shut and down in the grass, its light still gives it away: round its head, which is all there is to see. */
