@@ -4,34 +4,40 @@
  *
  * The light comes from the tree's gate, up the room, so an owl west of it is lit on its east side and
  * across its crown, one on the path on both. There are three pictures of each outline: lit from the
- * canvas's right, from its left (both with their far side and foot in cool shade, and the painted
- * outline taken up into the light or the shade, and a faint grain as of brushwork), and the light an owl carries itself, on its face and
+ * canvas's right, from its left (both with their far side and foot in cool shade that is laid on in strokes, the grass's
+ * own light coming back up into it at the foot, and the painted outline taken up into the light or the shade), and the light an owl carries itself, on its face and
  * chest. A fourth is for an owl with the gate behind it, on the path and in the tunnel: its front a touch darker
- * and warmer, and a thin line of light along its crown, tufts and shoulders. No Phaser here, so it can be tested.
+ * and warmer, and a thin line of light along its crown, tufts and shoulders. A fifth is the pool's: up from below, along the undersides, near the water. No Phaser here, so it can be tested.
  */
 
-/** Which light: from the canvas's left, its right, from behind the owl, or the owl's own. */
-export type LightSide = 'l' | 'r' | 'back' | 'own';
-export const LIGHT_SIDES: readonly LightSide[] = ['l', 'r', 'back', 'own'];
+/** Which light: from the canvas's left, its right, from behind the owl, the pool's from below, or the owl's own. */
+export type LightSide = 'l' | 'r' | 'back' | 'pool' | 'own';
+export const LIGHT_SIDES: readonly LightSide[] = ['l', 'r', 'back', 'pool', 'own'];
 
 /** The size the pictures are worked out at (the owl's canvas), and their colours. */
 export const LIT = {
   w: 200,
   h: 240,
   warm: [255, 221, 150],
-  cool: [14, 40, 70],
+  cool: [10, 34, 62],
   /** What the outline on the shaded side goes to: the grass's own hue, dimmed. */
   edge: [40, 92, 104],
+  /** What the lit grass throws back up under it, and the pool. */
+  bounce: [96, 190, 188],
+  pool: [120, 236, 255],
   own: [255, 226, 150],
   /** Against the light: its front, and the line along its top. */
   front: [74, 34, 16],
   line: [255, 236, 178],
   /** How strong the grain is, dark and light. */
-  grain: 0.085,
+  grain: 0.06,
 } as const;
 
 /** Where the light comes from (room px): the gate's tunnel. */
 export const GATE_LIGHT = { x: 2400, y: 480 } as const;
+
+/** The pool (room px): its middle, how far off its shore is, and how far its light goes. */
+export const POOL_LIGHT = { x: 1040, y: 1530, shore: 300, reach: 620 } as const;
 
 /** Brushwork: short soft strokes across the feathers, -1..1, the same for every owl. */
 export function grainAt(x: number, y: number): number {
@@ -82,6 +88,7 @@ export function litPicture(alpha: ArrayLike<number>, side: LightSide, w: number 
   const out = new Uint8ClampedArray(w * h * 4);
   if (side === 'own') return ownLight(a, out, w, h);
   if (side === 'back') return backLight(a, out, w, h);
+  if (side === 'pool') return poolLight(a, out, w, h);
   const thin = blur(a, w, h, 2);
   const wide = blur(a, w, h, 7);
   const round = blur(a, w, h, 20);
@@ -107,10 +114,15 @@ export function litPicture(alpha: ArrayLike<number>, side: LightSide, w: number 
       const turned = toward(round, i, x, y);
       const low = clamp01((y / h - 0.54) / 0.46);
       // The rim: narrow and bright.
-      const lit = clamp01(Math.max(0, faces - 0.16) * 1.3) * rim * (1 - 0.75 * low);
-      const soft = Math.max(0, turned) * form * 0.3 * (1 - 0.6 * low);
+      // Laid on in strokes: how far it reaches in goes by the brush.
+      const brush = grainAt(side === 'r' ? x : w - 1 - x, y);
+      const lit = clamp01(Math.max(0, faces - 0.1 + 0.16 * brush) * 1.5) * clamp01(rim * 1.25) * (1 - 0.7 * low);
+      const soft = Math.max(0, turned) * form * (0.4 + 0.12 * brush) * (1 - 0.6 * low);
       const warm = clamp01(lit * 0.92 + soft);
-      const cool = clamp01(Math.max(0, -turned) * form * 0.42 + low * low * (3 - 2 * low) * 0.46);
+      const away = clamp01((-turned * 1.15 + 0.1 + 0.2 * brush) * 1.25);
+      const cool = clamp01(away * clamp01(form * 1.2) * 0.64 + low * low * (3 - 2 * low) * 0.4);
+      // The grass is lit too, and some of that comes back up into the shade along its foot.
+      const back = rim * clamp01(0.35 - faces) * clamp01((y / h - 0.5) / 0.3) * 0.5;
       const edge = line * clamp01(0.5 - facesLine) * 0.55;
       // Laid one over another: the shade, then the outline's own hue, then the light.
       let ca: number = cool;
@@ -126,10 +138,11 @@ export function litPicture(alpha: ArrayLike<number>, side: LightSide, w: number 
         ca = na;
       };
       // The other light's picture is this one's mirror image, its grain too.
-      const grain = grainAt(side === 'r' ? x : w - 1 - x, y) * LIT.grain;
+      const grain = brush * LIT.grain;
       over(LIT.cool, Math.max(0, grain));
       over(LIT.line, Math.max(0, -grain) * 0.8);
       over(LIT.edge, edge);
+      over(LIT.bounce, back);
       over(LIT.warm, warm);
       out[i * 4] = cr;
       out[i * 4 + 1] = cg;
@@ -155,11 +168,37 @@ function backLight(a: Float32Array, out: Uint8ClampedArray, w: number, h: number
       const up = g < 1e-4 ? 0 : -gy / g;
       const line = clamp01((1 - thin[i]!) * 2.6 - 0.1) * clamp01((up + 0.25) * 1.3) * clamp01((0.72 - y / h) / 0.14);
       const spill = clamp01((1 - wide[i]!) * 1.7 - 0.1) * clamp01(up * 1.2) * 0.35 * clamp01((0.72 - y / h) / 0.2);
-      const front = 0.2 + 0.2 * clamp01((y / h - 0.35) / 0.5);
+      const front = 0.3 + 0.24 * clamp01((y / h - 0.35) / 0.5);
       const lit = clamp01(line + spill);
       const alpha = lit + front * (1 - lit);
       for (let k = 0; k < 3; k++) out[i * 4 + k] = (LIT.line[k]! * lit + LIT.front[k]! * front * (1 - lit)) / alpha;
       out[i * 4 + 3] = 255 * alpha * on;
+    }
+  }
+  return out;
+}
+
+/** The pool's light: up from below, a line of it along whatever faces down or out, and a little on its front. */
+function poolLight(a: Float32Array, out: Uint8ClampedArray, w: number, h: number): Uint8ClampedArray {
+  const wide = blur(a, w, h, 6);
+  const round = blur(a, w, h, 18);
+  for (let y = 0; y < h; y++) {
+    for (let x = 0; x < w; x++) {
+      const i = y * w + x;
+      const on = a[i]!;
+      if (on < 0.02) continue;
+      const slope = (m: Float32Array) => {
+        const gx = m[i - (x > 0 ? 1 : 0)]! - m[i + (x < w - 1 ? 1 : 0)]!;
+        const gy = m[i - (y > 0 ? w : 0)]! - m[i + (y < h - 1 ? w : 0)]!;
+        const g = Math.hypot(gx, gy);
+        return g < 1e-4 ? 0 : (Math.abs(gx) * 0.62 + gy * 0.78) / g;
+      };
+      const brush = grainAt(x, y);
+      // It comes off the water: more toward the foot.
+      const low = 0.3 + 0.7 * clamp01((y / h - 0.3) / 0.45);
+      const line = clamp01((1 - wide[i]!) * 2 - 0.1) * clamp01(slope(wide) * 1.3 + 0.12 * brush) * low;
+      const soft = clamp01((1 - round[i]!) * 1.4) * clamp01(slope(round)) * 0.34 * low;
+      out.set([...LIT.pool, 255 * on * clamp01(line * 0.56 + soft)], i * 4);
     }
   }
   return out;
@@ -202,13 +241,20 @@ export function againstGate(x: number, y: number): number {
   return across * (1 - smooth(clamp01((y - 1000) / 620)));
 }
 
+/** How much of the pool's light an owl at a place stands in (0..1): all of it on the shore, none a few steps off. */
+export function byPool(x: number, y: number): number {
+  const d = Math.hypot((x - POOL_LIGHT.x) / 1.5, y - POOL_LIGHT.y);
+  const t = clamp01((POOL_LIGHT.reach - d) / (POOL_LIGHT.reach - POOL_LIGHT.shore));
+  return t * t * (3 - 2 * t);
+}
+
 /** Which way an owl's long shadow falls (radians, the room's): straight away from the gate, along the ground. */
 export function shadowAngle(x: number, y: number): number {
   return Math.atan2(Math.max(200, y - GATE_LIGHT.y), x - GATE_LIGHT.x);
 }
 
 /** How much of an owl's feathers comes through its accent in the painted lobby. */
-const THROUGH = 0.3;
+const THROUGH = 0.4;
 
 /** An owl's accent as it is painted over its feathers (two tints): still its own hue, no stronger than the body it lies on. */
 export function accentOver(accent: number, body: number): number {

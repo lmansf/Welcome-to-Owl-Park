@@ -18,7 +18,7 @@ import { ensureVariantTexture, owlAnchors, owlRowSpan } from './items';
 import { Pet } from './Pet';
 import { symbolTexture } from './symbols';
 import { BACK_MS, LOOK_PASS_MS, OwlBody, lookRound, type BodyPose, type HeadWay } from './owlBody';
-import { LIT, accentOver, fromEast, gateReach, litPicture, shadowAngle, sideOf, type LightSide, LIGHT_SIDES, againstGate } from './owlLight';
+import { LIT, accentOver, fromEast, gateReach, litPicture, shadowAngle, sideOf, type LightSide, LIGHT_SIDES, againstGate, byPool } from './owlLight';
 import { walkPose } from './walkPose';
 
 export { OWL_H, OWL_W };
@@ -147,8 +147,9 @@ function hang(img: Phaser.GameObjects.Image, at: { x: number; y: number }, by: {
   img.setPosition(at.x + by.x * mirror * k + px * Math.cos(r) - py * Math.sin(r), at.y + by.y * k + px * Math.sin(r) + py * Math.cos(r)).setRotation(r);
 }
 
-/** A tint half way to none. */
-const halfLight = (tint: number): number => [16, 8, 0].reduce((c, s) => c | (Math.round((((tint >> s) & 255) + 255) / 2) << s), 0);
+/** Most of a tint: what an owl takes of the light the ground throws. */
+const TAKES_LIGHT = 0.66;
+const mostLight = (tint: number): number => [16, 8, 0].reduce((c, s) => c | (Math.round(((tint >> s) & 255) * TAKES_LIGHT + 255 * (1 - TAKES_LIGHT)) << s), 0);
 
 const LIT_KEY = 'owl-lit:';
 /** When a light's picture was last made: one a frame, so a room filling with owls does not stop for them. */
@@ -179,7 +180,7 @@ function litTexture(scene: Phaser.Scene, body: string, side: LightSide): string 
   return key;
 }
 
-const SHADOWS = { contact: [170, 56], cast: [330, 130], shade: [460, 380] } as const;
+const SHADOWS = { contact: [170, 56], cast: [420, 130], shade: [460, 380] } as const;
 
 /** An owl's shadows on the painted grass, in the night's own blue: right under its feet, the long one, and the shade the visitor's own stands out of. Owl canvas px. */
 function shadowTexture(scene: Phaser.Scene, kind: 'contact' | 'cast' | 'shade'): string {
@@ -206,8 +207,10 @@ function shadowTexture(scene: Phaser.Scene, kind: 'contact' | 'cast' | 'shade'):
     blob(w / 2, h / 2, w * 0.33, h * 0.3, 0.6);
   } else if (kind === 'shade') blob(w / 2, h / 2, w / 2, h / 2, 0.8);
   else {
-    blob(100, h / 2, 100, h / 2, 0.42);
-    blob(175, h / 2, 150, h * 0.42, 0.34);
+    // Its feet, its body and its head, each a little fainter and softer.
+    blob(95, h / 2, 95, h * 0.44, 0.5);
+    blob(180, h / 2, 130, h * 0.5, 0.46);
+    blob(290, h / 2, 125, h * 0.4, 0.34);
   }
   tex.refresh();
   return key;
@@ -545,9 +548,9 @@ export class Owl extends Phaser.GameObjects.Container implements FxHost, EmoteHo
    * owl is given one there.
    */
   setLight(tint: number): this {
-    // With the light laid over it (owlLight.ts), its own colours keep truer: they take half the ground's.
+    // With the light laid over it (owlLight.ts), its own colours keep truer: they take most of the ground's, not all.
     this.groundTint = tint;
-    if (this.parts) tint = halfLight(tint);
+    if (this.parts) tint = mostLight(tint);
     if (this.scene.renderer.type === Phaser.CANVAS) return this.bakeLight(canvasLight(tint));
     if (tint === this.light) return this;
     this.light = tint;
@@ -1370,20 +1373,20 @@ export class Owl extends Phaser.GameObjects.Container implements FxHost, EmoteHo
     if (this.parts) return;
     const { scene } = this;
     const mk = () => scene.add.image(-FEET.x, -FEET.y, '__DEFAULT').setOrigin(0, 0).setVisible(false);
-    const lights = (): OwlLights => ({ l: mk(), r: mk(), back: mk(), own: mk().setBlendMode(Phaser.BlendModes.ADD) });
+    const lights = (): OwlLights => ({ l: mk(), r: mk(), back: mk(), pool: mk(), own: mk().setBlendMode(Phaser.BlendModes.ADD) });
     const body = [mk(), mk(), mk()] as const;
     const face = mk();
     const blink = mk();
     const low = lights();
     const head = lights();
     const behind = scene.add.container(0, 0, [...body]);
-    const front = scene.add.container(0, 0, [face, blink, head.l, head.r, head.back, head.own]);
-    const under = scene.add.container(0, 0, [low.l, low.r, low.back, low.own]);
+    const front = scene.add.container(0, 0, [face, blink, head.l, head.r, head.back, head.pool, head.own]);
+    const under = scene.add.container(0, 0, [low.l, low.r, low.back, low.pool, low.own]);
     this.pose.addAt(under, this.pose.getIndex(this.accentImg) + 1);
     this.pose.addAt(behind, this.pose.getIndex(under) + 1);
     this.pose.addAt(front, this.pose.getIndex(this.head));
     const pool = scene.add.image(0, -6, 'fx-glow').setBlendMode(Phaser.BlendModes.ADD).setVisible(false);
-    const cast = scene.add.image(0, 0, shadowTexture(scene, 'cast')).setOrigin(0.12, 0.5);
+    const cast = scene.add.image(0, 0, shadowTexture(scene, 'cast')).setOrigin(0.11, 0.5);
     const flat = scene.add.container(0, 0, [cast]).setScale(1, 0.5);
     const contact = scene.add.image(0, 0, shadowTexture(scene, 'contact'));
     const shade = scene.add.image(0, -62, shadowTexture(scene, 'shade')).setVisible(false);
@@ -1453,7 +1456,7 @@ export class Owl extends Phaser.GameObjects.Container implements FxHost, EmoteHo
     // With the gate behind it, that is the light on it, and little comes from its sides.
     const behind = againstGate(this.pos.x, this.pos.y) * reach;
     const beside = reach * (1 - 0.65 * behind);
-    const strength = { l: sideOf(mirrored ? east : 1 - east) * beside, r: sideOf(mirrored ? 1 - east : east) * beside, back: behind * (1 - 0.5 * Math.min(1, own)), own };
+    const strength = { l: sideOf(mirrored ? east : 1 - east) * beside, r: sideOf(mirrored ? 1 - east : east) * beside, back: behind * (1 - 0.5 * Math.min(1, own)), pool: byPool(this.pos.x, this.pos.y), own };
     const lay = (lights: OwlLights, body: string, top: number, end: number) => {
       for (const side of LIGHT_SIDES) {
         const img = lights[side];
@@ -1547,7 +1550,7 @@ export class Owl extends Phaser.GameObjects.Container implements FxHost, EmoteHo
     const own = this.glowAt * (calm ? 1 : 1 + 0.05 * Math.sin(now / 430));
     // In the gate itself there is light enough: any more and its own colours would go.
     const ease = 1 - 0.7 * Math.max(0, Math.min(1, (1250 - this.pos.y) / 450));
-    this.layLight(low[0]!, head[0]!, fromEast(this.pos.x), reach, ((this.standsOut ? 0.36 : 0.12) * reach + 0.3 * own) * ease, this.glow?.tint ?? 0xffe2a0);
+    this.layLight(low[0]!, head[0]!, fromEast(this.pos.x), reach, ((this.standsOut ? 0.34 : 0.07) * reach + 0.3 * own) * ease, this.glow?.tint ?? 0xffe2a0);
 
     // Its shadow: dark and small right under it, and a long soft one away from the gate; both leave it as it goes up.
     const ground = this.groundUnder(this.pos, air.z);
@@ -1557,10 +1560,10 @@ export class Owl extends Phaser.GameObjects.Container implements FxHost, EmoteHo
     p.ground.setPosition(0, -ground / unit);
     // On the gold path a dark patch would be a stain: what is under it there is small and light.
     const g = this.grassy;
-    p.contact.setScale((1 - 0.35 * up) * (0.78 + 0.22 * g) * pose.sx, (1 - 0.35 * up) * (0.78 + 0.22 * g) * pose.sx).setAlpha((0.95 - 0.68 * up) * (0.5 + 0.5 * g));
+    p.contact.setScale((1 - 0.35 * up) * (0.78 + 0.22 * g) * pose.sx, (1 - 0.35 * up) * (0.78 + 0.22 * g) * pose.sx).setAlpha((1 - 0.7 * up) * (0.62 + 0.38 * g));
     p.cast.setRotation(Math.atan2(Math.sin(angle) * 2, Math.cos(angle)))
       .setPosition((Math.cos(angle) * high * 0.5) / unit, (Math.sin(angle) * high * 0.6) / unit)
-      .setAlpha((0.8 - 0.4 * up) * (0.62 + 0.38 * g) * reach * (1 - 0.6 * Math.min(1, own)));
+      .setAlpha((1 - 0.5 * up) * (0.62 + 0.38 * g) * (0.35 + 0.65 * reach) * (1 - 0.6 * Math.min(1, own)));
     // The grass it stands in, parting as it steps.
     this.grassy += ((this.bare ? 0 : grassOn(this.groundTint)) - this.grassy) * Math.min(1, dt * 9);
     const blades = grassAt(now, this.pos.x, pose.feet ? 1 : 0, Math.max(0, high - 6), calm);
@@ -1568,7 +1571,7 @@ export class Owl extends Phaser.GameObjects.Container implements FxHost, EmoteHo
     p.grass.setVisible(shown > 0.02 && this.shadow.visible).setScale(mirror, 1).setAlpha(shown);
     p.left.setRotation(blades.left);
     p.right.setRotation(blades.right);
-    p.shade.setVisible(this.standsOut && g > 0.02).setAlpha(0.55 * g * (1 - 0.5 * up));
+    p.shade.setVisible(this.standsOut && g > 0.02).setAlpha(0.68 * g * (1 - 0.5 * up));
     p.pool.setVisible(own > 0.02);
     if (own > 0.02) p.pool.setTint(this.glow?.tint ?? 0xffe2a0).setDisplaySize(420, 190).setAlpha(0.42 * own * (1 - 0.4 * up));
 

@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { accentOver, GATE_LIGHT, LIT, againstGate, fromEast, gateReach, litPicture, shadowAngle, sideOf } from './owlLight';
+import { accentOver, GATE_LIGHT, LIT, POOL_LIGHT, againstGate, byPool, fromEast, gateReach, litPicture, shadowAngle, sideOf } from './owlLight';
 
 /** A round owl. */
 const alpha = new Uint8Array(LIT.w * LIT.h);
@@ -62,6 +62,25 @@ describe('the lobby’s light on an owl', () => {
     expect(Math.sin(shadowAngle(2400, 1700))).toBeCloseTo(1);
     expect(Math.cos(shadowAngle(900, 1700))).toBeLessThan(0);
     expect(Math.cos(shadowAngle(4000, 1700))).toBeGreaterThan(0);
+  });
+});
+
+describe('the pool’s light on an owl', () => {
+  it('comes up from below, blue, and only on the shore', () => {
+    const p = litPicture(alpha, 'pool');
+    const [under, crown] = [at(p, 100, 226), at(p, 100, 36)];
+    expect(under[3]!).toBeGreaterThan(crown[3]! + 40);
+    expect(under[2]!).toBeGreaterThan(under[0]!);
+    expect(at(p, 100, 110)[3]).toBeLessThan(20);
+    expect(byPool(POOL_LIGHT.x + 380, POOL_LIGHT.y + 200)).toBeGreaterThan(0.5);
+    expect(byPool(2400, 1705)).toBe(0);
+    expect(byPool(3650, 1700)).toBe(0);
+  });
+
+  it('comes back off the grass into the shade along the foot', () => {
+    const r = litPicture(alpha, 'r');
+    const [low, high] = [at(r, 62, 200), at(r, 46, 100)];
+    expect(low[1]! + low[2]!).toBeGreaterThan(high[1]! + high[2]!);
   });
 });
 
