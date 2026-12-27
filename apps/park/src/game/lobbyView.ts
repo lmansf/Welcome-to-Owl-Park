@@ -19,7 +19,7 @@
  * In calm motion the light only comes up, the lamps only open and shut, and what drifts in the air is left out.
  */
 import Phaser from 'phaser';
-import { LOBBY3_ACORN, LOBBY3_BLOSSOMS, LOBBY3_DARK, LOBBY3_GROUND, LOBBY3_H, LOBBY3_ID, LOBBY3_LAMPS, LOBBY3_LAMP_FRAMES, LOBBY3_LAMP_SHEET, LOBBY3_LAYERS, LOBBY3_NEST_BUDS, LOBBY3_OWN_LAMP, LOBBY3_PIECES, LOBBY3_POOL, LOBBY3_SPRAYS, LOBBY3_VIEWS, LOBBY3_VIEW_MARGIN, LOBBY3_W, ROOM_H, ROOM_W, lobbyArt, lobbyPiece, rectCenter, speciesOf, type LampFrameName, type OwlLook, type SpeciesId, type Vec2 } from '@owl-park/shared';
+import { LOBBY3_ACORN, LOBBY3_BLOSSOMS, LOBBY3_DARK, LOBBY3_GROUND, LOBBY3_H, LOBBY3_ID, LOBBY3_LAMPS, LOBBY3_LAMP_FRAMES, LOBBY3_LAMP_SHEET, LOBBY3_LAYERS, LOBBY3_NEST_BUDS, LOBBY3_OWN_LAMP, LOBBY3_PAST, LOBBY3_PIECES, LOBBY3_POOL, LOBBY3_SPRAYS, LOBBY3_VIEWS, LOBBY3_VIEW_MARGIN, LOBBY3_W, ROOM_H, ROOM_W, lobbyArt, lobbyPiece, rectCenter, speciesOf, type LampFrameName, type OwlLook, type SpeciesId, type Vec2 } from '@owl-park/shared';
 import { FLAT_PIECE_DEPTH } from './ambience';
 import { FAR_RATE, GroundColours, NEAR_RATE, allLit, farSize, fernBack, fernHalf, layerCentre, lightOn, lightTint, litAt } from './lobbyLight';
 import { hexOf, onCanvas, tintedTexture } from './canvasTint';
@@ -28,9 +28,8 @@ import { LampRow, OFFSETS, glowOf, type LampAt } from './lampRow';
 import { LAMP, ShyLamp, lineAt, treeKnows, treeMeets, type LampFrame } from './shyLamp';
 import { symbolTexture } from './symbols';
 
-/** What shows past the lobby's edges while a camera is drawn back past them: the dark its painting ends in. */
-export const LOBBY3_BEYOND = '#050d1c';
-const FOOT_DARK = 0x050d1c;
+/** What shows past the lobby's edges while a camera is drawn back past them: the mist its way out goes down into. */
+export const LOBBY3_BEYOND = '#1d4653';
 
 /** Depths: behind the ground (the room's tiles, -1), just over it, and over every owl (as a room's overlay). */
 const DEPTH = { far: -1.2, view: -1.1, dark: -0.95, blossom: -0.9, pool: -0.88, breath: -0.75, line: -0.7, motes: LOBBY3_H + 80, near: LOBBY3_H + 100 } as const;
@@ -43,8 +42,6 @@ const CELL = 100;
 const GOLD = 0xffce70;
 /** The rising air's light here: the tunnel's gold, and fainter than the moon's over a dark floor. */
 export const LOBBY3_RISING = { tint: 0xffdf9a, shaft: 0.6 } as const;
-/** The foot of the painting eases into the dark past it, this deep (room px), in this many steps. */
-const FOOT = { depth: 260, steps: 13 } as const;
 /** The tree's breath: how long one is (ms), and out for this share of it. */
 const BREATH = { ms: 5600, out: 0.55 } as const;
 /** Lamps: how many of the first places are round the gate; how fast one opens and shuts (a share a second); how high a shadow hops. */
@@ -165,6 +162,8 @@ export class LobbyView {
   private beckon: Phaser.GameObjects.Image | null = null;
   private ringing = 0;
   private lampsAt = 0;
+  /** When a petal last came up to each bud. */
+  private readonly fed = new Map<number, number>();
   private me: OwnOwl | null = null;
   /** What stands on the grass and could hide an owl behind it: seen through while the visitor's own is there. */
   private readonly screens: Array<{ img: Phaser.GameObjects.Image; rect: { x: number; y: number; w: number; h: number }; foot: number }> = [];
@@ -247,11 +246,11 @@ export class LobbyView {
         .setDisplaySize(p.rect.w, p.rect.h)
         .setName(p.id);
       if (p.id === 'leaves') this.leaves = img;
-      if (p.lay !== 'flat') this.screens.push({ img, rect: p.rect, foot: p.rect.y + p.cutOut.foot });
+      // The log is lower than an owl's chest: one behind it is plain to see over it.
+      if (p.lay !== 'flat' && p.id !== 'benches') this.screens.push({ img, rect: p.rect, foot: p.rect.y + p.cutOut.foot });
     }
-    // Past the painting's foot (the camera shows a little of it over the buttons) there is only the dark, not the far forest.
-    const foot = scene.add.graphics().setDepth(DEPTH.dark + 0.01).fillStyle(FOOT_DARK, 1).fillRect(-2000, LOBBY3_H, LOBBY3_W + 4000, 2000);
-    for (let i = 0; i < FOOT.steps; i++) foot.fillStyle(FOOT_DARK, 0.13).fillRect(0, LOBBY3_H - (FOOT.depth * (FOOT.steps - i)) / FOOT.steps, LOBBY3_W, (FOOT.depth * (FOOT.steps - i)) / FOOT.steps);
+    // Past the painting's foot (the camera shows a little of it over the buttons) the steps go on down into the mist.
+    if (has(LOBBY3_LAYERS.past)) add(LOBBY3_PAST.x, LOBBY3_PAST.y, LOBBY3_LAYERS.past, DEPTH.dark + 0.01).setOrigin(0).setDisplaySize(LOBBY3_PAST.w, LOBBY3_PAST.h);
     if (!this.wasOn && has(LOBBY3_LAYERS.dark)) this.layDark();
     const cells = (key: string, rect: { x: number; y: number; w: number; h: number }) => this.colours(key, rect);
     this.lit = LOBBY3_GROUND.flatMap((t) => cells(t.key, { x: t.x, y: t.y, w: ROOM_W, h: ROOM_H }));
@@ -452,7 +451,7 @@ export class LobbyView {
     this.seenAt = now;
     for (const { img, rect, foot } of this.screens) {
       const behind = owl.pos.y < foot && owl.pos.y > rect.y + 40 && owl.pos.x > rect.x - 20 && owl.pos.x < rect.x + rect.w + 20;
-      img.setAlpha(img.alpha + ((behind ? 0.45 : 1) - img.alpha) * Math.min(1, step * 8));
+      img.setAlpha(img.alpha + ((behind ? 0.7 : 1) - img.alpha) * Math.min(1, step * 8));
     }
     const f = this.lamp.tick(now, { pos: owl.pos, facing: owl.facing(), vx: this.last.vx, vy: this.last.vy, lookingBack: owl.lookingBack }, this.hasLanded && litAt(LOBBY3_DARK.y + LOBBY3_DARK.h, since, calm) >= 1, calm);
     this.showGrassLamp(now, f, owl, calm);
@@ -631,7 +630,7 @@ export class LobbyView {
         turn: tilt + sway(i) * (o ? 1 : 0.7),
         hop: o ? this.hopOf(o, now) : 0,
         alpha: last ? 1 : 0.35 + 0.65 * lit,
-        ember: calm ? 0.45 * lit : lit * (0.22 + 0.5 * Math.max(0, Math.sin(now / 1100 - i * 0.74)) ** 6),
+        ember: calm ? 0.45 * lit : lit * Math.max(this.fedAt(i, now), 0.22 + 0.5 * Math.max(0, Math.sin(now / 1100 - i * 0.74)) ** 6),
       });
     });
     for (const [id, a] of at) {
@@ -838,6 +837,21 @@ export class LobbyView {
     return this.landedAt === null ? -1 : now - this.landedAt;
   }
 
+  /** How lit the room is at height `y` (0 to 1). */
+  litTo(y: number, now: number): number {
+    return litAt(y, this.since(now), this.opts.calm());
+  }
+
+  /** A petal has come up on the warm air to the bud at this place: it glimmers for it. */
+  feed(place: number): void {
+    this.fed.set(place, Date.now());
+  }
+
+  private fedAt(place: number, now: number): number {
+    const at = this.fed.get(place);
+    return at === undefined ? 0 : 0.95 * Math.max(0, 1 - Math.max(0, now - at) / 1900);
+  }
+
   /** Whether the light has come as far as height `y` of the room. */
   reached(y: number, now: number): boolean {
     return litAt(y, this.since(now), this.opts.calm()) > 0.6;
@@ -866,7 +880,18 @@ export class LobbyView {
       }
     }
     this.placeFerns();
-    for (const o of owls) o.setLight(this.lightAt(o.pos, since, calm));
+    for (const o of owls) o.setLight(this.byLamp(o.pos, this.lightAt(o.pos, since, calm)));
+  }
+
+  /** The same light with some of the lamp in the grass in it, for an owl that stands close by it. */
+  private byLamp(p: Vec2, tint: number): number {
+    const g = this.grass;
+    if (!g?.bell.box.visible || !this.me) return tint;
+    const near = Math.max(0, 1 - Math.hypot(p.x - g.bell.box.x, p.y - g.bell.box.y - 100) / 330) * 0.5;
+    if (near <= 0) return tint;
+    const colour = this.colourOf(this.me.look);
+    const ch = (s: number) => (Math.round(((tint >> s) & 255) * (1 - near) + ((colour >> s) & 255) * near) & 255) << s;
+    return ch(16) | ch(8) | ch(0);
   }
 
   /** The tint of the light at a place on the ground: its colour lit, or as far as the light has not come, unlit. */

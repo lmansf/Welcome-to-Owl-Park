@@ -28,14 +28,16 @@ export interface Pool {
 
 /** What the room is multiplied by: nothing at the gate and the path, a cool dark at the corners. */
 export const SHADE: readonly Pool[] = [
-  { x: 2400, y: 1050, rx: 3000, ry: 2100, stops: [[0, [255, 255, 255]], [0.36, [250, 247, 255]], [0.6, [188, 200, 230]], [0.82, [116, 141, 184]], [1, [74, 97, 142]]] },
+  { x: 2400, y: 1050, rx: 3000, ry: 2100, stops: [[0, [255, 255, 255]], [0.36, [250, 247, 255]], [0.6, [194, 208, 232]], [0.82, [134, 162, 196]], [1, [88, 118, 156]]] },
 ];
-/** What is added over it: the gate, the pool, the old lamp flower and the seeds in the cup. */
+/** What is added over it: the gate, the pool, the old lamp flower and the seeds in the cup, the mist the way out goes down into, and the last lamp by it. */
 export const GLOW: readonly Pool[] = [
   { x: 2400, y: 470, rx: 1700, ry: 1500, stops: [[0, [84, 58, 24]], [0.22, [46, 31, 13]], [0.55, [10, 8, 4]], [1, [0, 0, 0]]] },
   { x: 880, y: 1500, rx: 950, ry: 620, stops: [[0, [8, 44, 46]], [0.5, [3, 18, 20]], [1, [0, 0, 0]]] },
   { x: 825, y: 2270, rx: 380, ry: 260, stops: [[0, [52, 30, 8]], [0.4, [18, 10, 3]], [1, [0, 0, 0]]] },
   { x: 4090, y: 2235, rx: 380, ry: 230, stops: [[0, [48, 30, 10]], [0.4, [16, 10, 3]], [1, [0, 0, 0]]] },
+  { x: 2400, y: 2860, rx: 2300, ry: 430, stops: [[0, [20, 54, 66]], [0.5, [8, 24, 32]], [1, [0, 0, 0]]] },
+  { x: 2660, y: 2470, rx: 430, ry: 330, stops: [[0, [66, 44, 16]], [0.45, [20, 13, 5]], [1, [0, 0, 0]]] },
 ];
 
 /** The size the two pictures are drawn at, before they are stretched over the room. */

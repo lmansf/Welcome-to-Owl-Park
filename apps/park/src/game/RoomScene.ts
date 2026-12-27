@@ -274,6 +274,8 @@ import { artTrialFor, drawArtTrial, hidePaintedPieces, trialBeyond } from './art
 import { onCanvas } from './canvasTint';
 import { LOBBY3_BEYOND, LOBBY3_RISING, LOBBY_SHADOW, LobbyView, isPaintedLobby } from './lobbyView';
 import { LobbyShade } from './lobbyShade';
+import { LobbyGrass } from './lobbyGrass';
+import { LOBBY3_VENT, LobbyAir } from './lobbyAir';
 import { LobbySound } from './lobbySound';
 import { CAUGHT_MS } from './shyLamp';
 import { drawEdges } from './edgeView';
@@ -681,6 +683,9 @@ export class RoomScene extends Phaser.Scene {
   private lobbyView: LobbyView | null = null;
   /** The one light over that painting (lobbyShade.ts), and the room's own music and sounds (lobbySound.ts). */
   private lobbyShade: LobbyShade | null = null;
+  /** What stands up in its grass (lobbyGrass.ts), and its warm air with what rides up on it (lobbyAir.ts). */
+  private lobbyGrass: LobbyGrass | null = null;
+  private lobbyAir: LobbyAir | null = null;
   private lobbySound: LobbySound | null = null;
   private landsInRing = false;
   /** The camera is in on the owl as it finds its lamp out (frameCaught). */
@@ -904,6 +909,8 @@ export class RoomScene extends Phaser.Scene {
     this.cameBy = this.moversOn ? (data.came ?? null) : null;
     this.lobbyView = null;
     this.lobbyShade = null;
+    this.lobbyGrass = null;
+    this.lobbyAir = null;
     this.lobbySound = null;
     this.caughtCam = false;
     // Every owl that starts in the new lobby comes down into its ring of roots, and the light comes on for it.
@@ -2778,6 +2785,8 @@ export class RoomScene extends Phaser.Scene {
     this.events.once(Phaser.Scenes.Events.SHUTDOWN, () => sound.stop());
     this.lobbyView = view;
     this.lobbyShade = shade;
+    this.lobbyGrass = new LobbyGrass(this, { calm });
+    this.lobbyAir = new LobbyAir(this, { calm, reached: (place) => view.feed(place) });
     this.lobbySound = sound;
   }
 
@@ -2785,6 +2794,8 @@ export class RoomScene extends Phaser.Scene {
   private tendLobby(now: number, view: LobbyView): void {
     this.lobbyShade?.setLit(view.litNow(now));
     this.lobbyShade?.tick(now);
+    this.lobbyGrass?.tick(now, this.me.pos, [...this.peers.values()].map((o) => o.pos), (y) => view.litTo(y, now));
+    this.lobbyAir?.tick(now, view.litTo(LOBBY3_VENT.y, now));
     this.lobbyShade?.clearFor(this.me.pos, this.game.loop.delta / 1000);
     const near = (id: string, far: number) => {
       const c = rectCenter(lobbyPiece(id).rect);
@@ -5521,11 +5532,11 @@ export class RoomScene extends Phaser.Scene {
   }
 
   /**
-   * Where the prompt to look behind goes while the owl stands in the new lobby's ring (room px): over the
-   * ring, so it covers neither the owl nor the lamp behind it. Null: at the owl's feet, as any.
+   * Where any prompt goes while the owl stands in the new lobby's ring (room px): over the ring, so it
+   * covers neither the owl, nor the lamp behind it, nor the ring's front. Null: at the owl's feet, as any.
    */
   private byTheRing(): Vec2 | null {
-    if (!this.lobbyView || this.actions[0]?.id !== LOOK_BEHIND) return null;
+    if (!this.lobbyView) return null;
     const ring = lobbyPiece('arrival').rect;
     const { x, y } = this.me.pos;
     if (x < ring.x || x > ring.x + ring.w || y < ring.y || y > ring.y + ring.h + 60) return null;

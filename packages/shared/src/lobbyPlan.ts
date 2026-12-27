@@ -125,11 +125,14 @@ export const LOBBY3_GROUND: readonly RoomTile[] = [0, 1, 2].flatMap((row) => [0,
  * What the lobby's painting is drawn in besides its ground (lobbyView.ts in the park): the forest far
  * behind the trunks, the ferns close to the eye, and the ground round the path with the tree's light
  * still off, laid over the lit ground at `LOBBY3_DARK` until the light comes on; and, laid by lobbyShade.ts,
- * the grass and ferns along the room's foot, nearer than any owl, and the rose light under the tree's bark when it blushes.
+ * the grass and ferns along the room's foot, nearer than any owl, and the rose light under the tree's bark when it blushes;
+ * and what lies past the room's foot, where the steps go down (`past`), and what stands up in its grass (`tufts`, below).
  */
-export const LOBBY3_LAYERS = { far: lobbyArt('far'), near: lobbyArt('near'), dark: lobbyArt('dark'), front: lobbyArt('front'), blush: lobbyArt('blush') } as const;
+export const LOBBY3_LAYERS = { far: lobbyArt('far'), near: lobbyArt('near'), dark: lobbyArt('dark'), front: lobbyArt('front'), blush: lobbyArt('blush'), past: lobbyArt('past'), tufts: lobbyArt('tufts') } as const;
 export const LOBBY3_DARK: Rect = { x: 1500, y: 150, w: 1800, h: 1800 };
 export const LOBBY3_FOOT_LEAVES: Rect = { x: 1400, y: 2370, w: 2000, h: 340 };
+/** The way out goes on past the room's foot: steps down into a misty glade, and the lit windows of the park a long way off. Only a little of it is ever seen, over the buttons. */
+export const LOBBY3_PAST: Rect = { x: 0, y: LOBBY3_H, w: LOBBY3_W, h: 420 };
 export const LOBBY3_BLUSH: Rect = { x: 600, y: 0, w: 3600, h: 1410 };
 
 /**
@@ -151,6 +154,70 @@ export const LOBBY3_POOL: { key: string; pos: Vec2; w: number; h: number } = { k
 export const LOBBY3_ACORN: { key: string; pos: Vec2; size: number; reach: number } = { key: lobbyArt('acorn'), pos: { x: 3165, y: 1884 }, size: 36, reach: 190 };
 
 const at = (id: string, x: number, y: number, w: number, h: number, lay: LobbyPieceLay = 'stands', cutOut?: { foot: number }): LobbyPiece => ({ id, rect: { x, y, w, h }, lay, ...(cutOut ? { cutOut } : {}) });
+
+/**
+ * What stands up in the grass, so an owl walks through the lobby and not over it: clumps of grass and star flowers
+ * in the painting's own colours, `gold` where the gate's light falls. Each stands at its foot, among the owls: one
+ * above it goes behind it, one below it in front. None is higher than an owl's chest but for the flowers' heads, and
+ * none is so wide that an owl walking past is hidden for more than a moment; none stands on a place to use.
+ */
+export const LOBBY3_TUFT_SHEET = { w: 1050, h: 480 } as const;
+export const LOBBY3_TUFT_FRAMES = {
+  'low-cool': { x: 0, y: 0, w: 170, h: 92 },
+  'star-cool': { x: 174, y: 0, w: 150, h: 124 },
+  'tall-cool': { x: 328, y: 0, w: 118, h: 142 },
+  'broad-cool': { x: 450, y: 0, w: 164, h: 104 },
+  'low-gold': { x: 0, y: 146, w: 170, h: 92 },
+  'star-gold': { x: 174, y: 146, w: 150, h: 124 },
+  'tall-gold': { x: 328, y: 146, w: 118, h: 142 },
+  'broad-gold': { x: 450, y: 146, w: 164, h: 104 },
+  // The front of the ring's woven roots, a root and its leaves close to the eye, and the crack the warm air rises from.
+  'rim': { x: 0, y: 294, w: 475, h: 135 },
+  'bough': { x: 745, y: 0, w: 300, h: 430 },
+  'vent': { x: 480, y: 300, w: 260, h: 84 },
+} as const satisfies Record<string, Rect>;
+export type LobbyTuftName = Exclude<keyof typeof LOBBY3_TUFT_FRAMES, 'rim' | 'bough' | 'vent'>;
+/** Where each clump stands: x and y of its foot (room px), which, how big, and whether it is flipped. */
+export const LOBBY3_TUFTS: ReadonlyArray<readonly [x: number, y: number, which: LobbyTuftName, size: number, flip: 0 | 1]> = [
+  // Up the path to the gate: one just off its middle, so an owl going straight up passes behind it.
+  [2462, 1338, 'broad-gold', 1, 0],
+  [2286, 1322, 'low-gold', 0.95, 1],
+  [2678, 1296, 'star-gold', 0.95, 0],
+  [2606, 1318, 'low-gold', 0.8, 0],
+  [2064, 1390, 'tall-gold', 0.95, 1],
+  // Either side of the ring: to the log and the leaves, and to the pool.
+  [2804, 1746, 'star-cool', 1, 0],
+  [2716, 1960, 'low-cool', 0.9, 1],
+  [2850, 1476, 'low-cool', 0.9, 1],
+  [3150, 1560, 'tall-cool', 0.9, 0],
+  [3392, 1990, 'broad-cool', 1, 1],
+  [1974, 1752, 'star-cool', 1, 1],
+  [1896, 1772, 'broad-cool', 0.9, 0],
+  [1784, 1700, 'low-cool', 1, 0],
+  [1660, 1912, 'tall-cool', 1, 0],
+  [1156, 1908, 'broad-cool', 1.05, 0],
+  [1868, 1448, 'low-cool', 0.9, 0],
+  // Down the path to the way out.
+  [2306, 2086, 'tall-cool', 0.95, 1],
+  [2526, 2212, 'low-cool', 1, 0],
+  [2232, 2366, 'star-cool', 1, 0],
+  [2158, 2386, 'low-cool', 0.9, 1],
+  [2628, 2418, 'broad-cool', 1.05, 1],
+  // Out on the grass.
+  [3040, 2120, 'star-cool', 0.95, 1],
+  [3116, 2136, 'low-cool', 0.95, 0],
+  [2900, 2360, 'low-cool', 1.05, 0],
+  [3560, 2180, 'tall-cool', 1, 1],
+  [1460, 2140, 'low-cool', 1, 1],
+  [1760, 2190, 'broad-cool', 0.95, 0],
+];
+/** The front of the ring's roots, as the ground has it: an owl still in the ring stands behind it. The wood itself starts at `top`. */
+export const LOBBY3_RIM = { x: 2165, y: 1765, w: 475, h: 135, top: 1788, foot: 1872 } as const;
+/** The last lamp, at the top of the steps on the way out: left on by whoever went for whoever comes. Its root (room px) and size; and the next one down. */
+export const LOBBY3_LAST_LAMPS: ReadonlyArray<{ x: number; y: number; size: number }> = [
+  { x: 2716, y: 2560, size: 0.86 },
+  { x: 2192, y: 2752, size: 0.6 },
+];
 
 /** Every piece, from the back wall to the front. */
 export const LOBBY3_PIECES: readonly LobbyPiece[] = [
