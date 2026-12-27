@@ -20,8 +20,8 @@ export const NO_NESTS_WORDS = {
   backToLobby: 'Back to the lobby',
 } as const;
 
-/** What an owl can do at the new lobby's notice board, at the map carved in its trunk, and when its light is behind it, and when it has come upon where the light hides. */
-export const LOBBY_WORDS = { board: 'Read the notice board', map: 'Open the park map', behind: 'Turn to find your light', found: 'Found you!' } as const;
+/** What an owl can do at the new lobby's notice board, at the map carved in its trunk, and when its light is behind it; and what finding the light where it hides does: its own it takes, any other day's it hangs up for an owl still to come. */
+export const LOBBY_WORDS = { board: 'Read the notice board', map: 'Open the park map', behind: 'Turn to find your light', found: 'Take your light', hang: 'Hang this light for a new owl' } as const;
 
 /** The action that turns the owl's head to catch the tree at it (RoomScene). */
 export const LOOK_BEHIND = 'look-behind';

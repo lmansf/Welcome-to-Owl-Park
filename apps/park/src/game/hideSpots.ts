@@ -4,11 +4,13 @@
  * either. The light shines through whatever it is behind, its hat sticks out, and it keeps peeping to see whether
  * anyone is coming. It hides hoping to be found.
  *
- * - The first time, once an owl has caught it at its back, it bolts to the leaf pile and wears a leaf there.
+ * - The first time, once an owl has caught it at its back, it runs to the leaf pile with it and the lamp wears a leaf there.
  * - Every day after, a small gold light is hidden somewhere else by turns (`DaySurprise`): in the pool, behind the log,
- *   on the notice board, on the rising air, in the nest. It is nobody's yet, a light for an owl still to come. Found, it
- *   flies up into one of the shut lanterns, which opens and stays lit: a lonely tree fills a little every day.
- * - Beside each, the sprig of the tree's root that hid it, being an ordinary twig (sprig.ts).
+ *   on the notice board, on the rising air, in the nest. It is nobody's yet, a light for an owl still to come: the ring of
+ *   leaves on it, where an owl's own likeness goes, is empty. Found, it flies up into one of the shut lanterns, which opens
+ *   and hangs ready there: a lonely tree gets ready for one more every day.
+ * - The sprig of the tree's root that hides it, has hold of it all the while (sprig.ts): it holds it out when nobody looks,
+ *   and pushes it down and bends over it, blushing, when somebody does.
  *
  * The sums of it, apart from Phaser. Times are ms, places room px.
  */
@@ -43,15 +45,15 @@ export type DayPlace = (typeof DAY_PLACES)[number];
 
 export const HIDE_SPOTS: Readonly<Record<DayPlace, HideSpot>> = {
   // Behind the log, which is hollow: it looks over the top, and its light comes out at both ends.
-  log: { at: { x: 3010, y: 1586 }, drop: 66, size: 0.86, tilt: -4, from: { x: 3010, y: 1740 }, reach: 330, hat: 'cup', depth: 1792, sprig: { root: { x: 3124, y: 1716 }, size: 0.92, depth: 1791.8, home: { x: 3190, y: 1356 } } },
+  log: { at: { x: 3010, y: 1586 }, drop: 66, size: 0.86, tilt: -4, from: { x: 3010, y: 1740 }, reach: 330, hat: 'cup', depth: 1792, sprig: { root: { x: 3124, y: 1716 }, size: 0.92, depth: 1792.1, home: { x: 3190, y: 1356 } } },
   // Under the water, by the stones, and a lily leaf held over it.
   pool: { at: { x: 1088, y: 1452 }, drop: 34, size: 0.8, tilt: 5, from: { x: 1330, y: 1790 }, reach: 380, hat: 'lily', depth: -0.86, sprig: { root: { x: 1236, y: 1560 }, size: 0.92, depth: 1561, home: { x: 1524, y: 1512 } } },
   // Among the treasures.
-  nest: { at: { x: 1966, y: 2378 }, drop: 66, size: 0.76, tilt: 6, from: { x: 1950, y: 2560 }, reach: 330, hat: 'twig', depth: 2611, sprig: { root: { x: 2084, y: 2516 }, size: 0.86, depth: 2610.8, home: null } },
+  nest: { at: { x: 1966, y: 2378 }, drop: 66, size: 0.76, tilt: 6, from: { x: 1950, y: 2560 }, reach: 330, hat: 'twig', depth: 2611, sprig: { root: { x: 2084, y: 2516 }, size: 0.86, depth: 2611.1, home: null } },
   // Pinned up with the leaves and feathers, one of the leaves held up in front of it.
   board: { at: { x: 3004, y: 640 }, drop: 26, size: 0.66, tilt: -7, from: { x: 2560, y: 1000 }, reach: 400, hat: 'leaf', depth: 940, sprig: { root: { x: 3128, y: 760 }, size: 0.72, depth: 940.2, home: null } },
   // Round and round on the warm air, being a petal.
-  air: { at: { x: 2400, y: 930 }, drop: 40, size: 0.7, tilt: 0, from: { x: 2400, y: 1040 }, reach: 330, hat: 'petal', depth: 1230, sprig: { root: { x: 2560, y: 1096 }, size: 0.86, depth: 1097, home: { x: 2668, y: 1206 } } },
+  air: { at: { x: 2400, y: 930 }, drop: 40, size: 0.7, tilt: 0, from: { x: 2400, y: 1040 }, reach: 330, hat: 'petal', depth: 1230, sprig: { root: { x: 2560, y: 1096 }, size: 0.86, depth: 1230.1, home: { x: 2668, y: 1206 } } },
 };
 
 export const HIDE = {
@@ -70,8 +72,6 @@ export const HIDE = {
   /** Another owl this near and facing it, or a look round from a little further, and it gives itself away. */
   friend: 190,
   friendLooks: 420,
-  /** It has popped up with an owl looking: the sprig is over to it in this long, and stays on it for as long again. */
-  patMs: 420,
   jumpMs: 900,
   jump: 74,
   /** It cannot help giggling: as it comes up, and at least this often. */
@@ -79,12 +79,10 @@ export const HIDE = {
   /** Nobody has come for this long: it hops up over whatever it is behind to be seen, at least this often. */
   hereMs: 3400,
   calls: 520,
-  /** An owl this near to it, looking, is shown the wrong way. */
-  asks: 430,
 } as const;
 
 /** Found: it leaps, its hat flies off, and it settles. */
-export const DAY_FOUND = { leapMs: 700, leap: 90, hatMs: 1300, cheerMs: 2600, blushAt: 260, blushMs: 900, fliesAt: 1500, flyMs: 1500, opensMs: 700 } as const;
+export const DAY_FOUND = { leapMs: 700, leap: 90, hatMs: 1300, cheerMs: 2600, blushAt: 260, blushMs: 900, givesAt: 1000, fliesAt: 1650, flyMs: 1500, opensMs: 700 } as const;
 /** The day's light is hidden this long after an owl the tree knows has come in, once the lamp in the grass has waved. */
 export const DAY_HIDES_AT = 5600;
 
@@ -120,9 +118,8 @@ export interface PeekFrame {
   /** Trembling, 0 to 1; and how high it jumps (room px). */
   shiver: number;
   jump: number;
-  /** An owl's eyes are on it, or were just now; and the tree's sprig is at it, patting it down again (0 to 1). */
+  /** An owl's eyes are on it, or were just now. */
   watched: boolean;
-  pats: number;
 }
 
 /** A light that is hiding: up to see who is coming, down when it is looked at, and up again too soon. */
@@ -135,7 +132,6 @@ export class Peek {
   private seenAt: number | null = null;
   private peepAt: number | null = null;
   private jumpAt = Number.NEGATIVE_INFINITY;
-  private patAt = Number.NEGATIVE_INFINITY;
   private giggled = 0;
   private alone = 0;
 
@@ -170,7 +166,6 @@ export class Peek {
         to = HIDE.peep;
         if (now - this.peepAt > HIDE.peepMs) {
           this.duck(now);
-          this.patAt = now;
         }
       }
     } else {
@@ -185,9 +180,7 @@ export class Peek {
     this.up += Math.max(-rate, Math.min(rate, to - this.up));
     const j = (now - this.jumpAt) / HIDE.jumpMs;
     const jumping = j >= 0 && j < 1 && !calm;
-    const reach = this.peepAt === null ? 0 : clamp01((now - this.peepAt - HIDE.peepMs + HIDE.patMs) / HIDE.patMs);
-    const pats = reach > 0 ? reach : 1 - smooth((now - this.patAt - HIDE.patMs * 0.6) / (HIDE.patMs * 0.4));
-    return { watched: seen || now < this.downTill, pats, up: this.up, shiver: calm ? 0 : jumping ? 1 : now < this.downTill ? 0.7 : 0, jump: jumping ? HIDE.jump * Math.abs(Math.sin(j * Math.PI * 2)) * (1 - j * 0.4) : 0 };
+    return { watched: seen || now < this.downTill, up: this.up, shiver: calm ? 0 : jumping ? 1 : now < this.downTill ? 0.7 : 0, jump: jumping ? HIDE.jump * Math.abs(Math.sin(j * Math.PI * 2)) * (1 - j * 0.4) : 0 };
   }
 
   private duck(now: number): void {
@@ -217,12 +210,9 @@ export interface DayFrame extends PeekFrame {
   pink: number;
 }
 
-/** What the sprig beside a hiding light is about: it pats it down, stands there as a twig does, points somewhere else, or looks round to see who comes. */
-export function hidingAct(p: PeekFrame, now: number, owl: Seeker, by: Vec2): SprigAct {
-  if (p.pats > 0.02) return 'pats';
-  if (!p.watched) return 'peeks';
-  // Right in front of it, it has seen nothing: that way, perhaps?
-  return Math.hypot(owl.pos.x - by.x, owl.pos.y - by.y) < HIDE.asks && (now / 2600) % 1 > 0.5 ? 'points' : 'twig';
+/** What the sprig is about with a light it hides: nobody looking, it holds it out; looked at, it bends over it. */
+export function hidingAct(p: PeekFrame): SprigAct {
+  return p.watched ? 'cowers' : 'offers';
 }
 
 /** The light hidden for one day, for an owl the tree knows. */
@@ -272,14 +262,14 @@ export class DaySurprise {
       this.mood = 'hiding';
       this.at = now;
     }
-    const f: DayFrame = { place: this.place, up: HIDE.shows, shiver: 0, jump: 0, watched: false, pats: 0, hat: 0, shown: 0, cheer: 0, hop: null, lit: 0, act: 'gone', pink: 0 };
+    const f: DayFrame = { place: this.place, up: HIDE.shows, shiver: 0, jump: 0, watched: false, hat: 0, shown: 0, cheer: 0, hop: null, lit: 0, act: 'gone', pink: 0 };
     if (this.mood === 'hiding') {
       if (owl.lookingBack && this.near(owl.pos)) {
         this.find(now);
-        return { ...f, shown: 1, act: 'startles' };
+        return { ...f, shown: 1, act: 'offers', pink: 0.34 };
       }
       const p = this.peek.tick(now, owl, this.spot.at, friend, calm);
-      return { ...f, ...p, shown: smooth((now - this.at) / 500), act: hidingAct(p, now, owl, this.spot.from) };
+      return { ...f, ...p, shown: smooth((now - this.at) / 500), act: hidingAct(p), pink: p.watched ? 0.8 : 0.34 };
     }
     if (this.mood === 'found') {
       const since = this.resting ? Number.POSITIVE_INFINITY : now - this.at;
@@ -291,11 +281,11 @@ export class DaySurprise {
         up: 1,
         jump: calm || leap >= 1 ? 0 : DAY_FOUND.leap * Math.sin(leap * Math.PI),
         hat: hat >= 1 || calm ? null : hat,
-        shown: 1 - smooth((since - DAY_FOUND.fliesAt) / 260),
+        shown: 1 - smooth((since - DAY_FOUND.fliesAt) / 200),
         cheer: 1 - smooth(since / DAY_FOUND.cheerMs),
         hop: fly >= 0 && fly < 1 ? fly : null,
         lit: smooth((since - DAY_FOUND.fliesAt - DAY_FOUND.flyMs * 0.96) / DAY_FOUND.opensMs),
-        act: since < DAY_FOUND.blushAt ? 'startles' : since < DAY_FOUND.fliesAt ? 'droops' : fly < 1.4 ? 'waves' : 'rests',
+        act: since < DAY_FOUND.blushAt ? 'offers' : since < DAY_FOUND.givesAt ? 'droops' : fly < 0.3 ? 'gives' : fly < 1.4 ? 'waves' : 'rests',
         pink: smooth((since - DAY_FOUND.blushAt) / DAY_FOUND.blushMs) * (1 - 0.75 * smooth((since - 9000) / 5000)),
       };
     }

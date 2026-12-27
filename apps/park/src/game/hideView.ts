@@ -32,6 +32,8 @@ export class HideView {
   private readonly sprig: SprigView;
   private readonly root: RootView;
   private grown = 0;
+  /** Where the day's light burns in its flower, as last seen (room px): it leaves from there. */
+  heart: Vec2 = { x: 0, y: 0 };
   private seenAt = 0;
   private readonly tints = new Map<Phaser.GameObjects.Image, number>();
 
@@ -39,6 +41,8 @@ export class HideView {
     private readonly scene: Phaser.Scene,
     private readonly depth: { over: number; line: number },
     glow: () => Phaser.GameObjects.Image,
+    /** The light the ground throws at a place (a tint), for the sprig and its root. */
+    private readonly lit: (p: Vec2) => number = () => 0xffffff,
   ) {
     this.sprig = new SprigView(scene);
     this.root = new RootView(scene, 6, depth.line, glow);
@@ -193,10 +197,13 @@ export class HideView {
     const found = f.hat === null || f.hat > 0;
     // On the warm air it goes round and round; anywhere else it stays put, or thinks it does.
     const round = f.place === 'air' && !calm ? { x: 105 * Math.cos(now / 900), y: 34 * Math.sin(now / 900) + 18 * Math.sin(now / 640) } : { x: 0, y: 0 };
-    const x = s.at.x + round.x;
-    const y = s.at.y + s.drop * (1 - f.up) * 1.5 - f.jump + round.y;
-    this.twig(now, f, owl, { x, y }, calm);
-    if (f.shown <= 0.01) {
+    const want = { x: s.at.x + round.x, y: s.at.y + s.drop * (1 - f.up) * 1.5 - f.jump + round.y };
+    this.twig(now, f, owl, want, calm);
+    // It hangs from the sprig's curl, wherever that has got to; and is not there before it.
+    const { x, y } = this.sprig.hook;
+    const held = f.shown * Math.min(1, this.sprig.hook.shown * 1.5);
+    if (held > 0.01) this.heart = { x, y: y + 112 * s.size };
+    if (held <= 0.01) {
       this.bell?.box.setVisible(false);
       this.logLight?.setVisible(false);
       for (const i of [0, 1, 2]) this.lights[i]?.setVisible(false);
@@ -208,9 +215,9 @@ export class HideView {
     this.bell ??= new LampBell(this.scene, x, y, s.size, s.depth);
     const under = f.place === 'pool' && !found;
     const open = found ? 1 : 0.2 + 0.65 * Math.max(0, Math.min(1, (f.up - 0.5) / 0.3));
-    this.bell.box.setPosition(x, y).setDepth(f.jump > 0 && found ? Math.max(s.depth, 1500) : s.depth);
-    // Gold, with no owl on it: it is a light for one still to come.
-    this.bell.set({ open, colour: DAY_GOLD, species: null, light: 0.6 + 0.4 * f.up, turn, hop: 0, alpha: f.shown * (under ? 0.72 : 1) });
+    this.bell.box.setPosition(x, y).setScale(s.size * (f.hat === null ? 0.4 + 0.6 * f.shown : 1)).setDepth(f.jump > 0 && found ? Math.max(s.depth, 1500) : s.depth);
+    // Gold, and its ring of leaves with no owl in it: it is a light for one still to come.
+    this.bell.set({ open, colour: DAY_GOLD, species: null, kept: true, light: 0.6 + 0.4 * f.up, turn, hop: 0, alpha: held * (under ? 0.72 : 1) });
     if (f.place === 'board') this.pinned(f, x, y, s.size, turn, s.depth);
     else this.wear(HIDE_SPOTS[f.place].hat, f.hat, x, y, s.size, turn, s.depth + 0.05);
     this.givesOff(now, f, DAY_GOLD, x, y, calm);
@@ -221,10 +228,11 @@ export class HideView {
     const { root, size, depth, home } = HIDE_SPOTS[f.place].sprig;
     const dt = this.seenAt ? Math.min(0.1, (now - this.seenAt) / 1000) : 0;
     this.seenAt = now;
-    this.grown += Math.max(-dt * 1.4, Math.min(dt * 1.4, (f.act === 'gone' ? 0 : 1) - this.grown));
-    if (home) this.root.set(now, rootWay(home, root), this.grown, f.pink > 0.5 ? (f.pink - 0.5) * 2 : 0, 0.5, calm);
-    const act = f.act !== 'gone' && this.grown < 0.7 ? 'gone' : f.act;
-    this.sprig.set(now, { act, at: { root, lamp, owl: owl.x < root.x ? -1 : 1, size }, depth, pink: f.pink, tremble: act === 'startles' ? 0.6 : 0, bare: f.place === 'board' }, calm);
+    this.grown += Math.max(-dt * 1.4, Math.min(dt * 2.2, (f.act === 'gone' ? 0 : 1) - this.grown));
+    if (home) this.root.set(now, rootWay(home, root), this.grown, f.hat !== 0 && f.pink > 0.5 ? (f.pink - 0.5) * 2 : 0, 0.5, calm, false, this.lit);
+    // Not before the whole of its root is there.
+    const act = f.act !== 'gone' && this.grown < 0.98 ? 'gone' : f.act;
+    this.sprig.set(now, { act, at: { root, lamp, owl: owl.x < root.x ? -1 : 1, size }, depth, pink: f.pink, tremble: Math.max(f.shiver, f.act === 'offers' ? 0.16 : 0), light: this.lit(root), bare: f.place === 'board' || f.place === 'nest' }, calm);
   }
 
   /** On the board it holds one of the leaves up in front of itself, and looks round it. */

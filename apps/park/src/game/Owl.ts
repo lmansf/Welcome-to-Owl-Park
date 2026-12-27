@@ -607,6 +607,11 @@ export class Owl extends Phaser.GameObjects.Container implements FxHost, EmoteHo
     return tintedLayer(this.scene, key, this.light === 0xffffff ? hex : hexOf(this.inLight(hex)));
   }
 
+  /** Up off the ground, or off what it stands on. */
+  get aloft(): boolean {
+    return this.flightHeight() > 14;
+  }
+
   /** It stands on something with no grass to come up round its feet. */
   offGrass(off: boolean): void {
     this.bare = off;

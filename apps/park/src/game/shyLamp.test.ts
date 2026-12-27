@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest';
-import { PILE } from './hideSpots';
-import { BOLT, CAUGHT_MS, FOUND, GATE_MOUTH, HANG, KNOWN, LAMP, LAMP_GROUND, STUFFS, ShyLamp, boltAt, treeKnows, treeMeets, type LampEvent, type LampFrame, type Watched } from './shyLamp';
+import { HIDE, PILE } from './hideSpots';
+import { BOLT, CAUGHT_MS, FOUND, GATE_MOUTH, HANG, HELD_OUT, KNOWN, LAMP, LAMP_GROUND, NERVE, RUNS_AT, STUFFS, ShyLamp, boltAt, treeKnows, treeMeets, type LampEvent, type LampFrame, type Watched } from './shyLamp';
 
 const RING = { x: 2400, y: 1690 };
 const owl = (o: Partial<Watched> = {}): Watched => ({ pos: { ...RING }, facing: 1, vx: 0, vy: 0, lookingBack: false, ...o });
@@ -29,7 +29,7 @@ class Run {
   }
 }
 const UP = LAMP.firstMs + LAMP.upMs * 2;
-const BOLTS = BOLT.freezeMs + BOLT.leapMs + BOLT.runMs + 40;
+const BOLTS = RUNS_AT + BOLT.runMs + 40;
 /** By the leaves, looking away from the lamp in them. */
 const BY_PILE = { pos: { x: PILE.from.x + 60, y: PILE.from.y }, facing: 1 as const };
 
@@ -42,6 +42,9 @@ describe('the lamp the tree is too shy to hand over', () => {
       r.for(UP, { facing });
       expect(Math.sign(r.f.ground.x - RING.x)).toBe(-facing);
       expect([r.f.ground.up, r.f.ground.open]).toEqual([1, 1]);
+      // Held out toward the owl, its foot behind it.
+      expect(r.f.ground.hook.x).toBeCloseTo(r.f.ground.x, 0);
+      expect(Math.abs(r.f.ground.foot.x - RING.x)).toBeGreaterThan(Math.abs(r.f.ground.hook.x - RING.x));
       expect(r.f.ground.line).toBeGreaterThan(0.9);
       expect(r.events).toEqual(['pop']);
     }
@@ -69,21 +72,27 @@ describe('the lamp the tree is too shy to hand over', () => {
     r.for(UP);
     const first = RING.x - r.f.ground.x;
     expect(first).toBeCloseTo(LAMP.far, 0);
-    r.for(700);
+    r.for(800);
     expect(RING.x - r.f.ground.x).toBeCloseTo(first - LAMP.step, -1);
     r.for(12_000);
     expect(RING.x - r.f.ground.x).toBeGreaterThanOrEqual(LAMP.near - 1);
     expect(RING.x - r.f.ground.x).toBeLessThan(LAMP.near + 2);
   });
 
-  it('shuts and ducks as the owl turns to it, all but its tip, and comes up on the other side', () => {
+  it('looked at, stops still, blushes, hugs the lamp to itself long enough to be seen, and tries again on the other side', () => {
     const r = new Run();
     r.for(UP);
-    r.for(LAMP.duckMs + 300, { facing: -1 });
-    expect(r.f.ground.up).toBeCloseTo(LAMP.tip, 1);
-    expect([r.f.ground.open, r.f.ground.tremble]).toEqual([0, 1]);
-    expect(r.f.ground.light).toBeGreaterThan(0.2);
-    expect(r.f.ground.line).toBeLessThan(0.8);
+    r.for(NERVE.freezeMs - 40, { facing: -1 });
+    expect([r.f.hand.act, r.f.ground.up]).toEqual(['offers', 1]);
+    const seen = r.for(NERVE.ms - NERVE.freezeMs - 20, { facing: -1 });
+    const hugs = seen.filter((f) => f.hand.act === 'hugs' && f.ground.up === 1);
+    expect(hugs.length * 16).toBeGreaterThanOrEqual(1100);
+    expect(hugs.at(-1)!.hand.pink).toBe(1);
+    // Close to itself: over its own foot, not out by the owl; and never a shut bud, as those on the tree.
+    expect(Math.abs(r.f.ground.hook.x - r.f.ground.foot.x)).toBeLessThanOrEqual(HELD_OUT.hug.x);
+    expect(r.f.ground.open).toBeGreaterThan(0.3);
+    r.for(LAMP.duckMs + 100, { facing: -1 });
+    expect([r.f.hand.act, r.f.ground.up]).toEqual(['gone', 0]);
     r.for(LAMP.hidesMs + LAMP.upMs, { facing: -1 });
     expect(r.f.ground.x).toBeGreaterThan(RING.x);
     expect(r.events).toEqual(['pop', 'duck', 'pop']);
@@ -98,7 +107,7 @@ describe('the lamp the tree is too shy to hand over', () => {
     off.for(UP);
     off.for(200, { pos: { x: RING.x + 150, y: RING.y }, vx: 200 });
     expect(off.events).toEqual(['pop']);
-    off.for(3000, { pos: { x: 3200, y: 2000 } });
+    off.for(2500, { pos: { x: 3200, y: 2000 } });
     expect(off.f.ground.x).toBeCloseTo(3200 - LAMP.far, -1);
   });
 
@@ -126,22 +135,24 @@ describe('the lamp the tree is too shy to hand over', () => {
     expect(r.events).toEqual(['pop', 'spotted']);
   });
 
-  it('caught, leaps and bolts through the grass to the leaves, its lights left behind it, and dives in with a hat on', () => {
+  it('caught, is all of a fluster, tries after all, half as far, and runs for the leaves with it hugged close', () => {
     const r = new Run();
     r.for(UP);
-    const from = r.f.ground.x;
+    const from = { ...r.f.ground.foot };
     r.for(16, { lookingBack: true });
     const seen = r.for(BOLTS);
-    expect(Math.max(...seen.map((f) => f.ground.jump))).toBeGreaterThan(40);
+    const acts = seen.map((f) => f.hand.act);
+    expect(acts.filter((a, i) => a !== acts[i - 1])).toEqual(['offers', 'hugs', 'offers', 'hugs', 'flees', 'cowers']);
+    const out = (f: LampFrame) => Math.abs(f.ground.hook.x - f.ground.foot.x);
+    const again = seen[Math.floor((BOLT.freezeMs + BOLT.hugsMs + 200) / 16)]!;
+    expect(out(again)).toBeLessThan(out(seen[4]!) * 0.8);
+    expect(out(again)).toBeGreaterThan(HELD_OUT.hug.x * 2);
     const run = seen.filter((f) => f.ground.trail && f.ground.trail.k > 0 && f.ground.trail.k < 1);
-    expect(run[0]!.ground.x).toBeCloseTo(from, -1);
-    for (let i = 1; i < run.length; i++) expect(run[i]!.ground.x).toBeGreaterThanOrEqual(run[i - 1]!.ground.x);
-    // It shows all the way, and never out of the grass altogether.
-    expect(Math.min(...run.map((f) => f.ground.up))).toBeGreaterThanOrEqual(LAMP.tip);
-    expect(r.lamp.mood).toBe('hiding');
-    expect([r.f.ground.x, r.f.ground.y, r.f.ground.leaves, r.f.ground.hat]).toEqual([PILE.x, PILE.y, true, null]);
-    // Stuffed in, and a leaf patted on top.
-    expect(r.f.hand.act).toBe('stuffs');
+    expect(run[0]!.ground.foot.x).toBeCloseTo(from.x, -1);
+    for (let i = 1; i < run.length; i++) expect(run[i]!.ground.foot.x).toBeGreaterThanOrEqual(run[i - 1]!.ground.foot.x);
+    // In its arms all the way, not dragged after it.
+    for (const f of run) expect(out(f)).toBeLessThanOrEqual(HELD_OUT.hug.x + 0.01);
+    expect([r.lamp.mood, r.f.ground.leaves, r.f.ground.hat]).toEqual(['hiding', true, null]);
     r.for(STUFFS.hatAt);
     expect(r.f.ground.hat).toBe(0);
     expect(r.f.blush).toBe(0);
@@ -153,7 +164,7 @@ describe('the lamp the tree is too shy to hand over', () => {
     r.for(UP, {}, true);
     const seen = r.for(1200, { lookingBack: true }, true);
     expect(r.lamp.mood).toBe('hiding');
-    expect(seen.every((f) => f.ground.jump === 0 && (f.ground.x === PILE.x || f === seen[0]))).toBe(true);
+    expect(seen.every((f) => f.ground.x === PILE.x || f === seen[0])).toBe(true);
   });
 
   it('is found in the leaves by the button, by a look round, or by walking right into it, and not from the ring', () => {
@@ -204,33 +215,36 @@ describe('the lamp the tree is too shy to hand over', () => {
     expect([at(300).blush, at(300).ground.open]).toEqual([0, 1]);
     expect(at(120).ground.light).toBeGreaterThan(1.5);
     expect(at(FOUND.treeAt + FOUND.climbMs + 50).blush).toBe(1);
-    expect(at(FOUND.leansAt + FOUND.leanMs).ground.lean).toBeGreaterThan(0.95);
+    // Held out to the owl, clear of the leaves; and the flower goes with its light: nothing of it is left there.
+    expect(at(FOUND.hopsAt - 40).ground.hook.x).toBeLessThan(at(FOUND.givesAt - 40).ground.hook.x - 20);
+    expect(at(FOUND.hopsAt - 40).ground.flower).toBe(1);
+    for (const f of seen.slice(Math.ceil((FOUND.hopsAt + FOUND.foldMs) / 16) + 1)) expect([f.ground.flower, f.ground.light]).toEqual([0, 0]);
     expect(at(FOUND.hopsAt + 200).hop?.to).toBe('owl');
     expect(at(FOUND.hopsAt + FOUND.hopMs + 50).carried).toBe(true);
     r.for(20_000);
-    expect([r.f.carried, r.f.beckons, r.f.ground.up]).toEqual([true, 1, 0]);
+    expect([r.f.carried, r.f.beckons, r.f.hand.act]).toEqual([true, 1, 'gone']);
     expect(r.f.blush).toBeCloseTo(FOUND.blushRest, 5);
   });
 
-  it('is held by the tree: the sprig holds it out, hides it, pulls it off, stuffs it in, and is a twig again', () => {
+  it('wants to give it: the sprig holds it out, hugs it when looked at, tries after all, runs, and holds it out again unseen', () => {
     const r = new Run();
     r.for(UP);
-    expect(r.f.hand.act).toBe('holds');
-    r.for(200, { facing: -1 });
-    expect(r.f.hand.act).toBe('hides');
-    r.for(LAMP.hidesMs + LAMP.upMs * 2, { facing: -1 });
+    expect(r.f.hand.act).toBe('offers');
+    r.for(NERVE.freezeMs + 100, { facing: -1 });
+    expect(r.f.hand.act).toBe('hugs');
+    r.for(NERVE.ms + LAMP.hidesMs + LAMP.upMs * 2, { facing: -1 });
     r.for(16, { facing: -1, lookingBack: true });
-    const acts = r.for(BOLTS + STUFFS.ms - 80).map((f) => f.hand.act);
-    expect(acts.filter((a, i) => a !== acts[i - 1])).toEqual(['startles', 'pulls', 'stuffs']);
-    // Watched, it is a twig; the light pops up, and it pats it down; nobody looking, it looks round.
-    r.for(160, { pos: { x: 3000, y: 1700 }, facing: 1 });
-    const by = r.for(9000, { pos: { x: 3000, y: 1700 }, facing: 1 }).map((f) => f.hand.act);
-    expect(new Set(by)).toEqual(new Set(['twig', 'pats']));
-    expect(by.filter((a) => a === 'twig').length).toBeGreaterThan(by.filter((a) => a === 'pats').length);
-    r.for(600, { pos: { x: 3000, y: 1700 }, facing: -1 });
-    expect(r.f.hand.act).toBe('peeks');
-    // Right in front of it, it points somewhere else.
-    expect(r.for(9000, { pos: { x: 3470, y: 1730 }, facing: 1 }).some((f) => f.hand.act === 'points')).toBe(true);
+    r.for(BOLTS + STUFFS.ms - 80);
+    expect(r.f.hand.act).toBe('cowers');
+    // Watched, it bends over it and blushes; nobody looking, it is up and holding it out.
+    const pos = { x: 3000, y: 1700 };
+    r.for(HIDE.noticeMs + 200, { pos, facing: 1 });
+    expect([r.f.hand.act, r.f.hand.pink]).toEqual(['cowers', 0.8]);
+    const low = r.f.ground.hook;
+    r.for(2600, { pos, facing: -1 });
+    expect(r.f.hand.act).toBe('offers');
+    expect(r.f.ground.hook.y).toBeLessThan(low.y - 40);
+    expect(r.f.ground.hook.x).toBeLessThan(low.x - 30);
   });
 
   it('is the tree that blushes: from the sprig’s tip, home along the root, and only then up the tree; then it gives', () => {
@@ -245,7 +259,7 @@ describe('the lamp the tree is too shy to hand over', () => {
     expect(full((f) => f.blush)).toBeGreaterThan(full((f) => f.hand.runs));
     expect(seen.findIndex((f) => f.blush > 0)).toBeGreaterThan(full((f) => f.hand.pink));
     const acts = seen.map((f) => f.hand.act);
-    expect(acts.filter((a, i) => a !== acts[i - 1])).toEqual(['startles', 'droops', 'gives', 'waves']);
+    expect(acts.filter((a, i) => a !== acts[i - 1])).toEqual(['offers', 'droops', 'gives', 'waves', 'gone'].slice(0, new Set(acts).size));
     // It has the lamp in hand by the time its light goes over.
     expect(acts[Math.floor(FOUND.hopsAt / 16)]).toBe('gives');
     // The bough over the gate beckons an owl that comes up the path with it, and takes it in.

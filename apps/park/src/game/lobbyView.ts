@@ -31,11 +31,11 @@ import { LobbyMist } from './lobbyMist';
 import { DUCKS, TreeGaze } from './lobbyGaze';
 import { GazeView } from './lobbyGazeView';
 import { LampRow, OFFSETS, glowOf, haloShare, type LampAt } from './lampRow';
-import { DaySurprise, bloomKept, dayOf, dayPlace, finds, givesAway, goldPlaces, hideFlag, keepFind, type DayFrame, type DayPlace } from './hideSpots';
+import { DaySurprise, PILE, bloomKept, dayOf, dayPlace, finds, givesAway, goldPlaces, hideFlag, keepFind, type DayFrame, type DayPlace } from './hideSpots';
 import { DAY_GOLD, HideView } from './hideView';
-import { PILE_ROOT, ROOT_ENDS, SPRIG_FEET, eased, rootWay } from './sprig';
+import { HOLDS, PILE_ROOT, ROOT_ENDS, SPRIG_FEET, eased, rootWay } from './sprig';
 import { RootView, SprigView, clump, sprigImage } from './sprigView';
-import { HANG, LAMP, ShyLamp, boltAt, treeKnows, treeMeets, type LampEvent, type LampFrame, type LampMood } from './shyLamp';
+import { HANG, ShyLamp, boltAt, treeKnows, treeMeets, type LampEvent, type LampFrame, type LampMood } from './shyLamp';
 import { symbolTexture } from './symbols';
 
 /** What shows past the lobby's edges while a camera is drawn back past them: the mist its way out goes down into. */
@@ -56,10 +56,8 @@ export const LOBBY3_RISING = { tint: 0xffdf9a, shaft: 0.6 } as const;
 const BREATH = { ms: 5600, out: 0.55 } as const;
 /** Lamps: how many of the first places are round the gate; how fast one opens and shuts (a share a second); how high a shadow hops. */
 const LAMPS = { near: 7, opens: 3.4, hop: 9 } as const;
-/** The lamp in the grass: how big its bell is; its hook held out toward the owl, from the lamp's place (room px), and how far it leans; and behind the sprig, once it is looked at; and the sprig's foot. */
-const GRASS_LAMP = { bell: 0.98, out: { x: 53, y: 206 }, leans: 20, behind: { x: 158, y: 84 }, foot: { x: 72, y: 14 }, tall: 232 } as const;
-/** The lamp hangs in the curl of the sprig, so much under and before its tip (room px). */
-const IN_CURL = { x: 15, y: 13 } as const;
+/** How big the bell of the lamp in the grass is. */
+const GRASS_BELL = 0.76;
 /** The kinds of owl, in the order the day's hiding places go round them. */
 const KINDS: readonly SpeciesId[] = ['great-horned', 'snowy', 'barn', 'screech', 'burrowing'];
 /** The one still lit as the visitor's owl comes down: which, whose kind of owl and colour it was; when it shuts and how slowly (ms after the landing), and where its feather comes to lie (room px). */
@@ -84,10 +82,38 @@ export const LOBBY_SHADOW = 1.9;
 /** What an owl uses in the room, that no fern may lie over (room px). */
 const LOBBY3_USED = ['gate', 'notice-board', 'park-map', 'rising-air', 'arrival', 'mirror', 'leaves', 'benches', 'crate'].map((id) => lobbyPiece(id).rect);
 
+/** Where there is no grass to come up round an owl's feet, whatever the colour of the ground: on the leaves, and on the ring's woven roots, the log and the nest. */
+function noGrass(p: Vec2): boolean {
+  if (onLeaves(p)) return true;
+  const { x, y, w, h } = lobbyPiece('arrival').rect;
+  const ring = Math.hypot((p.x - x - w / 2) / (w / 2), (p.y - y - h / 2) / (h / 2));
+  if (ring > 0.78 && ring < 1.06) return true;
+  return ['benches', 'crate'].some((id) => {
+    const r = lobbyPiece(id).rect;
+    return p.x > r.x + 20 && p.x < r.x + r.w - 20 && p.y > r.y + 20 && p.y < r.y + r.h * 0.8;
+  });
+}
+
 /** On the heap of leaves (its box, less its loose edge). */
 function onLeaves(p: Vec2): boolean {
   const { x, y, w, h } = lobbyPiece('leaves').rect;
   return Math.hypot((p.x - x - w / 2) / (w * 0.46), (p.y - y - h * 0.62) / (h * 0.42)) < 1;
+}
+
+/** A lapful of leaves over the feet of an owl in the heap (room px): how big it is, where the owl stands in it, and where in the heap's picture it is cut from. */
+const LAP = { w: 190, h: 92, at: 58, from: { x: 210, y: 150 } } as const;
+/** The leaves of it: where each is, how long and which way it lies. It is highest at the owl, and slopes away to both sides. */
+export function lapLeaves(): Array<readonly [x: number, y: number, r: number, turn: number]> {
+  const rnd = (i: number) => {
+    const v = Math.sin(i * 91.7 + 4.1) * 43758.5453;
+    return v - Math.floor(v);
+  };
+  return [...Array(120)].map((_, i) => {
+    const u = rnd(i) * 2 - 1;
+    const top = 26 + 34 * Math.abs(u) ** 1.7 + 6 * Math.sin(u * 9);
+    const foot = LAP.h - 12 - 20 * u * u;
+    return [LAP.w / 2 + u * (LAP.w / 2 - 17), top + (foot - top) * rnd(i + 200), 10 + 6 * rnd(i + 400), (rnd(i + 600) - 0.5) * 2.4] as const;
+  });
 }
 
 /** This device's store, or none where the page may not have one. */
@@ -99,16 +125,18 @@ function store(): Storage | null {
   }
 }
 
-/** Past here (room px) the lamp that bolts is over the leaves it dives into. */
-const DIVES_FROM = 3400;
+/** Past here (room px) the sprig that runs is over the leaves it dives into. */
+const DIVES_FROM = 3500;
 
 export interface LitOwl {
   /** Where it stands (room px). */
   pos: Vec2;
   /** The tint of the light it stands in (Owl.setLight). */
   setLight(tint: number): void;
-  /** Whether what it stands on has no grass, whatever its colour: the heap of leaves (Owl.offGrass). */
+  /** Whether what it stands on has no grass, whatever its colour: leaves, or bark (Owl.offGrass). */
   offGrass?(off: boolean): void;
+  /** It is up off the ground. */
+  readonly aloft?: boolean;
 }
 
 /** An owl with a lamp in the row. */
@@ -199,7 +227,7 @@ export class LobbyView {
   /** The sprig that holds it and the root it comes from (`rootOf`: which painted end, and since when it has been in the leaves); and the twig over the gate. */
   private hand: SprigView | null = null;
   private root: RootView | null = null;
-  private rootOf: { end: keyof typeof ROOT_ENDS; grown: number; at: number } = { end: 'left', grown: 0, at: 0 };
+  private rootOf: { end: keyof typeof ROOT_ENDS; grown: number; sinks: boolean; foot: Vec2 | null } = { end: 'left', grown: 0, sinks: false, foot: null };
   private bough: SprigView | null = null;
   /** The places lit gold for owls still to come: today's first. */
   private golds: number[] = [];
@@ -283,7 +311,7 @@ export class LobbyView {
     const knows = treeKnows(store());
     const hide = hideFlag();
     this.lamp = new ShyLamp(knows, hide === 'leaves');
-    this.hides = new HideView(scene, { over: DEPTH.motes, line: DEPTH.line }, () => this.glow(0, 0, 90, 44, 0xbfe8a8, DEPTH.line));
+    this.hides = new HideView(scene, { over: DEPTH.motes, line: DEPTH.line }, () => this.glow(0, 0, 90, 44, 0xbfe8a8, DEPTH.line), (p) => this.lightAt(p, Number.POSITIVE_INFINITY, false));
     if (knows) {
       const day = dayOf(new Date());
       const asked = hide && hide !== 'leaves' ? (hide as DayPlace) : null;
@@ -484,7 +512,7 @@ export class LobbyView {
     }
     // Grass for its head to go down behind: the room's own clumps, so none of it ends in an edge.
     const tufts = [clump(scene, 'broad', false), clump(scene, 'low', false)].filter((t) => t !== null);
-    this.grass = { tufts, pool, poolOf: -1, bell: new LampBell(scene, 0, 0, GRASS_LAMP.bell, 0) };
+    this.grass = { tufts, pool, poolOf: -1, bell: new LampBell(scene, 0, 0, GRASS_BELL, 0) };
     // The light by itself, as it is carried: a small flower of petals round it, in its owl's colour, and its glow laid over what is behind.
     this.spark = this.makeSpark();
     this.daySpark = this.makeSpark();
@@ -643,7 +671,7 @@ export class LobbyView {
       this.hides.day(now, f, owl.pos, calm);
       this.cheer = f.cheer;
       if (d.mood === 'hiding') to = d.spot.at;
-      this.showGold(now, f, d.spot.at);
+      this.showGold(now, f, this.hides.heart);
     }
     this.hides.point(now, to, to && d?.mood === 'hiding' ? DAY_GOLD : colour, calm);
   }
@@ -659,15 +687,16 @@ export class LobbyView {
     const to = { x: place.x, y: place.y + 116 * place.size };
     // Once round, for joy, and up.
     const loop = Math.sin(Math.min(1, f.hop * 1.6) * Math.PI);
-    const at = { x: from.x + (to.x - from.x) * t + 70 * loop * Math.sin(f.hop * 11), y: from.y + 60 + (to.y - from.y - 60) * t - 120 * Math.sin(t * Math.PI) };
-    this.setSpark(this.daySpark, at, DAY_GOLD, 1.1 - 0.25 * t, 12 * Math.sin(now / 130));
+    const at = { x: from.x + (to.x - from.x) * t + 70 * loop * Math.sin(f.hop * 11), y: from.y + (to.y - from.y) * t - 120 * Math.sin(t * Math.PI) };
+    this.setSpark(this.daySpark, at, DAY_GOLD, 0.85 + 0.9 * (1 - Math.min(1, f.hop * 3)), 12 * Math.sin(now / 130));
   }
 
 
-  /** The visitor's hidden light is near enough to be found where the owl stands. */
-  canFind(): boolean {
+  /** A hidden light is near enough to be found where the owl stands: its own, or the day's. */
+  canFind(): 'own' | 'day' | null {
     const p = this.me?.pos;
-    return !!p && (this.lamp.canFind(p) || (this.today?.canFind(p) ?? false));
+    if (!p) return null;
+    return this.lamp.canFind(p) ? 'own' : this.today?.canFind(p) ? 'day' : null;
   }
 
   /** The owl has found it: by the button, or by landing on it in the leaves. */
@@ -685,119 +714,97 @@ export class LobbyView {
   private showGrassLamp(now: number, f: LampFrame, owl: OwnOwl, calm: boolean): void {
     const g = this.grass;
     if (!g || !this.hand) return;
-    const { x, y, side, up, open, lean, tremble, light, jump, leaves, hat } = f.ground;
-    const { act, pink } = f.hand;
+    const { y, foot, hook, up, open, tremble, light, flower, leaves, hat } = f.ground;
+    const { pink } = f.hand;
     const mood: LampMood = this.lamp.mood;
-    const shown = up > 0.01;
     const colour = this.colourOf(owl.look);
-    // In the leaves: the pile's own in front of it, while there is a pile.
+    // The whole of its root is there before it comes up, and it is out of the leaves or the grass by it.
+    const act = mood === 'shy' && !this.rooted && this.hand.hook.shown < 0.02 ? 'gone' : f.hand.act;
+    const running = act === 'flees';
+    const depth = leaves ? PILE.y + 0.3 : y + 0.15;
+    const lit = this.lightAt(foot, Number.POSITIVE_INFINITY, calm);
+    this.hand.set(now, { act, at: { root: foot, lamp: hook, owl: owl.pos.x < foot.x ? -1 : 1, size: 1 }, depth, pink, tremble, light: lit, bare: leaves || (running && foot.x > DIVES_FROM), ...(leaves || act === 'waves' ? {} : { shown: up }) }, calm);
+    // Wherever its curl is just now, there the lamp hangs: never beside it, nor without it.
+    const at = this.hand.hook;
+    const shown = HOLDS.has(act) && at.shown > 0.12 && flower > 0.01;
     const pile = this.leaves?.parentContainer ?? this.leaves;
     const heaped = leaves && (pile?.visible ?? false);
+    // In the leaves: the pile's own in front of it, while there is a pile.
     if (leaves && shown) this.hides.pile(now, up, light, tremble, colour, this.leaves, heaped, calm);
     else this.hides.hidePile();
-    if (!leaves || !shown) this.hides.bare();
-    const { out, leans, behind, foot, tall } = GRASS_LAMP;
-    const shake = calm ? 0 : tremble * Math.sin(now / 21) * 3.2;
-    // Toward the owl: it hangs its head to that side already.
-    const turn = -side * lean * leans + (calm ? 0 : 1.6 * Math.sin(now / 760)) + shake;
-    const r = (turn * Math.PI) / 180;
-    // Where its hook is, held right out.
-    const hook = { x: x - side * out.x * Math.cos(r) + out.y * Math.sin(r), y: y - side * out.x * Math.sin(r) - out.y * Math.cos(r) - jump };
-    const root = leaves ? SPRIG_FEET.pile : { x: x + side * foot.x, y: y - foot.y };
-    const pulled = act === 'pulls';
-    if (leaves) hook.y += (1 - up) * tall;
-    else if (pulled) {
-      // Dragged after the sprig, bobbing up over the blades and down again.
-      hook.x = x + side * 8;
-      hook.y = y - 96 - 190 * Math.max(0, up - LAMP.tip) - jump;
-    } else if (up < 1) {
-      // Looked at, it goes round behind the sprig and down; and it comes up from there.
-      const u = Math.max(0, (up - LAMP.tip) / (1 - LAMP.tip));
-      const k = u * u * (3 - 2 * u);
-      hook.x += (x + side * behind.x - hook.x) * (1 - k);
-      hook.y += (y - behind.y - hook.y) * (1 - k) - 34 * Math.sin(k * Math.PI) + (1 - Math.min(1, up / LAMP.tip)) * 150;
-    } else hook.y -= (up - 1) * tall;
-    const held = act === 'holds' || act === 'hides' || act === 'pulls' || act === 'gives';
-    // Frightened, the sprig starts up straight and the lamp goes with it.
-    const scared = act === 'startles' && mood === 'bolting';
-    const from: 1 | -1 = root.x > hook.x ? -1 : 1;
-    const tip = held ? { x: hook.x - from * IN_CURL.x, y: hook.y - IN_CURL.y } : hook;
-    const depth = leaves ? 1640.3 : y + 0.15;
-    const pose = this.hand.set(now, { act: held && !leaves && up < 0.1 ? 'gone' : act, at: { root, lamp: tip, owl: owl.pos.x < root.x ? -1 : 1, size: leaves ? 0.98 : 1 }, depth, pink, tremble, grip: held && !(act === 'gives' && this.reaching(now, act)), bare: leaves }, calm);
-    if (act !== 'gives') this.gaveAt = 0;
-    if (scared && pose) {
-      hook.x = pose.tip.x + from * IN_CURL.x;
-      hook.y = pose.tip.y + IN_CURL.y - jump * 0.4;
-    }
+    if (!leaves) this.hides.bare();
+    if (shown) this.heldAt = { x: at.x, y: at.y + 104 * GRASS_BELL };
+    const turn = (calm ? 0 : 3 * Math.sin(now / 430)) + (calm ? 0 : tremble * Math.sin(now / 21) * 2.4) + Math.max(-14, Math.min(14, (this.swungX - at.x) * 0.5));
+    this.swungX += (at.x - this.swungX) * (calm ? 1 : 0.25);
+    if (leaves) this.hides.wear('leaf', hat, hat === 0 && !shown ? -999 : at.x, at.y, GRASS_BELL, turn * 0.6, depth + 0.02, -1);
     if (!shown) {
       g.bell.box.setVisible(false);
       g.pool.setVisible(false);
       for (const t of g.tufts) t.setVisible(false);
       return;
     }
-    g.bell.box.setPosition(hook.x, hook.y).setDepth(y + 0.1);
-    // Found out, there is an owl printed on it, and the owl can see whose it is. Ducked, its petals still show a little over the grass.
-    const low = up < 0.55 && !leaves;
-    const ground = mood === 'bolting' && !pulled ? undefined : y + 9;
-    g.bell.set({ open: low ? Math.max(open, 0.2) : open, low, colour, species: f.blush > 0 ? speciesOf(owl.look).id : null, light: low ? light * 0.7 : light, turn: turn * 0.5 + (calm ? 0 : 3 * Math.sin(now / 430)) + shake + (pulled ? side * 16 : 0), hop: 0, alpha: 1, ...(ground === undefined ? {} : { ground }) });
-    if (leaves) this.hides.wear('leaf', hat, hook.x, hook.y, GRASS_LAMP.bell, turn * 0.5 + shake, y + 0.15, side === 1 ? -1 : 1);
+    const size = GRASS_BELL * Math.min(1, at.shown * 1.6) * (0.35 + 0.65 * flower);
+    g.bell.box.setPosition(at.x, at.y).setDepth(depth - 0.05).setScale(size);
+    // Never a shut bud, as those on the tree: it is this owl's own, in its colour; and found, there is an owl printed on it.
+    const low = !leaves && at.shown < 0.5;
+    g.bell.set({ open: Math.max(open, 0.3), low, colour, species: f.blush > 0 || mood === 'caught' ? speciesOf(owl.look).id : null, light: low ? light * 0.7 : light, turn, hop: 0, alpha: Math.min(1, flower * 1.6), ...(leaves ? {} : { ground: foot.y + 20 }) });
     if (g.poolOf !== colour) {
       g.poolOf = colour;
       if (this.canvas) g.pool.setTexture(this.coloured('fx-glow', colour)).setDisplaySize(360, 130);
       else g.pool.setTint(colour);
     }
-    g.pool.setVisible(light > 0.02 && !leaves).setPosition(hook.x, y + 2).setAlpha(Math.min(0.42, 0.36 * light));
-    // Down in the grass, there is grass in front of it. None where it dives: those are leaves.
+    // Its light on the ground under it.
+    g.pool.setVisible(light > 0.02 && !leaves).setPosition(at.x, foot.y + 14).setAlpha(Math.min(0.5, 0.44 * light * at.shown));
+    // Coming up or going down, there is grass in front of it. None where it dives: those are leaves.
     const wiggle = calm ? 0 : (tremble * 4 + 2) * Math.sin(now / 48);
-    const diving = mood === 'bolting' && x > DIVES_FROM;
-    const down = Math.max(0, Math.min(1, (0.85 - up) * 6));
+    const down = Math.max(0, Math.min(1, (0.92 - at.shown) * 5));
     g.tufts.forEach((t, i) => {
-      const size = (t.getData('size') as number) * (i ? 0.8 : 1.02);
-      t.setVisible(down > 0 && !heaped && !diving).setPosition(hook.x + (i ? 38 : -10), y + 14 + i * 7).setAngle(wiggle * (i ? 0.5 : -0.4)).setScale(size, size * down).setDepth(y + 0.3 + i * 0.01);
+      const s = (t.getData('size') as number) * (i ? 0.8 : 1.02);
+      t.setVisible(down > 0 && !leaves && foot.x < DIVES_FROM).setPosition(foot.x + (i ? 38 : -14), foot.y + 26 + i * 7).setAngle(wiggle * (i ? 0.5 : -0.4)).setScale(s, s * down).setDepth(y + 0.3 + i * 0.01);
     });
   }
 
-  /** The sprig is still on its way over to the lamp it is to give. */
-  private gaveAt = 0;
-  private reaching(now: number, act: string): boolean {
-    if (act !== 'gives') return false;
-    if (!this.gaveAt) this.gaveAt = now;
-    return now - this.gaveAt < 340;
-  }
+  /** Where the lamp in the sprig's curl has its light just now (room px), and where that hung a moment ago, for its swing. */
+  private heldAt: Vec2 = { x: 0, y: 0 };
+  private swungX = 0;
+  /** The whole of the root is there, right to the sprig's foot. */
+  private rooted = false;
 
-  /** The root that runs under the grass from one of the tree's painted ones to its sprig, wherever that goes. */
+  /** The root that runs under the grass from one of the tree's painted ones to its sprig, wherever that goes. It is there whole, or not at all. */
   private showRoot(now: number, f: LampFrame, step: number, calm: boolean): void {
     const root = this.root;
     if (!root) return;
-    const { x, y, up, line, leaves, side } = f.ground;
+    const { x, line, leaves, foot, trail } = f.ground;
     const mood: LampMood = this.lamp.mood;
     const own = this.rootOf;
-    // To where its foot is just now: it swings after the lamp.
-    const foot = this.hand?.pose?.root ?? { x: x + side * GRASS_LAMP.foot.x, y: y - GRASS_LAMP.foot.y };
-    const bolts = mood === 'bolting' && f.ground.trail;
+    const bolts = mood === 'bolting';
     const end = leaves ? 'pile' : bolts ? own.end : x < LOBBY3_W / 2 ? 'left' : 'right';
-    // From another root now: that one goes under first.
-    if (end !== own.end) {
-      own.grown -= step * 5;
-      if (own.grown <= 0) Object.assign(own, { end, grown: 0 });
+    const wanted = mood === 'shy' ? line > 0 && this.lamp.placedNow : f.hand.act !== 'gone';
+    // From another root now, or to another place: that one goes under first, all of it at once.
+    const moved = !bolts && own.foot !== null && Math.hypot(own.foot.x - foot.x, own.foot.y - foot.y) > 130;
+    if (end !== own.end || moved || !wanted) {
+      own.sinks = true;
+      own.grown -= step * 3.4;
+      if (own.grown <= 0) Object.assign(own, { end, grown: 0, sinks: false, foot: null });
+    } else if (own.sinks) {
+      own.grown -= step * 3.4;
+      if (own.grown <= 0) Object.assign(own, { grown: 0, sinks: false, foot: null });
     } else {
-      const to = f.hand.act === 'gone' ? (mood === 'shy' ? line : 0) : up > 0.05 || leaves || bolts || f.hand.act === 'waves' ? 1 : 0;
-      own.grown += Math.max(-step * 1.6, Math.min(step * 2.4, to - own.grown));
+      own.grown = Math.min(1, own.grown + step * 2.6);
+      own.foot = { ...foot };
     }
+    this.rooted = !own.sinks && own.grown > 0.97;
     own.grown = Math.max(0, own.grown);
     if (own.grown <= 0.01) return root.hide();
-    const home = ROOT_ENDS[own.end];
-    let way = this.way;
-    if (end === own.end || way.length === 0) {
-      if (bolts && own.end === 'left') {
-        // Pulled off to the far side, the root goes the whole way after it.
-        const { from, k } = f.ground.trail!;
-        const run = [...Array(13)].map((_, i) => boltAt((k * i) / 12, from)).filter((p, i) => i > 0 && p.x < foot.x - 30);
-        way = run.length ? eased([...rootWay(home, { x: from.x - 60, y: from.y - 40 }, 8), ...run, foot]) : rootWay(home, foot);
-      } else way = own.end === 'pile' ? eased(PILE_ROOT) : rootWay(home, foot);
-      this.way = way;
+    if (!own.sinks) {
+      const home = ROOT_ENDS[own.end];
+      if (bolts && trail && own.end === 'left') {
+        // Off to the far side, the root goes the whole way after it.
+        const run = [...Array(13)].map((_, i) => boltAt((trail.k * i) / 12, trail.from)).filter((p, i) => i > 0 && p.x < foot.x - 30);
+        this.way = run.length ? eased([...rootWay(home, { x: trail.from.x - 30, y: trail.from.y - 20 }, 8), ...run, foot]) : rootWay(home, foot);
+      } else this.way = own.end === 'pile' ? eased(PILE_ROOT) : rootWay(home, foot);
     }
-    root.set(now, way, own.grown, own.end === 'pile' ? f.hand.runs : 0, mood === 'shy' || bolts ? 0.8 : 0.3, calm);
+    root.set(now, this.way, own.grown, own.end === 'pile' ? f.hand.runs : 0, mood === 'shy' || bolts ? 0.8 : 0.3, calm, own.sinks, (p) => this.lightAt(p, Number.POSITIVE_INFINITY, calm));
   }
   private way: Vec2[] = [];
 
@@ -839,9 +846,8 @@ export class LobbyView {
     const lag = !this.follows || calm ? 1 : 0.14;
     this.follows = { x: (this.follows?.x ?? over.x) + (over.x - (this.follows?.x ?? over.x)) * lag, y: (this.follows?.y ?? over.y) + (over.y - (this.follows?.y ?? over.y)) * lag };
     const held = this.follows;
-    const g = f.ground;
     // From the lamp the sprig holds out, and to the owl; from the owl to the twig over the gate, and up with that.
-    const from = f.hop?.to === 'gate' && !f.hop.lamp ? held : { x: g.x - g.side * 96, y: g.y - 84 };
+    const from = f.hop?.to === 'gate' && !f.hop.lamp ? held : this.heldAt;
     const hung = { x: o.x, y: o.y + 116 * o.size };
     const ease = (v: number) => v * v * (3 - 2 * v);
     let at: Vec2 | null = f.carried ? held : null;
@@ -853,8 +859,11 @@ export class LobbyView {
       const b = ease(Math.max(0, (f.hop.t - HANG.takesAt) / (1 - HANG.takesAt)));
       at = { x: from.x + (TAKEN.x - from.x) * a + (hung.x - TAKEN.x) * b, y: from.y + (TAKEN.y - from.y) * a - Math.sin(a * Math.PI) * 50 + (hung.y - TAKEN.y) * b };
     }
-    this.setSpark(this.spark, at, colour, 1, calm ? 0 : 9 * Math.sin(now / 240));
+    // The flower folds up into it as it leaves the sprig, so it is that flower, and no second one.
+    const folds = f.hop && (f.hop.to === 'owl' || f.hop.lamp) ? 1 + 0.9 * (1 - ease(Math.min(1, f.hop.t * 2.2))) : 1;
+    this.setSpark(this.spark, at, colour, folds, calm ? 0 : 9 * Math.sin(now / 240));
     this.showBough(now, f, at, calm);
+    this.showUnder(f.carried ? owl.pos : null, colour);
     if (f.carried && !this.wasCarried) {
       this.wasCarried = true;
       this.heard('given', owl.pos.x);
@@ -866,13 +875,21 @@ export class LobbyView {
     }
   }
 
+  /** What the light an owl carries lays on the ground under it. */
+  private under: Phaser.GameObjects.Image | null = null;
+  private showUnder(at: Vec2 | null, colour: number): void {
+    if (!at) return void this.under?.setVisible(false);
+    this.under ??= this.glow(0, 0, 400, 170, colour, DEPTH.line + 0.012).setBlendMode(Phaser.BlendModes.NORMAL);
+    this.under.setVisible(true).setPosition(at.x, at.y + 6).setAlpha(0.42);
+  }
+
   /** The twig of the bough over the gate: it beckons an owl that comes with its light, takes the light in its tip, and hangs it up. */
   private showBough(now: number, f: LampFrame, light: Vec2 | null, calm: boolean): void {
     const root = SPRIG_FEET.bough;
     const o = LOBBY3_OWN_LAMP;
     const has = f.bough === 'takes' && (!f.hop || f.hop.t >= HANG.takesAt);
-    const at = !has ? TAKEN : (light ?? { x: o.x, y: o.y + 40 });
-    this.bough?.set(now, { act: f.bough, at: { root, lamp: { x: at.x + 14, y: at.y - (light ? 34 : 6) }, owl: -1, size: 1 }, depth: 900.3, pink: f.bough === 'gone' ? 0 : 0.35 * Math.min(1, f.blush * 3), grip: has && light !== null, bare: true }, calm);
+    const at = !has ? TAKEN : (light ?? { x: o.x, y: o.y - 8 });
+    this.bough?.set(now, { act: f.bough, at: { root, lamp: { x: at.x, y: at.y - (light ? 44 : 6) }, owl: -1, size: 1 }, depth: 900.3, pink: f.bough === 'gone' ? 0 : 0.35 * Math.min(1, f.blush * 3), grip: has && light !== null, light: this.lightAt({ x: 2400, y: 700 }, Number.POSITIVE_INFINITY, calm), bare: true }, calm);
   }
 
   /** How high an owl's shadow hops just now: with its owl, as it goes anywhere or turns its head right round. */
@@ -914,7 +931,7 @@ export class LobbyView {
       const lit = litAt(b.y + 260, since, calm);
       // Nobody's yet, and lit gold: today's opens as its light flies in.
       const gold = this.golds.indexOf(i);
-      b.open = toward(b.open, lit < 1 ? 0 : o ? 1 : gold === 0 ? this.goldLit : gold > 0 ? 1 : 0);
+      b.open = toward(b.open, lit < 1 ? 0 : o ? 1 : gold === 0 ? this.goldLit : 0);
       if (o && b.owl !== o.id && b.open < 0.05 && this.cheer === 0 && since > 6000 && since < Infinity) {
         this.sound?.play('other', 0);
         this.greet(o, others, { x: b.x, y: b.y + 110 * LOBBY3_LAMPS[i]!.size });
@@ -927,6 +944,7 @@ export class LobbyView {
         open: last ? lastOpen : b.open,
         colour: o ? this.colourOf(o.look) : last ? LAST.colour : DAY_GOLD,
         species: o ? speciesOf(o.look).id : last ? LAST.species : null,
+        kept: !o && gold === 0,
         light: 1,
         share,
         turn: tilt + sway(i) * (o ? 1 : 0.7) * (1 - 0.7 * shy.duck) + shy.shake,
@@ -934,7 +952,7 @@ export class LobbyView {
         away: shy.away,
         hop: o ? this.hopOf(o, now) : 0,
         alpha: last ? 1 : 0.35 + 0.65 * lit,
-        ember: calm ? 0.45 * lit : lit * Math.max(this.fedAt(i, now), 0.22 + 0.5 * Math.max(0, Math.sin(now / 1100 - i * 0.74)) ** 6),
+        ember: gold > 0 && !o ? lit * 0.85 : calm ? 0.45 * lit : lit * Math.max(this.fedAt(i, now), 0.22 + 0.5 * Math.max(0, Math.sin(now / 1100 - i * 0.74)) ** 6),
       });
     });
     // The day's light is found: all of them hop for it, one after another.
@@ -1260,8 +1278,46 @@ export class LobbyView {
     this.mist.frame(now, litAt(1300, since, calm), calm, NEVER_COVERED, this.mine());
     for (const o of owls) {
       o.setLight(this.byLamp(o.pos, this.lightAt(o.pos, since, calm)));
-      o.offGrass?.(onLeaves(o.pos));
+      o.offGrass?.(noGrass(o.pos));
     }
+    this.heapUp(owls);
+  }
+
+  /** An owl on the heap of leaves is in it: the heap's own leaves come up over its feet. */
+  private readonly laps: Phaser.GameObjects.Image[] = [];
+  private heapUp(owls: readonly LitOwl[]): void {
+    const heap = this.leaves?.parentContainer ?? this.leaves;
+    let n = 0;
+    if (heap?.visible && this.leaves) {
+      for (const o of owls) {
+        if (!onLeaves(o.pos)) continue;
+        const img = (this.laps[n++] ??= this.scene.add.image(0, 0, this.lap(this.leaves)).setOrigin(0.5, LAP.at / LAP.h).setScale(0.5));
+        // Off the ground (up on its wings), it is out of them.
+        img.setVisible(!o.aloft).setPosition(o.pos.x, o.pos.y).setDepth(o.pos.y + 0.06);
+      }
+    }
+    for (const img of this.laps.slice(n)) img.setVisible(false);
+  }
+
+  /** A lapful of the heap's own leaves, cut out of its picture leaf by leaf, so that it ends in leaves and not in an edge. */
+  private lap(painted: Phaser.GameObjects.Image): string {
+    const key = 'lobby-pile-lap';
+    if (this.scene.textures.exists(key)) return key;
+    const src = painted.texture.getSourceImage() as HTMLImageElement;
+    const c = this.scene.textures.createCanvas(key, LAP.w * 2, LAP.h * 2);
+    if (!c || !src.width) return painted.texture.key;
+    const g = c.context;
+    const k = src.width / lobbyPiece('leaves').rect.w;
+    g.fillStyle = '#000';
+    for (const [x, y, r, turn] of lapLeaves()) {
+      g.beginPath();
+      g.ellipse(x * 2, y * 2, r * 2, r * 1.1, turn, 0, Math.PI * 2);
+      g.fill();
+    }
+    g.globalCompositeOperation = 'source-in';
+    g.drawImage(src, LAP.from.x * k, LAP.from.y * k, LAP.w * k, LAP.h * k, 0, 0, LAP.w * 2, LAP.h * 2);
+    c.refresh();
+    return key;
   }
 
   /** The same light with some of the lamp in the grass in it, for an owl that stands close by it. */

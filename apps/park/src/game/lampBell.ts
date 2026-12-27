@@ -80,6 +80,8 @@ export interface BellLook {
   /** Its colour (glowOf) and which kind of owl is printed on it; none, a bud or a bell with nobody yet. */
   colour: number;
   species: SpeciesId | null;
+  /** Hung ready for an owl still to come: the ring of leaves is there, and nobody in it. */
+  kept?: boolean;
   /** How bright, 0 to 1 (a little over for a gasp); how far round it sways (degrees); how high its print hops (room px). */
   light: number;
   turn: number;
@@ -188,7 +190,9 @@ export class LampBell {
     this.feather?.setVisible(as === 'bud').setAngle(-look.turn * 1.6);
     const kind = as === 'open' && lit > 0.3 ? look.species : null;
     this.mark.setVisible(kind !== null);
-    this.wreath.setVisible(kind !== null);
+    const empty = !kind && !!look.kept && as !== 'bud';
+    this.wreath.setVisible(kind !== null || empty);
+    if (empty) this.wreath.setY(DOWN.mark - 2).setScale(PRINT / SHEET.scale);
     if (kind) {
       this.wreath.setY(DOWN.mark - 2 - look.hop * 0.3).setScale(PRINT / SHEET.scale);
       this.print(kind).setAlpha(0.96).setY(DOWN.mark - look.hop).setScale(PRINT / SHEET.scale);
