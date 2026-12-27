@@ -1,54 +1,65 @@
 /**
- * The tree's own hand in the new lobby. It is the tree that is shy, and this is how it shows: the smallest, leafiest
- * sprig of its root comes up out of the grass behind an owl with the owl's lamp held out in its curled tip, as a child
- * holds a present; whips it behind itself when it is looked at; pulls it off through the grass to the leaves when it is
- * caught, stuffs it in, pats a leaf on top, and stands by being an ordinary twig. Found, it droops and blushes from the
- * tip down, and the blush runs home along the root into the tree. Over the gate a twig of the bough takes the light in.
+ * The tree's own hand in the new lobby. It has a light for every owl and wants to hand each its own, and is too shy to:
+ * the smallest, leafiest sprig of its root comes up out of the grass behind an owl and holds the owl's lamp out to it,
+ * as a child holds a present. Looked at, it blushes and hugs the lamp to itself, its two broad leaves folded over it, and
+ * is gone. Caught, it is all of a fluster, holds it out again after all, loses its nerve and runs for the leaves with it.
+ * Found there, it droops, blushes from its tip down, the blush running home along the root into the tree, and gives it.
+ * Over the gate a twig of the bough takes the light in.
  *
- * Here is how it stands for each of those, and how it moves from one to the next (`Limb`); shyLamp.ts and hideSpots.ts
- * say which, sprigView.ts draws it. Apart from Phaser. Places are room px, angles degrees (0 to the right, 90 down).
+ * Whatever it has, hangs from its curl (`hangs`), in every way it stands and on the way from each to the next (`Limb`);
+ * shyLamp.ts and hideSpots.ts say which, sprigView.ts draws it. Apart from Phaser. Places are room px, angles degrees
+ * (0 to the right, 90 down).
  */
 import type { Vec2 } from '@owl-park/shared';
 
 /** What it is about. */
 export type SprigAct =
   | 'gone'
-  /** The lamp in its curl: held out, behind itself, held up in fright, dragged along. */
-  | 'holds'
-  | 'hides'
-  | 'startles'
-  | 'pulls'
-  /** Beside a hidden light. */
-  | 'stuffs'
-  | 'pats'
-  | 'twig'
-  | 'points'
-  | 'peeks'
-  /** Found. */
+  /** With the light in its curl: held out to an owl; hugged to itself; run off with, still hugged; pushed down out of sight, and bent over it. */
+  | 'offers'
+  | 'hugs'
+  | 'flees'
+  | 'cowers'
+  /** Found: it hangs its head, and then holds the light out for good, its leaves wide open. */
   | 'droops'
   | 'gives'
+  /** Its hand empty. */
   | 'waves'
   | 'rests'
   /** From the bough over the gate. */
   | 'beckons'
   | 'takes';
 
-/** How it stands: its foot and tip, which way it leaves the ground and which way its tip points, its leaves (1 held out, 0 hung down), and how much of it is out. */
+/** Whether it has the light in its curl. */
+export const HOLDS: ReadonlySet<SprigAct> = new Set(['offers', 'hugs', 'flees', 'cowers', 'droops', 'gives', 'takes']);
+
+/** How it stands: its foot and tip, which way it leaves the ground and which way its tip points, its leaves (1 held out, 0 hung down), the two broad ones at its tip (`fold`: 0 wide open, 1 closed over what it has), and how much of it is out. */
 export interface SprigPose {
   root: Vec2;
   tip: Vec2;
   out: number;
   into: number;
   perk: number;
+  fold: number;
   shown: number;
 }
 
-/** What it stands by: its foot, the hook of the lamp there, which side the owl is, and how big it is. */
+/** What it stands by: its foot, where the lamp is to hang, which side the owl is, and how big it is. */
 export interface SprigPlace {
   root: Vec2;
   lamp: Vec2;
   owl: 1 | -1;
   size: number;
+}
+
+/** The curl at its tip (room px at size 1): the middle of its spiral from where it grows on, and how far under that a lamp hangs from it. */
+export const CURL = { x: 31, y: 14, under: 15 } as const;
+
+/** Where a lamp hangs from its curl, the tip at `tip` pointing `turn` (degrees); `hand` is which way round it curls. */
+export function hangs(tip: Vec2, turn: number, hand: 1 | -1, size: number): Vec2 {
+  const c = Math.cos(rad(turn));
+  const s = Math.sin(rad(turn));
+  return { x: tip.x + (CURL.x * c - CURL.y * hand * s) * size, y: tip.y + (CURL.x * s + CURL.y * hand * c + CURL.under) * size };
 }
 
 const rad = (deg: number) => (deg * Math.PI) / 180;
@@ -61,46 +72,38 @@ export function poseOf(act: SprigAct, at: SprigPlace, now: number, calm: boolean
   const from = (x: number, y: number): Vec2 => ({ x: root.x + x * size, y: root.y + y * size });
   const stir = calm ? 0 : Math.sin(now / 760);
   const by: 1 | -1 = lamp.x >= root.x ? 1 : -1;
-  const pose = (tip: Vec2, out: number, into: number, perk = 1, shown = 1): SprigPose => ({ root, tip, out, into, perk, shown });
+  const pose = (tip: Vec2, out: number, into: number, perk: number, fold: number, shown = 1): SprigPose => ({ root, tip, out, into, perk, fold, shown });
+  /** With the lamp where it is to hang, its tip comes to wherever that takes it. */
+  const holding = (out: number, into: number, perk: number, fold: number): SprigPose => {
+    const off = hangs({ x: 0, y: 0 }, into, Math.cos(rad(into)) >= 0 ? 1 : -1, size);
+    return pose({ x: lamp.x - off.x, y: lamp.y - off.y }, out, into, perk, fold);
+  };
   switch (act) {
     case 'gone':
-      return pose(from(owl * 14, -40), -90, side(40, owl), 0.4, 0);
-    // Up and over, and down to the lamp.
-    case 'holds':
-      return pose(lamp, side(-104, by), side(42, by), 0.85 + 0.08 * stir);
-    // Bent over away from the owl, its back to it and its leaves spread before what it has.
-    case 'hides':
-      return pose(lamp, side(-112, by), side(64, by), 1.2);
-    case 'startles':
-      return pose(from(by * 10, -226), -90, -90 + by * 4, 1.5);
-    case 'pulls':
-      return pose(lamp, side(-126, by), side(24, by), 0.35);
-    case 'stuffs':
-    case 'pats': {
-      const pat = calm ? 0 : Math.max(0, Math.sin(now / 62)) * 20;
-      return pose({ x: lamp.x - by * 4, y: lamp.y - 34 - pat }, side(-106, by), side(74, by), 0.7);
-    }
-    // As straight as a stick, and as still.
-    case 'twig':
-      return pose(from(4, -196), -90, -89, 1);
-    case 'points':
-      return pose(from(-by * 128, -128 + (calm ? 0 : 5 * Math.sin(now / 130))), side(-84, by === 1 ? -1 : 1), side(-14, by === 1 ? -1 : 1), 0.9);
-    // Round the edge of what it stands by, to see who is coming.
-    case 'peeks':
-      return pose(from(owl * (66 + 16 * stir), -146 + 7 * stir), -90 - owl * 12, side(34, owl), 0.8);
+      return pose(from(owl * 14, -40), -90, side(40, owl), 0.4, 0.5, 0);
+    // Up and over and as far out to the owl as it goes, its two broad leaves open under what it brings.
+    case 'offers':
+      return holding(side(-98, by), side(24, by), 0.95 + 0.08 * stir, 0.04 * stir);
+    // Bent back from the owl and round what it has, the leaves closed over it.
+    case 'hugs':
+      return holding(side(-138, by), side(58, by), 0.3, 1);
+    case 'flees':
+      return holding(side(-128, by), side(56, by), 0.45, 1);
+    case 'cowers':
+      return holding(side(-112, by), side(56, by), 0.2, 1);
     case 'droops':
-      return pose(from(owl * (92 + 3 * stir), -74 + 3 * stir), -90 - owl * 10, side(86, owl), 0.1);
+      return holding(side(-104, by), side(62, by), 0.1, 0.42);
     case 'gives':
-      return pose(lamp, side(-100, by), side(34, by), 0.75);
+      return holding(side(-96, by), side(18, by), 1.1, -0.12);
     case 'waves':
-      return pose(from(owl * 26 + (calm ? 0 : 46 * Math.sin(now / 150)), -188), -90, -90 + (calm ? 0 : 38 * Math.sin(now / 150)), 1.2);
+      return pose(from(owl * 26 + (calm ? 0 : 46 * Math.sin(now / 150)), -188), -90, -90 + (calm ? 0 : 38 * Math.sin(now / 150)), 1.2, 0);
     case 'rests':
-      return pose(from(owl * (72 + 5 * stir), -120 + 4 * stir), -90 - owl * 8, side(58, owl), 0.7);
+      return pose(from(owl * (72 + 5 * stir), -120 + 4 * stir), -90 - owl * 8, side(58, owl), 0.7, 0.5);
     // Let down out of the bough, its tip crooked: here, here.
     case 'beckons':
-      return pose(from(-26 + (calm ? 0 : 10 * Math.sin(now / 420)), 268 + (calm ? 0 : 16 * Math.sin(now / 210))), 118, 84 + (calm ? 0 : 26 * Math.sin(now / 210)), 0.7);
+      return pose(from(-26 + (calm ? 0 : 10 * Math.sin(now / 420)), 268 + (calm ? 0 : 16 * Math.sin(now / 210))), 118, 84 + (calm ? 0 : 26 * Math.sin(now / 210)), 0.7, 0.3);
     case 'takes':
-      return pose(lamp, 124, 112, 0.9);
+      return holding(124, 112, 0.9, -0.2);
   }
 }
 
@@ -129,14 +132,17 @@ export function bones(p: SprigPose, n: number): Array<{ x: number; y: number; tu
 /** From one way of standing to the next, as something springy goes: a little past it and back. In calm motion it only goes there. */
 export class Limb {
   pose: SprigPose | null = null;
-  private vel = { rx: 0, ry: 0, tx: 0, ty: 0, out: 0, into: 0, perk: 0 };
+  private vel = { rx: 0, ry: 0, tx: 0, ty: 0, out: 0, into: 0, perk: 0, fold: 0 };
   private last = 0;
 
-  /** One frame. `grip`: its tip is on what it holds, whatever its spring says. `shown` takes its own time (`grows`, a share a second). */
+  /** One frame. `grip`: its tip is where it is told, whatever its spring says. `shown` takes its own time (`grows`, a share a second). */
   tick(now: number, to: SprigPose, grip: boolean, calm: boolean, grows = 3.2): SprigPose {
     const dt = this.last ? Math.min(0.1, (now - this.last) / 1000) : 0;
     this.last = now;
-    if (!this.pose || this.pose.shown <= 0.01) this.pose = { ...to, root: { ...to.root }, tip: { ...to.tip }, shown: this.pose?.shown ?? 0 };
+    if (!this.pose || this.pose.shown <= 0.01) {
+      this.pose = { ...to, root: { ...to.root }, tip: { ...to.tip }, shown: this.pose?.shown ?? 0 };
+      for (const k of Object.keys(this.vel) as Array<keyof typeof this.vel>) this.vel[k] = 0;
+    }
     const p = this.pose;
     const v = this.vel;
     const [k, c] = calm ? [60, 16] : [210, 19];
@@ -150,11 +156,13 @@ export class Limb {
       v.out += (turnTo(p.out, to.out) * k - v.out * c) * h;
       v.into += (turnTo(p.into, to.into) * k - v.into * c) * h;
       v.perk += ((to.perk - p.perk) * k - v.perk * c) * h;
+      v.fold += ((to.fold - p.fold) * k - v.fold * (c + 6)) * h;
       p.root = { x: p.root.x + v.rx * h, y: p.root.y + v.ry * h };
       p.tip = { x: p.tip.x + v.tx * h, y: p.tip.y + v.ty * h };
       p.out += v.out * h;
       p.into += v.into * h;
       p.perk += v.perk * h;
+      p.fold += v.fold * h;
     }
     p.shown += Math.max(-grows * dt, Math.min(grows * dt, to.shown - p.shown));
     if (grip) {

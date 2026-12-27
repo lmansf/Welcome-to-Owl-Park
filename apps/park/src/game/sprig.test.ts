@@ -1,8 +1,8 @@
 import { describe, expect, it } from 'vitest';
-import { Limb, ROOT_ENDS, SPRIG_FEET, along, bones, poseOf, rootWay, type SprigAct, type SprigPlace } from './sprig';
+import { HOLDS, Limb, ROOT_ENDS, SPRIG_FEET, along, bones, hangs, poseOf, rootWay, type SprigAct, type SprigPlace } from './sprig';
 
 const at: SprigPlace = { root: { x: 2260, y: 1630 }, lamp: { x: 2385, y: 1450 }, owl: 1, size: 1 };
-const ACTS: SprigAct[] = ['holds', 'hides', 'startles', 'pulls', 'stuffs', 'pats', 'twig', 'points', 'peeks', 'droops', 'gives', 'waves', 'rests', 'beckons', 'takes'];
+const ACTS: SprigAct[] = ['offers', 'hugs', 'flees', 'cowers', 'droops', 'gives', 'waves', 'rests', 'beckons', 'takes'];
 
 describe('the sprig that is the tree’s own hand', () => {
   it('runs from its foot to its tip in one piece, however it stands', () => {
@@ -16,28 +16,29 @@ describe('the sprig that is the tree’s own hand', () => {
     }
   });
 
-  it('has its tip on the lamp while it holds it, and stands as straight as a stick while it is a twig', () => {
-    for (const act of ['holds', 'hides', 'pulls', 'gives', 'takes'] as const) expect(poseOf(act, at, 0, true).tip, act).toEqual(at.lamp);
-    const turns = bones(poseOf('twig', at, 0, false), 12).map((b) => b.turn);
-    expect(Math.max(...turns) - Math.min(...turns)).toBeLessThan(6);
-    expect(poseOf('twig', at, 0, false)).toEqual(poseOf('twig', at, 5000, false));
+  it('has whatever it holds hanging from its curl, however it stands, and nothing where its hand is empty', () => {
+    for (const act of ACTS) {
+      const p = poseOf(act, at, 0, true);
+      const lamp = hangs(p.tip, p.into, Math.cos((p.into * Math.PI) / 180) >= 0 ? 1 : -1, at.size);
+      if (HOLDS.has(act)) expect([lamp.x, lamp.y].map(Math.round), act).toEqual([at.lamp.x, at.lamp.y]);
+      else expect(Math.hypot(lamp.x - at.lamp.x, lamp.y - at.lamp.y), act).toBeGreaterThan(20);
+    }
   });
 
-  it('looks round toward the owl, and points away from what it hid', () => {
-    for (const owl of [1, -1] as const) expect(Math.sign(poseOf('peeks', { ...at, owl }, 0, true).tip.x - at.root.x)).toBe(owl);
-    expect(poseOf('points', at, 0, true).tip.x).toBeLessThan(at.root.x);
+  it('says it with its two broad leaves: open under what it offers, closed over what it hugs', () => {
+    const fold = (act: SprigAct) => poseOf(act, at, 0, true).fold;
+    expect(Math.max(fold('offers'), fold('gives'))).toBeLessThanOrEqual(0);
+    expect([fold('hugs'), fold('flees'), fold('cowers')]).toEqual([1, 1, 1]);
     // Found, it hangs its head and its leaves.
-    const droops = poseOf('droops', at, 0, true);
-    expect(droops.tip.y).toBeGreaterThan(poseOf('peeks', at, 0, true).tip.y);
-    expect(droops.perk).toBeLessThan(0.2);
+    expect(poseOf('droops', at, 0, true).perk).toBeLessThan(0.2);
   });
 
   it('moves springily from one to the next and comes to rest there; in calm motion it never goes past', () => {
     for (const calm of [false, true]) {
       const limb = new Limb();
-      const up = poseOf('twig', at, 0, true);
+      const up = poseOf('waves', at, 0, true);
       for (let t = 16; t < 2000; t += 16) limb.tick(t, up, false, calm);
-      const to = poseOf('droops', at, 0, true);
+      const to = poseOf('rests', at, 0, true);
       let low = 0;
       for (let t = 2000; t < 5000; t += 16) low = Math.max(low, limb.tick(t, to, false, calm).tip.y);
       expect(limb.pose!.tip.x).toBeCloseTo(to.tip.x, 0);
@@ -49,11 +50,11 @@ describe('the sprig that is the tree’s own hand', () => {
 
   it('goes under the grass and is not left standing where it was when it comes up again somewhere else', () => {
     const limb = new Limb();
-    for (let t = 16; t < 1500; t += 16) limb.tick(t, poseOf('holds', at, 0, true), true, false);
+    for (let t = 16; t < 1500; t += 16) limb.tick(t, poseOf('offers', at, 0, true), true, false);
     for (let t = 1500; t < 2500; t += 16) limb.tick(t, poseOf('gone', at, 0, true), false, false);
     expect(limb.pose!.shown).toBe(0);
     const far = { ...at, root: { x: 2700, y: 1640 }, lamp: { x: 2600, y: 1450 } };
-    expect(limb.tick(2516, poseOf('holds', far, 0, true), true, false).root).toEqual(far.root);
+    expect(limb.tick(2516, poseOf('offers', far, 0, true), true, false).root).toEqual(far.root);
   });
 
   it('comes of the tree: its root runs from a painted one to its foot, spread evenly and never upside down', () => {
