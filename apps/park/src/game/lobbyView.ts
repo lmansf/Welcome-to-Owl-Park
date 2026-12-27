@@ -1206,6 +1206,11 @@ export class LobbyView {
     return this.lamp.hint(now);
   }
 
+  /** Its light is being hung over the gate, and a breath after: nothing else asks for the owl then. */
+  ending(): boolean {
+    return this.lamp.mood === 'hanging' || (this.lamp.mood === 'hung' && this.settled < 6);
+  }
+
   /** Whether the visitor's lamp stands open in the grass, to be found. */
   lampUp(now: number): boolean {
     return this.lamp.isUp(now);

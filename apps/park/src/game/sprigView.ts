@@ -297,12 +297,14 @@ export class RootView {
       }
       const p = at[i]!;
       const on = sinks ? grown : Math.max(0, Math.min(1, grown * (n + 1) - i));
-      // A long one comes up and goes under again as it runs, as roots do; at its two ends it is always up.
-      const up = n < 9 || i < 2 || i > n - 3 ? 1 : Math.max(0, Math.min(1, 0.55 + 0.95 * Math.cos(((i - 1) / 4.6) * Math.PI * 2)));
+      // Under the trodden path it goes, and up again in the grass; its last stretch thins out into the ground.
+      const under = light(p);
+      const trodden = ((under >> 16) & 255) > (under & 255) + 14;
+      const up = n >= 9 && trodden && i > 1 && i < n - 2 ? 0 : i === n - 1 ? 0.55 : 1;
       const rose = runs > 0 && 1 - (i + 0.5) / n < runs * 1.15;
       const size = this.humps[i]!.getData('size') as number;
       const name = `${rose ? 'rose' : 'root'}-${kind as 0 | 1 | 2}` as const;
-      wear(this.scene, this.humps[i]!, name, LOBBY3_SPRIG_FRAMES[name], lightStep(light(p), rose ? BLUSH.own : 0));
+      wear(this.scene, this.humps[i]!, name, LOBBY3_SPRIG_FRAMES[name], lightStep(under, rose ? BLUSH.own : 0));
       const thick = (1.05 + 0.35 * (1 - i / n)) * (0.35 + 0.65 * on) * (rose ? 1.08 : 1) * (0.55 + 0.45 * up);
       this.humps[i]!
         .setVisible(on * up > 0.02)

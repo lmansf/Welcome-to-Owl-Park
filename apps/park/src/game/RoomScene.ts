@@ -4652,6 +4652,7 @@ export class RoomScene extends Phaser.Scene {
     const way = side ? null : doorPromptAt(this.room.doors, pos, (d) => d.id === this.signKept || !this.doorTo(d) || this.realmClosed(this.doorTo(d)?.room));
     const wayOut: Action[] = way ? [{ id: `way:${way.id}`, label: way.prompt!, run: () => void this.walkTo(rectCenter(way.rect)) }] : [];
     this.actions = [...goIn, ...wayOut, ...this.actionsHere(spots), ...(this.hollow?.actions() ?? [])];
+    if (this.lobbyView?.ending()) this.actions = this.actions.filter((a) => a.label !== LOBBY_WORDS.board);
     // It has come upon where its light hides: that before anything else here (the leaves it hides in can be flopped into after).
     if (this.lobbyView?.canFind() && this.flier.air.s === GROUNDED) this.actions.unshift({ id: FOUND_YOU, label: this.lobbyView.canFind() === 'own' ? LOBBY_WORDS.found : LOBBY_WORDS.hang, run: () => void this.lobbyView?.find(Date.now()) });
     // Its lamp is up behind its back, and it stands still with nothing else to do: how an owl finds out (shyLamp.ts).
