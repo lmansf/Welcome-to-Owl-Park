@@ -29,7 +29,7 @@ export const BANKS: readonly Bank[] = [
   { x: 1960, y: 1385, w: 900, h: 220, colour: 'gold', alpha: 0.6, drift: 45, ms: 23000 },
   { x: 2850, y: 1385, w: 900, h: 220, colour: 'gold', alpha: 0.6, drift: -45, ms: 27000, flip: true },
 ];
-export const MIST = { blue: [142, 200, 214], gold: [255, 216, 146] } as const;
+export const MIST = { blue: [112, 198, 218], gold: [255, 216, 146] } as const;
 /** The picture of it, and the puffs it is made of. */
 const DRAWN = { w: 384, h: 128, puffs: 46 } as const;
 /** Over the ground and what is painted in it, under all that stands on it. */
