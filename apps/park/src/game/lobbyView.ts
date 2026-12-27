@@ -8,9 +8,9 @@
  *   owl lands in the ring, then their light runs down to it and lies on the grass in that owl's own shape.
  * - Every owl in the room drawn in the light of the ground it stands on.
  * - The views in the windows, each a little way behind its opening, so they slide as an owl walks past.
- * - The tree's own face (shyTree.ts): two eyes, and two sprays of leaves it hides them behind, playing
+ * - The tree's own face (shyTree.ts), in its bark: a smile over the gate, two eyes, and two sprays of leaves it hides them behind, playing
  *   peekaboo with the visitor's owl. Its light gives it away (strayLight.ts), and so does the pool, which
- *   shows it with its eyes open whatever it is doing up there.
+ *   shows it whole, looking out and smiling, whatever it is doing up there.
  * - The tree's breath, slow, out of its gate and up through the rising air, with leaves turning in it.
  * - An acorn out of the row the tree has set along the log for company, nudged toward an owl that comes by.
  * - The log, the leaves and the nest, cut out so an owl can walk behind them (or, the leaves, over them).
@@ -18,7 +18,7 @@
  * In calm motion the light only comes up, and the leaves and specks in the air are left out.
  */
 import Phaser from 'phaser';
-import { DEFAULT_SPECIES, LOBBY3_DARK, LOBBY3_ACORN, LOBBY3_EYES, LOBBY3_EYE_FRAME, LOBBY3_HANDS, LOBBY3_POOL, LOBBY3_GROUND, LOBBY3_H, LOBBY3_ID, LOBBY3_LAYERS, LOBBY3_PIECES, LOBBY3_VIEWS, LOBBY3_VIEW_MARGIN, LOBBY3_W, ROOM_H, ROOM_W, lobbyArt, lobbyPiece, rectCenter, type OwlLook, type Vec2, speciesOf } from '@owl-park/shared';
+import { DEFAULT_SPECIES, LOBBY3_DARK, LOBBY3_ACORN, LOBBY3_EYES, LOBBY3_EYE_FRAME, LOBBY3_HANDS, LOBBY3_SMILE, LOBBY3_POOL, LOBBY3_GROUND, LOBBY3_H, LOBBY3_ID, LOBBY3_LAYERS, LOBBY3_PIECES, LOBBY3_VIEWS, LOBBY3_VIEW_MARGIN, LOBBY3_W, ROOM_H, ROOM_W, lobbyArt, lobbyPiece, rectCenter, type OwlLook, type Vec2, speciesOf } from '@owl-park/shared';
 import { OWL_H, OWL_W, SPECIES_FLIGHT_LAYERS, WING_H, WING_W } from './art';
 import { FLAT_PIECE_DEPTH } from './ambience';
 import { FAR_RATE, GroundColours, NEAR_RATE, allLit, farSize, fernBack, fernHalf, layerCentre, lightOn, lightTint, litAt, welcomeAt } from './lobbyLight';
@@ -32,7 +32,7 @@ export const LOBBY3_BEYOND = '#050d1c';
 const FOOT_DARK = 0x050d1c;
 
 /** Depths: behind the ground (the room's tiles, -1), just over it, and over every owl (as a room's overlay). */
-const DEPTH = { far: -1.2, view: -1.1, dark: -0.95, eyes: -0.9, hands: -0.89, pool: -0.88, breath: -0.75, welcome: -0.7, stray: -0.65, motes: LOBBY3_H + 80, near: LOBBY3_H + 100 } as const;
+const DEPTH = { far: -1.2, view: -1.1, dark: -0.95, smile: -0.91, eyes: -0.9, hands: -0.89, pool: -0.88, breath: -0.75, welcome: -0.7, stray: -0.65, motes: LOBBY3_H + 80, near: LOBBY3_H + 100 } as const;
 /** The dark layer is drawn in this many strips, each fading down its own height, so the light's front runs smoothly over it. */
 const STRIPS = 12;
 /** The Canvas renderer draws a picture in one strength all over, so there the strips are thinner and each takes its middle's. */
@@ -50,8 +50,9 @@ const FOOT = { depth: 260, steps: 13 } as const;
 const HAND = { size: 236, speed: 13 } as const;
 /** The tree's breath: how long one is (ms), out for this share of it; the leaves that turn in it, how high they go and how wide. */
 const BREATH = { ms: 5600, out: 0.55, leaves: 9, high: 330, wide: 118 } as const;
-/** The puddle of light: how big it lies (room px). */
-const PUDDLE = { w: 250, h: 124 } as const;
+/** The leaves that lead the way in: how wide their light lies on the ground (room px), how many turn in it, how wide and high; and how long one lies where they have been (ms). */
+const LEAD = { w: 330, h: 164, leaves: 7, wide: 74, high: 120, liesMs: 7000, lies: 14 } as const;
+const LEAF_COLOURS = [0xffd873, 0xfac454, 0xf2a63e, 0xec9436] as const;
 /** How near the pool or the acorn an owl has to be (room px). */
 const NEAR_BY = { pool: 760, acorn: 430 } as const;
 
@@ -97,8 +98,12 @@ export class LobbyView {
   private readonly eyes: Phaser.GameObjects.Image[] = [];
   /** The tree's hands, and where each is just now, on its way to where the tree has it. */
   private readonly hands: Array<{ img: Phaser.GameObjects.Image; eye: Vec2; out: 1 | -1; at: Hand }> = [];
+  private smile: Phaser.GameObjects.Image | null = null;
+  private smileIn = 0;
+  /** What stands on the grass and could hide an owl behind it: seen through while the visitor's own is there. */
+  private readonly screens: Array<{ img: Phaser.GameObjects.Image; rect: { x: number; y: number; w: number; h: number }; foot: number }> = [];
   private readonly stray = new StrayLight();
-  private puddle: { glow: Phaser.GameObjects.Image; core: Phaser.GameObjects.Image; drops: Array<{ img: Phaser.GameObjects.Image; at: number }> } | null = null;
+  private puddle: { glow: Phaser.GameObjects.Image; turning: Phaser.GameObjects.Image[]; drops: Array<{ img: Phaser.GameObjects.Image; at: number }> } | null = null;
   private pool: Phaser.GameObjects.Image | null = null;
   private poolIn = 0;
   private acorn: { img: Phaser.GameObjects.Image; x: number; from: number; to: number; at: number } | null = null;
@@ -158,6 +163,13 @@ export class LobbyView {
       for (let i = 0; i < SHY_SHEET.cols * SHY_SHEET.rows; i++) if (!img.texture.has(`f${i}`)) img.texture.add(`f${i}`, 0, (i % SHY_SHEET.cols) * w, Math.floor(i / SHY_SHEET.cols) * h, w, h);
       this.eyes.push(img.setFrame('f0').setDisplaySize(LOBBY3_EYE_FRAME, LOBBY3_EYE_FRAME).setAlpha(0));
     }
+    if (has(LOBBY3_SMILE.key)) {
+      const { key, pos, w, h } = LOBBY3_SMILE;
+      const img = add(pos.x, pos.y, key, DEPTH.smile).setAlpha(0);
+      const half = img.texture.get('__BASE').height / 2;
+      for (const i of [0, 1]) if (!img.texture.has(`f${i}`)) img.texture.add(`f${i}`, 0, 0, i * half, img.texture.get('__BASE').width, half);
+      this.smile = img.setFrame('f0').setDisplaySize(w, h);
+    }
     LOBBY3_HANDS.forEach((key, i) => {
       if (!has(key)) return;
       const eye = LOBBY3_EYES[i]!.pos;
@@ -189,6 +201,7 @@ export class LobbyView {
         .setDisplaySize(p.rect.w, p.rect.h)
         .setName(p.id);
       if (p.id === 'leaves') this.leaves = img;
+      if (p.lay !== 'flat') this.screens.push({ img, rect: p.rect, foot: p.rect.y + p.cutOut.foot });
     }
     // Past the painting's foot (the camera shows a little of it over the buttons) there is only the dark, not the far forest.
     const foot = scene.add.graphics().setDepth(DEPTH.dark + 0.01).fillStyle(FOOT_DARK, 1).fillRect(-2000, LOBBY3_H, LOBBY3_W + 4000, 2000);
@@ -312,6 +325,12 @@ export class LobbyView {
     const step = this.seenAt ? Math.min(0.1, (now - this.seenAt) / 1000) : 1;
     this.seenAt = now;
     const face = this.tree.face(now, { pos: owl.pos, facing: owl.facing(), vy, lookingBack: owl.lookingBack, faceShown: this.faceShown() }, lit >= 1);
+    this.smileIn += ((face.smile === 'none' ? 0 : 1) - this.smileIn) * Math.min(1, step * 6);
+    this.smile?.setFrame(face.smile === 'laughing' ? 'f1' : 'f0').setAlpha(lit * this.smileIn);
+    for (const { img, rect, foot } of this.screens) {
+      const behind = owl.pos.y < foot && owl.pos.y > rect.y + 40 && owl.pos.x > rect.x - 20 && owl.pos.x < rect.x + rect.w + 20;
+      img.setAlpha(img.alpha + ((behind ? 0.45 : 1) - img.alpha) * Math.min(1, step * 8));
+    }
     for (const img of this.eyes) img.setFrame(`f${face.eyes}`).setAlpha(lit);
     const k = calm ? Math.min(1, step * 5) : Math.min(1, step * HAND.speed);
     this.hands.forEach(({ img, eye, out, at }, i) => {
@@ -341,7 +360,7 @@ export class LobbyView {
     return this.tree.caughtFor(now);
   }
 
-  /** What the pool shows: the gate and the face over it, upside down, plainer as the owl comes near. Its eyes are open. */
+  /** What the pool shows: the tree's whole face, plainer as the owl comes near. It never hides down there. */
   private showPool(now: number, owl: Vec2, lit: number, step: number): void {
     if (!this.pool) return;
     const near = Math.hypot(owl.x - LOBBY3_POOL.pos.x, owl.y - LOBBY3_POOL.pos.y) < NEAR_BY.pool;
@@ -418,28 +437,45 @@ export class LobbyView {
     });
   }
 
-  /** The puddle of light that gives the tree away, and the drops it leaves where it has been. */
+  /** The tree's light come out to look (strayLight.ts): a few gold leaves turning in a glow, which leave a trail of leaves lying back to the gate. */
   private layPuddle(): NonNullable<LobbyView['puddle']> {
-    const key = puddleTexture(this.scene);
-    const add = (blend: Phaser.BlendModes) => this.scene.add.image(0, 0, key).setBlendMode(blend).setDepth(DEPTH.stray).setVisible(false);
-    return { glow: add(Phaser.BlendModes.ADD).setDisplaySize(PUDDLE.w * 1.9, PUDDLE.h * 1.9), core: add(Phaser.BlendModes.NORMAL), drops: Array.from({ length: 6 }, () => ({ img: add(Phaser.BlendModes.ADD).setDisplaySize(PUDDLE.w * 0.55, PUDDLE.h * 0.55), at: Number.NEGATIVE_INFINITY })) };
+    const glow = this.scene.add.image(0, 0, puddleTexture(this.scene)).setBlendMode(Phaser.BlendModes.ADD).setDepth(DEPTH.stray).setDisplaySize(LEAD.w, LEAD.h).setVisible(false);
+    const leaf = (i: number) => {
+      const c = LEAF_COLOURS[i % LEAF_COLOURS.length]!;
+      const img = this.scene.add.image(0, 0, this.coloured(symbolTexture(this.scene, 'leaf'), c)).setVisible(false);
+      return this.canvas ? img : img.setTint(c);
+    };
+    return {
+      glow,
+      turning: Array.from({ length: LEAD.leaves }, (_, i) => leaf(i).setScale(0.8 + 0.14 * (i % 3))),
+      drops: Array.from({ length: LEAD.lies }, (_, i) => ({ img: leaf(i).setDepth(DEPTH.stray).setScale(0.62), at: Number.NEGATIVE_INFINITY })),
+    };
   }
 
   private showPuddle(now: number, mood: StrayMood, owl: Vec2): void {
     if (!this.puddle) return;
     const p = this.stray.tick(now, mood, owl);
-    const { glow, core, drops } = this.puddle;
-    const wide = 1 + (p.flat - 1) * 0.6;
-    glow.setVisible(p.shown).setPosition(p.x, p.y).setAlpha(0.55 * (1 - p.z / 160));
-    core.setVisible(p.shown).setPosition(p.x, p.y - p.z).setDisplaySize(PUDDLE.w * wide, (PUDDLE.h * 1.15) / wide / wide).setAlpha(0.95);
+    const { glow, turning, drops } = this.puddle;
+    glow.setVisible(p.shown).setPosition(p.x, p.y).setAlpha(0.62 * (1 - p.z / 160));
+    turning.forEach((img, i) => {
+      // Round and round over the light, each at its own height, drawn in as they leap and out as they land.
+      const k = i / LEAD.leaves;
+      const turn = now / 340 + i * 2.4;
+      const wide = LEAD.wide * (0.55 + 0.45 * Math.sin(i * 1.7) ** 2) * p.flat;
+      img.setVisible(p.shown)
+        .setPosition(p.x + Math.cos(turn) * wide, p.y - 14 - p.z - k * LEAD.high / Math.max(0.8, p.flat) + Math.sin(turn) * wide * 0.36)
+        .setAngle((turn * 57.3 * 0.8 + i * 50) % 360)
+        .setDepth(p.y + Math.sin(turn) * 30);
+    });
     if (p.landed) {
       const d = drops.reduce((a, b) => (b.at < a.at ? b : a));
       d.at = now;
-      d.img.setPosition(p.x, p.y);
+      // Its tip toward the gate, near enough.
+      d.img.setPosition(p.x + 26 * Math.sin(now), p.y + 10 * Math.cos(now * 1.3)).setAngle((Math.atan2(620 - p.y, 2400 - p.x) * 180) / Math.PI + 24 * Math.sin(now * 0.7));
     }
     for (const d of drops) {
-      const k = 1 - (now - d.at) / 2600;
-      d.img.setVisible(k > 0).setAlpha(Math.max(0, k) * 0.5);
+      const k = 1 - (now - d.at) / LEAD.liesMs;
+      d.img.setVisible(k > 0).setAlpha(Math.min(1, Math.max(0, k) * 3));
     }
   }
 

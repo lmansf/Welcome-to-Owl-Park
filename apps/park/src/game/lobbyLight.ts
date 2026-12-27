@@ -10,8 +10,8 @@
 
 /** When the light comes on, counted from the owl's landing (ms), and how it runs (room px). */
 export const LIGHT = {
-  /** How long after landing it starts, and how long it takes from the tunnel to past the ring. */
-  waitMs: 250,
+  /** How long after landing it starts (the camera draws back from the owl as it runs: LOBBY_LANDING, townView.ts), and how long it takes from the tunnel to past the ring. */
+  waitMs: 1200,
   runMs: 2600,
   /** Where its front starts, how far it runs, and how soft the front is. */
   from: 250,

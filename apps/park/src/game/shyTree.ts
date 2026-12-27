@@ -30,15 +30,15 @@ export interface Hand {
 /** The left hand; the right mirrors it. */
 export const HANDS = {
   /** Beside its face, two sprays of leaves like any others. */
-  rest: { x: 108, y: 72, turn: 44 },
+  rest: { x: 166, y: 70, turn: 44 },
   /** Over its eyes. */
   hide: { x: 4, y: -4, turn: -6 },
   /** Down a little, to peep over. */
-  peep: { x: 34, y: 84, turn: 14 },
+  peep: { x: 70, y: 74, turn: 20 },
   /** Thrown up: found! */
-  up: { x: 128, y: -58, turn: 38 },
+  up: { x: 150, y: -50, turn: 38 },
   /** On its cheeks, laughing. */
-  cheeks: { x: 104, y: 74, turn: 32 },
+  cheeks: { x: 150, y: 70, turn: 34 },
 } as const satisfies Record<string, Hand>;
 
 export const SHY = {
@@ -88,8 +88,12 @@ export interface Watched {
   faceShown: boolean;
 }
 
-/** What the tree looks like now: the frame both eyes show, and where its left and right hands are. */
+/** Its smile: none (plain bark, until someone has come), smiling, or laughing. It smiles even behind its leaves, so nobody can take it for anything but a game. */
+export type Smile = 'none' | 'smiling' | 'laughing';
+
+/** What the tree looks like now: its smile, the frame both eyes show, and where its left and right hands are. */
 export interface Face {
+  smile: Smile;
   eyes: number;
   hands: readonly [Hand, Hand];
 }
@@ -168,6 +172,7 @@ export class ShyTree {
 
   private drawn(now: number, t: number, owl: Watched): Face {
     const look = FRAME.look + gazeAt(this.x, owl.pos.x);
+    const smile: Smile = 'smiling';
     const both = (h: Hand, wag = 0): Face['hands'] => [
       { ...h, turn: h.turn + wag, y: h.y + Math.abs(wag) * 0.6 },
       { ...h, turn: h.turn - wag, y: h.y + Math.abs(wag) * 0.6 },
@@ -176,27 +181,27 @@ export class ShyTree {
     switch (this.mood) {
       case 'asleep':
       case 'waking':
-        return { eyes: FRAME.none, hands: both(HANDS.rest) };
+        return { smile: 'none', eyes: FRAME.none, hands: both(HANDS.rest) };
       case 'shy': {
         const out = now - this.hiddenTill;
-        if (out < 0) return { eyes: FRAME.smile, hands: both(HANDS.hide) };
-        if (out < SHY.daresMs) return { eyes: FRAME.half, hands: both(HANDS.peep) };
-        return { eyes: blink(out) ? FRAME.smile : look, hands: both(HANDS.peep, 2 * Math.sin(now / 260)) };
+        if (out < 0) return { smile, eyes: FRAME.smile, hands: both(HANDS.hide) };
+        if (out < SHY.daresMs) return { smile, eyes: FRAME.half, hands: both(HANDS.peep) };
+        return { smile, eyes: blink(out) ? FRAME.smile : look, hands: both(HANDS.peep, 2 * Math.sin(now / 260)) };
       }
       case 'caught': {
-        if (t < SHY.foundMs) return { eyes: FRAME.found, hands: both(HANDS.up) };
-        if (t < SHY.foundMs + SHY.hideAgainMs) return { eyes: FRAME.smile, hands: both(HANDS.hide, 5 * Math.sin(now / 55)) };
-        return { eyes: FRAME.smile, hands: both(HANDS.cheeks, 7 * Math.sin(now / 75)) };
+        if (t < SHY.foundMs) return { smile, eyes: FRAME.found, hands: both(HANDS.up) };
+        if (t < SHY.foundMs + SHY.hideAgainMs) return { smile, eyes: FRAME.smile, hands: both(HANDS.hide, 5 * Math.sin(now / 55)) };
+        return { smile: 'laughing', eyes: FRAME.smile, hands: both(HANDS.cheeks, 7 * Math.sin(now / 75)) };
       }
       case 'friend': {
-        if (!owl.faceShown) return { eyes: FRAME.smile, hands: both(HANDS.rest) };
+        if (!owl.faceShown) return { smile, eyes: FRAME.smile, hands: both(HANDS.rest) };
         // An owl it knows is waved to as it lands; after that it looks fondly after it, and every so often laughs.
         if (this.knows && t < SHY.waveMs) {
           const [left] = both(HANDS.rest);
-          return { eyes: t < 900 ? look : FRAME.smile, hands: [left, { ...HANDS.up, turn: 20 + 24 * Math.sin(now / 130) }] };
+          return { smile, eyes: t < 900 ? look : FRAME.smile, hands: [left, { ...HANDS.up, turn: 20 + 24 * Math.sin(now / 130) }] };
         }
         const laughs = t % SHY.smileEveryMs > SHY.smileEveryMs - SHY.smileMs;
-        return { eyes: laughs || blink(t) ? FRAME.smile : look, hands: laughs ? both(HANDS.cheeks, 6 * Math.sin(now / 80)) : both(HANDS.rest, 2 * Math.sin(now / 700)) };
+        return { smile: laughs ? 'laughing' : 'smiling', eyes: laughs || blink(t) ? FRAME.smile : look, hands: laughs ? both(HANDS.cheeks, 6 * Math.sin(now / 80)) : both(HANDS.rest, 2 * Math.sin(now / 700)) };
       }
     }
   }

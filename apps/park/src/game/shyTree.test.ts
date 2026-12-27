@@ -18,11 +18,11 @@ function shy(until: number, knows = false) {
 describe('the shy tree', () => {
   it('shows nothing of its eyes until the light has come, then hides them, then peeps over its leaves', () => {
     const tree = new ShyTree(GATE, false);
-    expect(tree.face(0, owl(), false)).toEqual({ eyes: 0, hands: [HANDS.rest, HANDS.rest] });
+    expect(tree.face(0, owl(), false)).toEqual({ smile: 'none', eyes: 0, hands: [HANDS.rest, HANDS.rest] });
     expect(tree.mood).toBe('asleep');
     expect(tree.face(100, owl(), true).eyes).toBe(0);
     const hid = tree.face(100 + SHY.noticesMs, owl(), true);
-    expect(hid).toEqual({ eyes: SMILE, hands: [HANDS.hide, HANDS.hide] });
+    expect(hid).toEqual({ smile: 'smiling', eyes: SMILE, hands: [HANDS.hide, HANDS.hide] });
     const out = tree.face(100 + FIRST + SHY.daresMs, owl(), true);
     expect(out.eyes).toBeGreaterThanOrEqual(OPEN);
     expect(Math.min(out.hands[0].y, out.hands[1].y)).toBeGreaterThan(HANDS.hide.y + 40);
@@ -62,13 +62,14 @@ describe('the shy tree', () => {
     expect(tree.peeking(t, 2400)).toBe(true);
     // Not by the pool or the leaves, where its face is off the screen and there is something else to do.
     expect([890, 3770].map((x) => tree.peeking(t, x))).toEqual([false, false]);
-    expect(tree.face(t, owl({ lookingBack: true }), true)).toEqual({ eyes: 8, hands: [HANDS.up, HANDS.up] });
+    expect(tree.face(t, owl({ lookingBack: true }), true)).toEqual({ smile: 'smiling', eyes: 8, hands: [HANDS.up, HANDS.up] });
     tree.face(t + 50, owl({ lookingBack: true }), true);
     expect(caught).toHaveBeenCalledTimes(1);
     expect(tree.caughtFor(t + 50)).toBe(50);
     // Long enough to be seen: over two seconds of it laughing.
     expect(CAUGHT_MS).toBeGreaterThan(3000);
-    expect(tree.face(t + SHY.foundMs + SHY.hideAgainMs + 10, owl(), true).eyes).toBe(SMILE);
+    const laugh = tree.face(t + SHY.foundMs + SHY.hideAgainMs + 10, owl(), true);
+    expect([laugh.eyes, laugh.smile]).toEqual([SMILE, 'laughing']);
     tree.face(t + CAUGHT_MS, owl(), true);
     expect(tree.mood).toBe('friend');
     // It hides from it no more, whichever way it faces.

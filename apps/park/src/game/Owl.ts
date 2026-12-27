@@ -454,6 +454,10 @@ export class Owl extends Phaser.GameObjects.Container implements FxHost, EmoteHo
     if (this.faceImg.texture.key !== want) this.faceImg.setTexture(want).setDisplaySize(OWL_W, OWL_H);
   }
 
+  /** Which foot reaches out on this hop, and when it was last drawn in one. */
+  private lead: 0 | 1 = 0;
+  private hoppedAt = 0;
+
   /**
    * A painted owl's feet, stepping with its walk (paintedMoves.ts): it wears its body without feet, its
    * face is cut above them, and each foot is moved by itself. False while it has none to step with: its
@@ -493,9 +497,12 @@ export class Owl extends Phaser.GameObjects.Container implements FxHost, EmoteHo
       r.setCrop(split, 0, w - split, h);
       this.feet.box.setVisible(true);
     }
+    // A new hop, the other foot first.
+    if (dangle !== null && now - this.hoppedAt > 120) this.lead = this.lead === 0 ? 1 : 0;
+    if (dangle !== null) this.hoppedAt = now;
     this.feet.imgs.forEach((img, i) => {
-      // On a hop both hang under it together, a little behind; walking, the foot it leans away from is the one that lifts.
-      const d = dangle !== null ? { x: -3 * dangle * this.drawnFacing * this.across * (i === 0 ? 1 : 0.4), y: 7 * dangle } : footAt(phase, (this.dir === this.drawnFacing ? i : 1 - i) as 0 | 1, this.drawnFacing * this.across, rise, this.waddleIn);
+      // On a hop one foot reaches out and the other pushes off, turn about; walking, the foot it leans away from is the one that lifts.
+      const d = dangle !== null ? { x: (i === this.lead ? 8 : -6) * dangle * this.drawnFacing * this.across, y: (i === this.lead ? 2 : 9) * dangle } : footAt(phase, (this.dir === this.drawnFacing ? i : 1 - i) as 0 | 1, this.drawnFacing * this.across, rise, this.waddleIn);
       img.setPosition(d.x - FEET.x, d.y - FEET.y);
     });
     return true;

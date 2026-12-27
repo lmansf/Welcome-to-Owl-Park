@@ -21,7 +21,7 @@ export const NO_NESTS_WORDS = {
 } as const;
 
 /** What an owl can do at the new lobby's notice board, at the map carved in its trunk, and when the tree is peeking at it. */
-export const LOBBY_WORDS = { board: 'Read the notice board', map: 'Open the park map', behind: 'Someone’s peeking!' } as const;
+export const LOBBY_WORDS = { board: 'Read the notice board', map: 'Open the park map', behind: 'Turn your head: peekaboo!' } as const;
 
 /** The action that turns the owl's head to catch the tree at it (RoomScene). */
 export const LOOK_BEHIND = 'look-behind';
