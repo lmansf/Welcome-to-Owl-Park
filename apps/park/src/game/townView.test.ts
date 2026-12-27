@@ -249,6 +249,10 @@ describe('the new lobby’s view', () => {
       const bells = [LOBBY3_OWN_LAMP, ...LOBBY3_LAMPS.slice(0, 7)].map((p) => ({ x: p.x, top: p.y + 44 * p.size, half: 50 * p.size }));
       const at = LOBBY3_ROOM.spawns.default!;
       for (const side of [-1, 1]) bells.push({ x: at.x + side * (LAMP.far - 60), top: at.y - 240, half: 80 });
+      // The visitor's own hangs below the feather counter, which lies on the screen's top 45 px, whether its owl has just landed or stands at the gate (the room's top edge is as high as the view goes).
+      const own = LOBBY3_OWN_LAMP.y + 16 * LOBBY3_OWN_LAMP.size;
+      expect((own - v.top) * v.zoom, `${w}x${h}`).toBeGreaterThan(48);
+      expect(own * v.zoom, `${w}x${h}`).toBeGreaterThan(48);
       for (const l of bells) {
         // Whole, clear of the sides of the screen.
         expect(l.x - l.half, `${w}x${h}`).toBeGreaterThan(v.left);

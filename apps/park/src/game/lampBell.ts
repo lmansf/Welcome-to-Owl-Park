@@ -1,18 +1,22 @@
 import Phaser from 'phaser';
-import { DEFAULT_SPECIES, LOBBY3_LAMP_FRAMES, LOBBY3_LAMP_SHEET, type LampFrameName, type SpeciesId } from '@owl-park/shared';
-import { OWL_LAYERS, SPECIES_LAYERS } from './art';
+import { LOBBY3_LAMP_FRAMES, LOBBY3_LAMP_SHEET, type LampFrameName, type SpeciesId } from '@owl-park/shared';
 import { hexOf, onCanvas, tintedTexture } from './canvasTint';
 
 /**
  * One lamp flower of the new lobby (lobbyLamps.ts): a bud, or a bell of petals in its owl's colour, lit from
- * inside, with that owl's soft shadow on a perch in it. Hung by its stem, so it sways about it. Its picture is
- * pale and takes its colour as an owl's layers do (canvasTint.ts); its stem and leaves keep their own.
+ * inside, with that owl's kind printed on its petals in light. Shut, it has a feather tied to its stem and now
+ * and then the print glimmers through, as if it dreamt of its owl. Hung by its stem, so it sways about it. Its
+ * petals are pale and take their colour as an owl's layers do (canvasTint.ts); its stem and leaves keep their own.
  */
 const SHEET = LOBBY3_LAMP_SHEET;
-/** Down from where it hangs, in room px at size 1: the shadow's middle, the light's, the bell's. */
-const DOWN = { shadow: 100, light: 122, bell: 104 } as const;
+/** Down from where it hangs, in room px at size 1: the print's middle, the light's, the bell's; and where a feather is tied. */
+const DOWN = { mark: 100, dream: 92, light: 152, bell: 104, tie: 17 } as const;
 /** A bell hangs from here in the box it was painted in (its px). */
 const HOOK = { x: 160, y: 16 } as const;
+/** The print on a shut bud, against the one on an open lamp. */
+const DREAM = { size: 0.56, alpha: 0.8 } as const;
+/** The middle of the box a print was painted in. */
+const MARK_AT = { x: 60, y: 72 } as const;
 const WARM = 0xfff4d8;
 /** How far its colour falls round it, and its light within it (room px at size 1). */
 const GLOWS = { halo: 380, core: 142 } as const;
@@ -50,50 +54,19 @@ function petalsTexture(scene: Phaser.Scene, name: 'ajar' | 'open'): string {
   return key;
 }
 
-/** An owl's own kind's shadow, warm and soft, on a little perch; null until that kind's layers have loaded. */
-function shadowTexture(scene: Phaser.Scene, species: SpeciesId): string | null {
-  const key = `lobby-lamp-shadow-${species}`;
-  if (scene.textures.exists(key)) return key;
-  const own = species === DEFAULT_SPECIES ? OWL_LAYERS : (SPECIES_LAYERS[species] ?? OWL_LAYERS);
-  const layers = own.filter((k) => /-(body|belly|accent)$/.test(k) && scene.textures.exists(k));
-  if (layers.length === 0) return null;
-  const make = (w: number, h: number) => {
-    const c = document.createElement('canvas');
-    c.width = w;
-    c.height = h;
-    return { c, g: c.getContext('2d')! };
-  };
-  // Drawn small first and brought up again: its edge goes soft (a canvas's own blur is not in every browser).
-  const { c: small, g: s } = make(42, 50);
-  s.imageSmoothingQuality = 'high';
-  for (const k of layers) s.drawImage(scene.textures.get(k).getSourceImage() as CanvasImageSource, 1, 1, 40, 48);
-  s.globalCompositeOperation = 'source-in';
-  s.fillStyle = '#6b3f58';
-  s.fillRect(0, 0, 42, 50);
-  const tex = scene.textures.createCanvas(key, 120, 150);
-  if (!tex) return null;
-  const g = tex.context;
-  g.imageSmoothingQuality = 'high';
-  g.globalAlpha = 0.6;
-  g.drawImage(small, 10, 12, 100, 120);
-  g.strokeStyle = '#6b3f58';
-  g.lineWidth = 4;
-  g.lineCap = 'round';
-  g.beginPath();
-  g.moveTo(14, 135);
-  g.quadraticCurveTo(60, 129, 106, 135);
-  g.stroke();
-  tex.refresh();
-  return key;
+/** Petals with a light in them are paler than the light they throw. */
+function paler(colour: number): number {
+  const up = (shift: number) => Math.round(((colour >> shift) & 255) * 0.74 + 255 * 0.26) << shift;
+  return up(16) | up(8) | up(0);
 }
 
 export interface BellLook {
   /** 0 a bud, to 1 wide open. */
   open: number;
-  /** Its colour (glowOf) and whose shadow is in it; none, a bud or a bell with nobody yet. */
+  /** Its colour (glowOf) and which kind of owl is printed on it; none, a bud or a bell with nobody yet. */
   colour: number;
   species: SpeciesId | null;
-  /** How bright, 0 to 1 (a little over for a gasp); how far round it sways (degrees); how high its shadow hops (room px). */
+  /** How bright, 0 to 1 (a little over for a gasp); how far round it sways (degrees); how high its print hops (room px). */
   light: number;
   turn: number;
   hop: number;
@@ -103,6 +76,20 @@ export interface BellLook {
   ember?: number;
   /** What is under this (room px) is out of sight in the grass; none, nothing is. */
   ground?: number;
+  /** Down in the grass, with its light coming up between the blades. */
+  low?: boolean;
+}
+
+/** How big its owl is printed: it sits on the front petal, with some of the petal showing all round. */
+const PRINT = 0.78;
+
+/** How a lamp on the tree is told from the next: which side of the gate and how far off it hangs, its feather's colour and the kind it dreams of. */
+export interface BellMake {
+  /** Its lit side to the right: it hangs to the left of the gate. */
+  flip?: boolean;
+  far?: boolean;
+  feather?: 0 | 1 | 2 | 3 | 4 | 5;
+  dreams?: SpeciesId;
 }
 
 export class LampBell {
@@ -111,10 +98,11 @@ export class LampBell {
   private readonly halo: Phaser.GameObjects.Image;
   private readonly petals: Phaser.GameObjects.Image;
   private readonly core: Phaser.GameObjects.Image;
-  private readonly shadow: Phaser.GameObjects.Image;
+  private readonly mark: Phaser.GameObjects.Image;
+  private readonly feather: Phaser.GameObjects.Image | null = null;
   private readonly caps: Record<'ajar' | 'open', Phaser.GameObjects.Image>;
   private shown = '';
-  private shadowOf = '';
+  private low = false;
   private haloOf = WARM;
 
   constructor(
@@ -123,6 +111,7 @@ export class LampBell {
     y: number,
     size: number,
     depth: number,
+    private readonly make: BellMake = {},
   ) {
     // Its colour is laid over what is round it, not added to it: added, on grass or by the gate, every colour comes out white.
     const glow = (w: number, tint: number, down: number, blend: Phaser.BlendModes) => {
@@ -131,12 +120,17 @@ export class LampBell {
       return img.setDisplaySize(w, w);
     };
     this.halo = glow(GLOWS.halo, WARM, DOWN.bell + 8, Phaser.BlendModes.NORMAL);
-    this.bud = lampImage(scene, 'bud', HOOK);
+    this.bud = lampImage(scene, make.far ? 'bud-far' : 'bud', HOOK);
+    if (make.flip) this.bud.setFlipX(true).setOrigin(1 - this.bud.originX, this.bud.originY);
     this.petals = scene.add.image(0, 0, petalsTexture(scene, 'open'));
     this.core = glow(GLOWS.core, WARM, DOWN.light, Phaser.BlendModes.ADD);
-    this.shadow = scene.add.image(0, DOWN.shadow, SHEET.key).setVisible(false);
+    this.mark = lampImage(scene, 'mark-great-horned', MARK_AT).setVisible(false);
+    if (make.feather !== undefined) {
+      this.feather = lampImage(scene, `feather-${make.feather}`, { x: 14, y: 12 }).setPosition(0, DOWN.tie);
+      if (make.flip) this.feather.setFlipX(true).setOrigin(1 - this.feather.originX, this.feather.originY);
+    }
     this.caps = { ajar: lampImage(scene, 'cap-ajar', HOOK), open: lampImage(scene, 'cap', HOOK) };
-    this.box = scene.add.container(x, y, [this.halo, this.bud, this.petals, this.core, this.shadow, this.caps.ajar, this.caps.open]).setScale(size).setDepth(depth);
+    this.box = scene.add.container(x, y, [this.halo, this.bud, this.petals, this.core, this.mark, this.caps.ajar, this.caps.open, ...(this.feather ? [this.feather] : [])]).setScale(size).setDepth(depth);
   }
 
   private colouredGlow(tint: number): string {
@@ -152,21 +146,36 @@ export class LampBell {
     this.caps.ajar.setVisible(as === 'ajar');
     this.caps.open.setVisible(as === 'open');
     if (as !== 'bud') this.dress(as, look.colour);
+    if (this.low !== !!look.low) this.lie(!!look.low);
     this.halo.setVisible(lit > 0.01).setAlpha(Math.min(1, 0.72 * lit)).setY(DOWN.bell + 8);
-    this.core.setVisible(lit > 0.01).setAlpha(Math.min(1, 0.42 * lit)).setY(DOWN.light);
-    const shows = as === 'open' && look.species !== null && lit > 0.3;
-    if (shows && this.shadowOf !== look.species) {
-      const key = shadowTexture(this.scene, look.species!);
-      if (key) {
-        this.shadow.setTexture(key).setScale(0.49);
-        this.shadowOf = look.species!;
-      }
-    }
-    this.shadow.setVisible(shows && this.shadowOf === look.species).setY(DOWN.shadow - look.hop);
+    this.core.setVisible(lit > 0.01).setAlpha(Math.min(1, 0.3 * lit)).setY(DOWN.light);
+    // Its feather is its owl's own to take back: tied while the owl is away, and stirring a little.
+    this.feather?.setVisible(as === 'bud').setAngle(-look.turn * 1.6);
+    const kind = as === 'bud' ? (this.make.dreams ?? null) : as === 'open' ? look.species : null;
+    const seen = as === 'bud' ? DREAM.alpha * Math.max(0, (look.ember ?? 0) - 0.3) / 0.42 : lit > 0.3 ? 1 : 0;
+    this.mark.setVisible(kind !== null && seen > 0.02);
+    if (kind && this.mark.visible) this.print(kind).setAlpha(Math.min(1, seen)).setY((as === 'bud' ? DOWN.dream : DOWN.mark) - look.hop).setScale((as === 'bud' ? DREAM.size : PRINT) / SHEET.scale);
     if (as === 'bud' && look.ember) this.waits(look.ember);
     if (look.ground !== undefined) this.sink(look.ground);
-    if (look.ground !== undefined && as === 'bud') this.showsThrough(look.light, look.colour);
+    if (look.low) this.showsThrough(look.light, look.colour, look.ground === undefined ? 58 : Math.min(58, (look.ground - this.box.y) / this.box.scaleY - 26));
     return this;
+  }
+
+  /** Which kind is printed on it. */
+  private print(kind: SpeciesId): Phaser.GameObjects.Image {
+    const f = LOBBY3_LAMP_FRAMES[`mark-${kind}`];
+    if (this.mark.frame.name === `mark-${kind}`) return this.mark;
+    const fresh = lampImage(this.scene, `mark-${kind}`, MARK_AT);
+    this.mark.setFrame(fresh.frame.name).setOrigin((MARK_AT.x - f.left) / f.w, (MARK_AT.y - f.top) / f.h);
+    fresh.destroy();
+    return this.mark;
+  }
+
+  /** Its light lies flat along the ground while it is down in the grass, and is round again once it is up. */
+  private lie(low: boolean): void {
+    this.low = low;
+    this.halo.setDisplaySize(low ? 330 : GLOWS.halo, low ? 120 : GLOWS.halo);
+    this.core.setDisplaySize(low ? 150 : GLOWS.core, low ? 60 : GLOWS.core);
   }
 
   private dress(as: 'ajar' | 'open', colour: number): void {
@@ -177,10 +186,11 @@ export class LampBell {
     const f = LOBBY3_LAMP_FRAMES[as];
     const white = petalsTexture(this.scene, as);
     if (onCanvas(this.scene)) {
-      this.petals.setTexture(tintedTexture(this.scene, white, hexOf(colour)));
-      this.halo.setTexture(this.colouredGlow(colour)).setDisplaySize(GLOWS.halo, GLOWS.halo);
+      this.petals.setTexture(tintedTexture(this.scene, white, hexOf(paler(colour))));
+      this.halo.setTexture(this.colouredGlow(colour));
+      this.lie(this.low);
     } else {
-      this.petals.setTexture(white).setTint(colour);
+      this.petals.setTexture(white).setTint(paler(colour));
       this.halo.setTint(colour);
     }
     this.petals.setOrigin((HOOK.x - f.left) / f.w, (HOOK.y - f.top) / f.h).setScale(1 / SHEET.scale);
@@ -189,26 +199,28 @@ export class LampBell {
   /** A bud on the tree, its light still to come: a little of it at the tip. */
   private waits(k: number): void {
     this.halo.setVisible(false);
-    this.core.setVisible(true).setAlpha(0.5 * k).setY(DOWN.bell + 22);
+    this.core.setVisible(true).setAlpha(0.42 * k).setY(DOWN.bell + 22);
   }
 
   /** Shut and down in the grass, its light still gives it away: round its head, which is all there is to see. */
-  private showsThrough(light: number, colour: number): void {
+  private showsThrough(light: number, colour: number, down: number): void {
     // In its owl's own colour, down there too.
     if (this.haloOf !== colour) {
       this.haloOf = colour;
-      if (onCanvas(this.scene)) this.halo.setTexture(this.colouredGlow(colour)).setDisplaySize(GLOWS.halo, GLOWS.halo);
+      if (onCanvas(this.scene)) this.halo.setTexture(this.colouredGlow(colour));
       else this.halo.setTint(colour);
+      this.lie(true);
     }
-    this.halo.setVisible(light > 0.01).setAlpha(Math.min(0.5, 1.3 * light)).setY(66);
-    this.core.setVisible(light > 0.01).setAlpha(Math.min(0.42, 1.1 * light)).setY(72);
+    this.halo.setVisible(light > 0.01).setAlpha(Math.min(0.62, 1.6 * light)).setY(down);
+    this.core.setVisible(light > 0.01).setAlpha(Math.min(0.4, light)).setY(down);
   }
 
   /** Leaves out what of it is under the ground (its sway is small enough here to take it as upright). */
   private sink(ground: number): void {
     const left = (ground - this.box.y) / Math.abs(this.box.scaleY);
-    for (const img of [this.bud, this.petals, this.shadow, this.caps.ajar, this.caps.open]) cropAt(img, left);
+    for (const img of [this.bud, this.petals, this.mark, this.caps.ajar, this.caps.open]) cropAt(img, left);
     const over = Math.max(0, Math.min(1, (left - 40) / 80));
+    if (this.low) return;
     this.halo.setAlpha(this.halo.alpha * (0.35 + 0.65 * over));
     this.core.setAlpha(this.core.alpha * over);
   }

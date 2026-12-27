@@ -317,13 +317,16 @@ export class ShyLamp {
   }
 }
 
-/** The line of lights from the tree to a lamp at `x`, `y`: the place `k` of the way along (0 at the tree). */
+/** Where the line of lights comes out of the tree's foot, either side of the gate (how far from its middle, and how far down). */
+const ROOT_FOOT = { out: 318, y: 1236 } as const;
+/** The line of lights from the tree to a lamp at `x`, `y`: the place `k` of the way along (0 at the tree). It keeps to the grass along the path's edge, on the lamp's side. */
 export function lineAt(k: number, x: number, y: number): Vec2 {
-  const from = { x: 2400, y: 1130 };
-  const bend = { x: from.x + (x - from.x) * 0.12, y: from.y + (y - from.y) * 0.72 };
+  const side = x < 2400 ? -1 : 1;
+  const from = { x: 2400 + side * ROOT_FOOT.out, y: ROOT_FOOT.y };
+  const bend = { x: Math.max(2400 - 420, Math.min(2400 + 420, from.x + (x - from.x) * 0.2)) + side * 40, y: from.y + (y - from.y) * 0.62 };
   const a = (1 - k) ** 2;
   const b = 2 * (1 - k) * k;
-  const wag = 22 * Math.sin(k * 9) * Math.sin(k * Math.PI);
+  const wag = 26 * Math.sin(k * 9) * Math.sin(k * Math.PI);
   return { x: a * from.x + b * bend.x + k * k * x + wag, y: a * from.y + b * bend.y + k * k * y };
 }
 
