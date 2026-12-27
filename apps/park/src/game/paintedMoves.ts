@@ -107,3 +107,11 @@ export function footAt(phase: number, foot: 0 | 1, toward: number, rise: number,
   // Reaching forward while it is up, passing back under the owl while it is down.
   return { x: -Math.cos(p) * STEP.reach * toward * amount, y: up > 0 ? -up * STEP.lift * amount : rise * STEP.hold * amount };
 }
+
+/**
+ * The row of the owl canvas its head is parted from its body at, under the ruff round its face: above it the
+ * painting is the head's, that turns and leads by itself (owlBody.ts), and below it the body's.
+ */
+export const HEAD_CUT: Readonly<Record<SpeciesId, number>> = { 'great-horned': 121, barn: 117, snowy: 118, burrowing: 112, screech: 119 };
+/** How far the body's own painting goes on up under the head, so no gap opens as the head tips. */
+export const HEAD_LAP = 4;
