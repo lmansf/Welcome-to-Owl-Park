@@ -107,6 +107,8 @@ export interface SprigLook {
   /** How far down from its tip it has blushed, 0 to 1; trembling, 0 to 1. */
   pink: number;
   tremble?: number;
+  /** What it has wears a hat of its own: its broad leaves stay beside it, not over that. */
+  capped?: boolean;
   /** Its tip is where the lamp is to be, wherever that goes. */
   grip?: boolean;
   /** So much of it is out, whatever its act's own way of coming up (0 to 1). */
@@ -220,7 +222,7 @@ export class SprigView {
     this.palms.forEach((img, i) => {
       const s = i ? 1 : -1;
       const flutter = calm ? 0 : 3 * Math.sin(now / 510 + i * 2.1) + (look.tremble ?? 0) * 6 * Math.sin(now / 24 + i * 2);
-      const turn = 90 - s * (PALMS.open + (PALMS.folded - PALMS.open) * p.fold) + flutter;
+      const turn = 90 - s * (PALMS.open + (PALMS.folded - PALMS.open) * p.fold * (look.capped ? 0.2 : 1)) + flutter;
       const grown = Math.max(0, Math.min(1, (p.shown - 0.5) * 3));
       leaf(img, look.pink > 0.3);
       img.setVisible(grown > 0.02).setPosition(this.hook.x + s * PALMS.off * size, this.hook.y + PALMS.down * size).setAngle(turn).setScale(this.scaleOf * size * PALMS.size * grown, this.scaleOf * size * PALMS.size * grown * (s > 0 ? 1 : -1)).setDepth(look.depth + 0.007 + i * 0.001);
@@ -295,17 +297,19 @@ export class RootView {
       }
       const p = at[i]!;
       const on = sinks ? grown : Math.max(0, Math.min(1, grown * (n + 1) - i));
+      // A long one comes up and goes under again as it runs, as roots do; at its two ends it is always up.
+      const up = n < 9 || i < 2 || i > n - 3 ? 1 : Math.max(0, Math.min(1, 0.55 + 0.95 * Math.cos(((i - 1) / 4.6) * Math.PI * 2)));
       const rose = runs > 0 && 1 - (i + 0.5) / n < runs * 1.15;
       const size = this.humps[i]!.getData('size') as number;
       const name = `${rose ? 'rose' : 'root'}-${kind as 0 | 1 | 2}` as const;
       wear(this.scene, this.humps[i]!, name, LOBBY3_SPRIG_FRAMES[name], lightStep(light(p), rose ? BLUSH.own : 0));
-      const thick = (1.05 + 0.35 * (1 - i / n)) * (0.35 + 0.65 * on) * (rose ? 1.08 : 1);
+      const thick = (1.05 + 0.35 * (1 - i / n)) * (0.35 + 0.65 * on) * (rose ? 1.08 : 1) * (0.55 + 0.45 * up);
       this.humps[i]!
-        .setVisible(on > 0.02)
-        .setPosition(p.x, p.y + (1 - on) * 12)
+        .setVisible(on * up > 0.02)
+        .setPosition(p.x, p.y + (1 - on) * 12 + (1 - up) * 5)
         .setAngle(p.turn)
         .setScale(size * Math.max(0.8, Math.min(1.5, (apart * 1.36) / HUMP.long)), size * thick)
-        .setAlpha(Math.min(1, on * 1.6));
+        .setAlpha(Math.min(1, on * 1.6) * Math.min(1, up * 1.5));
     }
     for (let i = 0; i < PULSES; i++) {
       const img = (this.lights[i] ??= this.glow().setDepth(this.depth + 0.01));
