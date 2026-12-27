@@ -1,0 +1,146 @@
+/**
+ * The painted lobby's light on an owl (Owl.ts), so it stands in the painting and not on it: worked out
+ * from its outline alone, once for each set of layers, and laid over it as a picture of its own.
+ *
+ * The light comes from the tree's gate, up the room, so an owl west of it is lit on its east side and
+ * across its crown, one on the path on both. There are three pictures of each outline: lit from the
+ * canvas's right, from its left (both with their far side and foot in cool shade, and the painted
+ * outline taken up into the light or the shade), and the light an owl carries itself, on its face and
+ * chest. No Phaser here, so it can be tested.
+ */
+
+/** Which light: from the canvas's left, its right, or the owl's own. */
+export type LightSide = 'l' | 'r' | 'own';
+
+/** The size the pictures are worked out at (the owl's canvas), and their colours. */
+export const LIT = {
+  w: 200,
+  h: 240,
+  warm: [255, 221, 150],
+  cool: [14, 40, 70],
+  /** What the outline on the shaded side goes to: the grass's own hue, dimmed. */
+  edge: [40, 92, 104],
+  own: [255, 226, 150],
+} as const;
+
+/** Where the light comes from (room px): the gate's tunnel. */
+export const GATE_LIGHT = { x: 2400, y: 480 } as const;
+
+const clamp01 = (v: number) => (v < 0 ? 0 : v > 1 ? 1 : v);
+
+/** A box blur both ways, twice, near enough round. */
+function blur(src: Float32Array, w: number, h: number, r: number): Float32Array {
+  let a = src;
+  for (let pass = 0; pass < 2; pass++) {
+    const b = new Float32Array(a.length);
+    for (let y = 0; y < h; y++) {
+      let sum = 0;
+      for (let x = -r; x <= r; x++) sum += x >= 0 ? (a[y * w + x] ?? 0) : 0;
+      for (let x = 0; x < w; x++) {
+        b[y * w + x] = sum / (2 * r + 1);
+        sum += (x + r + 1 < w ? a[y * w + x + r + 1]! : 0) - (x - r >= 0 ? a[y * w + x - r]! : 0);
+      }
+    }
+    const c = new Float32Array(a.length);
+    for (let x = 0; x < w; x++) {
+      let sum = 0;
+      for (let y = 0; y <= r; y++) sum += b[y * w + x]!;
+      for (let y = 0; y < h; y++) {
+        c[y * w + x] = sum / (2 * r + 1);
+        sum += (y + r + 1 < h ? b[(y + r + 1) * w + x]! : 0) - (y - r >= 0 ? b[(y - r) * w + x]! : 0);
+      }
+    }
+    a = c;
+  }
+  return a;
+}
+
+/** The picture (RGBA, `w` by `h`) laid over an owl whose outline is `alpha` (0..255 a pixel), for one light. */
+export function litPicture(alpha: ArrayLike<number>, side: LightSide, w: number = LIT.w, h: number = LIT.h): Uint8ClampedArray {
+  const a = new Float32Array(w * h);
+  for (let i = 0; i < a.length; i++) a[i] = (alpha[i] ?? 0) / 255;
+  const out = new Uint8ClampedArray(w * h * 4);
+  if (side === 'own') return ownLight(a, out, w, h);
+  const thin = blur(a, w, h, 2);
+  const wide = blur(a, w, h, 7);
+  const round = blur(a, w, h, 20);
+  const lx = side === 'r' ? 0.8 : -0.8;
+  const ly = -0.6;
+  const toward = (m: Float32Array, i: number, x: number, y: number) => {
+    // How much the outline here faces the light (-1..1): it slopes away from the owl's middle.
+    const gx = (m[i - (x > 0 ? 1 : 0)]! - m[i + (x < w - 1 ? 1 : 0)]!) as number;
+    const gy = (m[i - (y > 0 ? w : 0)]! - m[i + (y < h - 1 ? w : 0)]!) as number;
+    const g = Math.hypot(gx, gy);
+    return g < 1e-4 ? 0 : (gx * lx + gy * ly) / g;
+  };
+  for (let y = 0; y < h; y++) {
+    for (let x = 0; x < w; x++) {
+      const i = y * w + x;
+      const on = a[i]!;
+      if (on < 0.02) continue;
+      const line = clamp01((1 - thin[i]!) * 2.3);
+      const rim = clamp01((1 - wide[i]!) * 2.1 - 0.12);
+      const form = clamp01((1 - round[i]!) * 1.5);
+      const facesLine = toward(thin, i, x, y);
+      const faces = toward(wide, i, x, y);
+      const turned = toward(round, i, x, y);
+      const low = clamp01((y / h - 0.62) / 0.38);
+      // The rim: narrow and bright.
+      const lit = clamp01(Math.max(0, faces - 0.05) * 1.25) * rim * (1 - 0.45 * low);
+      const soft = Math.max(0, turned) * form * 0.3 * (1 - 0.6 * low);
+      const warm = clamp01(lit * 0.92 + soft);
+      const cool = clamp01(Math.max(0, -turned) * form * 0.42 + low * low * 0.34);
+      const edge = line * clamp01(0.5 - facesLine) * 0.55;
+      // Laid one over another: the shade, then the outline's own hue, then the light.
+      let ca: number = cool;
+      let cr: number = LIT.cool[0];
+      let cg: number = LIT.cool[1];
+      let cb: number = LIT.cool[2];
+      const over = (c: readonly number[], k: number) => {
+        const na = k + ca * (1 - k);
+        if (na <= 0) return;
+        cr = (c[0]! * k + cr * ca * (1 - k)) / na;
+        cg = (c[1]! * k + cg * ca * (1 - k)) / na;
+        cb = (c[2]! * k + cb * ca * (1 - k)) / na;
+        ca = na;
+      };
+      over(LIT.edge, edge);
+      over(LIT.warm, warm);
+      out[i * 4] = cr;
+      out[i * 4 + 1] = cg;
+      out[i * 4 + 2] = cb;
+      out[i * 4 + 3] = 255 * ca * on;
+    }
+  }
+  return out;
+}
+
+/** The light an owl carries itself: soft on its face and chest, gone toward its foot. */
+function ownLight(a: Float32Array, out: Uint8ClampedArray, w: number, h: number): Uint8ClampedArray {
+  for (let y = 0; y < h; y++) {
+    for (let x = 0; x < w; x++) {
+      const i = y * w + x;
+      const d = Math.hypot((x / w - 0.42) / 0.5, (y / h - 0.46) / 0.52);
+      const k = clamp01(1 - d);
+      out.set([...LIT.own, 255 * a[i]! * k * k * (3 - 2 * k)], i * 4);
+    }
+  }
+  return out;
+}
+
+/** How much of the light on an owl at `x` comes from the room's east side (0..1): all of it far west of the gate, half on the path. */
+export function fromEast(x: number): number {
+  const t = clamp01((GATE_LIGHT.x + 520 - x) / 1040);
+  return t * t * (3 - 2 * t);
+}
+
+/** How strong the gate's light is on an owl at a place (0..1): all of it by the path, less with every step away, never gone. */
+export function gateReach(x: number, y: number): number {
+  const d = Math.hypot((x - GATE_LIGHT.x) * 0.8, y - GATE_LIGHT.y);
+  return 0.5 + 0.5 * clamp01(1 - (d - 700) / 1900);
+}
+
+/** Which way an owl's long shadow falls (radians, the room's): straight away from the gate, along the ground. */
+export function shadowAngle(x: number, y: number): number {
+  return Math.atan2(Math.max(200, y - GATE_LIGHT.y), x - GATE_LIGHT.x);
+}

@@ -1,0 +1,37 @@
+import { describe, expect, it } from 'vitest';
+import { GATE_LIGHT, LIT, fromEast, gateReach, litPicture, shadowAngle } from './owlLight';
+
+/** A round owl. */
+const alpha = new Uint8Array(LIT.w * LIT.h);
+for (let y = 0; y < LIT.h; y++) for (let x = 0; x < LIT.w; x++) if (Math.hypot((x - 100) / 60, (y - 130) / 100) < 1) alpha[y * LIT.w + x] = 255;
+const at = (px: Uint8ClampedArray, x: number, y: number) => Array.from(px.slice((y * LIT.w + x) * 4, (y * LIT.w + x) * 4 + 4));
+
+describe('the lobby’s light on an owl', () => {
+  it('warms the side toward the light and shades the other, inside its outline only', () => {
+    const r = litPicture(alpha, 'r');
+    const [warm, cool] = [at(r, 152, 100), at(r, 48, 160)];
+    expect(warm[3]).toBeGreaterThan(90);
+    expect(warm[0]!).toBeGreaterThan(warm[2]!);
+    expect(cool[3]).toBeGreaterThan(40);
+    expect(cool[2]!).toBeGreaterThan(cool[0]!);
+    expect(at(r, 5, 5)[3]).toBe(0);
+    // Its middle keeps its own colours.
+    expect(at(r, 100, 110)[3]).toBeLessThan(30);
+    // The other light is its mirror image.
+    const l = litPicture(alpha, 'l');
+    expect(at(l, 200 - 152, 100)[3]).toBeCloseTo(warm[3]!, -1);
+    expect(at(litPicture(alpha, 'own'), 84, 110)[3]).toBeGreaterThan(150);
+  });
+
+  it('comes from the gate, wherever the owl is', () => {
+    expect(fromEast(800)).toBe(1);
+    expect(fromEast(GATE_LIGHT.x)).toBeCloseTo(0.5);
+    expect(fromEast(4000)).toBe(0);
+    expect(gateReach(2400, 1200)).toBeGreaterThan(gateReach(700, 2200));
+    expect(gateReach(0, 2700)).toBeGreaterThanOrEqual(0.5);
+    // Shadows fall toward the front, and out to the sides.
+    expect(Math.sin(shadowAngle(2400, 1700))).toBeCloseTo(1);
+    expect(Math.cos(shadowAngle(900, 1700))).toBeLessThan(0);
+    expect(Math.cos(shadowAngle(4000, 1700))).toBeGreaterThan(0);
+  });
+});

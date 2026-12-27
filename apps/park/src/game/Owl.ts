@@ -5,7 +5,7 @@ import { DEFAULT_ANCHORS, artFacing, type OwlAnchors } from '../collect/pixels';
 import { OWL_H, OWL_LAYERS, OWL_W, SPECIES_FLIGHT_LAYERS, SPECIES_LAYERS, WING_H, WING_W, ensurePlaceholder, loadArt, loadFlightArt, loadSpeciesArt, loadStepArt, loadTurnArt, paintedMoves } from './art';
 import { rasterNames } from './artNames';
 import { HEAD_KEYS, LOOK_AROUND, LOOK_EMOTE, LOOK_MS, headBox, headFaceKey, headKey, headPose, type HeadFrame } from './headTurn';
-import { FEET_ART, footAt, stepArt, turnLayers, turnWay, turnedGlasses, turnedHat } from './paintedMoves';
+import { FEET_ART, HEAD_CUT, HEAD_LAP, footAt, stepArt, turnLayers, turnWay, turnedGlasses, turnedHat } from './paintedMoves';
 import { PUBLISHED_ART } from './publishedArt';
 import { playEmote, playFlop, type EmoteHost } from './emotes';
 import { canvasLight, timesTint } from './lobbyLight';
@@ -16,7 +16,8 @@ import type { OwlFit } from './fitOverlay';
 import { ensureVariantTexture, owlAnchors, owlRowSpan } from './items';
 import { Pet } from './Pet';
 import { symbolTexture } from './symbols';
-import { LOW, LowFlight, type LowPose } from './lowFlight';
+import { OwlBody, type BodyPose, type HeadWay } from './owlBody';
+import { LIT, fromEast, gateReach, litPicture, shadowAngle, type LightSide } from './owlLight';
 import { walkPose } from './walkPose';
 
 export { OWL_H, OWL_W };
@@ -27,8 +28,6 @@ const LAYERS = OWL_LAYERS;
 
 /** How far a gliding owl leans into its glide (radians, OP-084). */
 const GLIDE_LEAN = 0.07;
-/** And one skimming low over the ground (lowFlight.ts). */
-const LOW_LEAN = LOW.lean;
 
 /**
  * The wings (OP-084): one painted right wing, `owl-wing-body` in the owl's body colour and
@@ -103,6 +102,104 @@ function ensureHeadFrames(scene: Phaser.Scene): void {
     ensurePlaceholder(scene, k);
     headStandIns.add(k);
   }
+}
+
+/** A light from the canvas's left and from its right, and the owl's own, laid over a part of it. */
+type OwlLights = Record<LightSide, Phaser.GameObjects.Image>;
+
+/** What an owl with a body of its own is drawn in besides its layers (Owl.part). */
+interface OwlParts {
+  /** Its head, behind what it wears round its neck and in front of it. */
+  behind: Phaser.GameObjects.Container;
+  front: Phaser.GameObjects.Container;
+  under: Phaser.GameObjects.Container;
+  body: readonly [Phaser.GameObjects.Image, Phaser.GameObjects.Image, Phaser.GameObjects.Image];
+  face: Phaser.GameObjects.Image;
+  blink: Phaser.GameObjects.Image;
+  low: OwlLights;
+  head: OwlLights;
+  /** On the grass: its shadows and the light it throws. */
+  ground: Phaser.GameObjects.Container;
+  shade: Phaser.GameObjects.Image;
+  pool: Phaser.GameObjects.Image;
+  cast: Phaser.GameObjects.Image;
+  contact: Phaser.GameObjects.Image;
+}
+
+const AT_REST: BodyPose = { z: 0, sx: 1, sy: 1, lean: 0, dir: 1, way: 0, head: { x: 0, y: 0, rot: 0 }, late: { x: 0, y: 0, rot: 0 }, wings: null, rise: 0, feet: null, shut: false };
+
+/** Turn a layer (its canvas's corner at the feet's) about a point of the owl, `k` of what `by` says. */
+function hang(img: Phaser.GameObjects.Image, at: { x: number; y: number }, by: { x: number; y: number; rot: number }, mirror: number, k: number): void {
+  const r = by.rot * mirror * k;
+  const px = -FEET.x - at.x;
+  const py = -FEET.y - at.y;
+  img.setPosition(at.x + by.x * mirror * k + px * Math.cos(r) - py * Math.sin(r), at.y + by.y * k + px * Math.sin(r) + py * Math.cos(r)).setRotation(r);
+}
+
+/** A tint half way to none. */
+const halfLight = (tint: number): number => [16, 8, 0].reduce((c, s) => c | (Math.round((((tint >> s) & 255) + 255) / 2) << s), 0);
+
+const LIT_KEY = 'owl-lit:';
+/** When a light's picture was last made: one a frame, so a room filling with owls does not stop for them. */
+let litMadeAt = 0;
+
+/** The picture of a light on the outline of a body layer (owlLight.ts), made the first time; null while it is not. */
+function litTexture(scene: Phaser.Scene, body: string, side: LightSide): string | null {
+  const key = `${LIT_KEY}${body}:${side}`;
+  if (scene.textures.exists(key)) return key;
+  if (!scene.textures.exists(body) || scene.game.loop.frame === litMadeAt) return null;
+  litMadeAt = scene.game.loop.frame;
+  const tex = scene.textures.createCanvas(key, LIT.w, LIT.h);
+  if (!tex) return null;
+  const ctx = tex.getContext();
+  ctx.imageSmoothingQuality = 'high';
+  ctx.drawImage(scene.textures.get(body).getSourceImage() as CanvasImageSource, 0, 0, LIT.w, LIT.h);
+  try {
+    const px = ctx.getImageData(0, 0, LIT.w, LIT.h);
+    const alpha = new Uint8Array(LIT.w * LIT.h);
+    for (let i = 0; i < alpha.length; i++) alpha[i] = px.data[i * 4 + 3]!;
+    px.data.set(litPicture(alpha, side));
+    ctx.putImageData(px, 0, 0);
+  } catch {
+    // A picture the page may not read: no light on this owl.
+    ctx.clearRect(0, 0, LIT.w, LIT.h);
+  }
+  tex.refresh();
+  return key;
+}
+
+const SHADOWS = { contact: [170, 56], cast: [330, 130], shade: [460, 380] } as const;
+
+/** An owl's shadows on the painted grass, in the night's own blue: right under its feet, the long one, and the shade the visitor's own stands out of. Owl canvas px. */
+function shadowTexture(scene: Phaser.Scene, kind: 'contact' | 'cast' | 'shade'): string {
+  const key = `owl-shadow-${kind}`;
+  if (scene.textures.exists(key)) return key;
+  const [w, h] = SHADOWS[kind];
+  const tex = scene.textures.createCanvas(key, w, h);
+  if (!tex) return '__DEFAULT';
+  const g = tex.getContext();
+  const blob = (x: number, y: number, rx: number, ry: number, a: number) => {
+    g.save();
+    g.translate(x, y);
+    g.scale(rx, ry);
+    const f = g.createRadialGradient(0, 0, 0, 0, 0, 1);
+    f.addColorStop(0, `rgba(5, 22, 40, ${a})`);
+    f.addColorStop(0.5, `rgba(5, 22, 40, ${a * 0.66})`);
+    f.addColorStop(1, 'rgba(5, 22, 40, 0)');
+    g.fillStyle = f;
+    g.fillRect(-1, -1, 2, 2);
+    g.restore();
+  };
+  if (kind === 'contact') {
+    blob(w / 2, h / 2, w / 2, h / 2, 0.55);
+    blob(w / 2, h / 2, w * 0.33, h * 0.3, 0.6);
+  } else if (kind === 'shade') blob(w / 2, h / 2, w / 2, h / 2, 0.8);
+  else {
+    blob(100, h / 2, 100, h / 2, 0.42);
+    blob(175, h / 2, 150, h * 0.42, 0.34);
+  }
+  tex.refresh();
+  return key;
 }
 
 /**
@@ -204,8 +301,18 @@ export class Owl extends Phaser.GameObjects.Container implements FxHost, EmoteHo
   private wasFlying = false;
   /** How far its walking waddle has come in (OP-199, walkPose.ts): 0 at rest. */
   private waddleIn = 0;
-  /** How it gets about on the ground where owls hop and skim (lowFlight.ts); null, it walks. */
-  private low: LowFlight | null = null;
+  /** How its body goes about in the painted lobby (owlBody.ts); null, the whole drawing walks as one. */
+  private gait: OwlBody | null = null;
+  /** What that needs drawn apart: its head, the light on it, and its shadow on the grass (`part`). */
+  private parts: OwlParts | null = null;
+  /** What its parts wear now, so they are changed only when it does. */
+  private dressed = '';
+  /** Which way its body is drawn: a turn's old way until it comes round. */
+  private drawnDir: 1 | -1 = 1;
+  private bodyWay: HeadWay = 0;
+  /** The light it carries (setGlow): its colour and how strong, and how strong it is drawn just now. */
+  private glow: { tint: number; strength: number } | null = null;
+  private glowAt = 0;
   /** How high what the owl last stood on is (room px; 0 the floor): kept through a jump until it lands. */
   private footing = 0;
   /**
@@ -307,9 +414,40 @@ export class Owl extends Phaser.GameObjects.Container implements FxHost, EmoteHo
     return this;
   }
 
-  /** Whether it hops and skims along the ground (lowFlight.ts) rather than walks: in the painted lobby. */
+  /** Whether it gets about as owls do, with a body and a head of its own (owlBody.ts), in the light it stands in: in the painted lobby. */
   setHops(on: boolean): this {
-    this.low = on ? new LowFlight() : null;
+    if (on === !!this.gait) return this;
+    this.gait = on ? new OwlBody() : null;
+    if (on) this.part();
+    else this.unpart();
+    return this;
+  }
+
+  /** Something popped up on that side of it: a small jump, and its head round to look. */
+  startle(toward: 1 | -1): void {
+    if (!this.calm()) this.gait?.startle(toward);
+  }
+
+  /** Its head turned toward a place in the room while it stands (room px); null, wherever it likes. */
+  glanceAt(x: number | null): void {
+    this.gait?.glanceAt(x);
+  }
+
+  /** A happy jump, wings out, and a shake of its feathers. */
+  delight(): void {
+    if (!this.calm()) this.gait?.delight();
+  }
+
+  /** The visitor's own owl: the grass round it falls a little darker and the light on it a little brighter, so it is found at a glance whatever its colours. */
+  setStandsOut(on: boolean): this {
+    this.standsOut = on;
+    return this;
+  }
+  private standsOut = false;
+
+  /** A soft light it carries, on its face, its chest and the grass round it, coming up and going down by itself; null, none. */
+  setGlow(tint: number | null, strength = 1): this {
+    this.glow = tint === null ? null : { tint, strength };
     return this;
   }
 
@@ -365,6 +503,7 @@ export class Owl extends Phaser.GameObjects.Container implements FxHost, EmoteHo
       }
     }
     this.applyWear(look.wear);
+    this.dressed = '';
   }
 
   /**
@@ -374,6 +513,8 @@ export class Owl extends Phaser.GameObjects.Container implements FxHost, EmoteHo
    * owl is given one there.
    */
   setLight(tint: number): this {
+    // With the light laid over it (owlLight.ts), its own colours keep truer: they take half the ground's.
+    if (this.parts) tint = halfLight(tint);
     if (this.scene.renderer.type === Phaser.CANVAS) return this.bakeLight(canvasLight(tint));
     if (tint === this.light) return this;
     this.light = tint;
@@ -387,6 +528,7 @@ export class Owl extends Phaser.GameObjects.Container implements FxHost, EmoteHo
     }
     for (const img of [this.faceImg, this.blinkImg, this.wearImgs.head, this.wearImgs.face, this.wearImgs.neck]) img.setTint(tint);
     this.lightFeet();
+    this.dressed = '';
     return this;
   }
 
@@ -394,6 +536,7 @@ export class Owl extends Phaser.GameObjects.Container implements FxHost, EmoteHo
   private bakeLight(tint: number): this {
     if (tint !== this.light) {
       this.light = tint;
+      this.dressed = '';
       const { body, accent } = this.look;
       this.wearBody(this.worn);
       for (const w of this.wingSides) {
@@ -444,6 +587,7 @@ export class Owl extends Phaser.GameObjects.Container implements FxHost, EmoteHo
 
   /** The body, belly and accent it wears with its wings folded: with its head turned, stepping, or its own. */
   private groundSet(): readonly string[] {
+    if (this.parts) return this.stepping ?? this.layers;
     return this.turned ?? this.stepping ?? this.layers;
   }
 
@@ -454,16 +598,12 @@ export class Owl extends Phaser.GameObjects.Container implements FxHost, EmoteHo
     if (this.faceImg.texture.key !== want) this.faceImg.setTexture(want).setDisplaySize(OWL_W, OWL_H);
   }
 
-  /** Which foot reaches out on this hop, and when it was last drawn in one. */
-  private lead: 0 | 1 = 0;
-  private hoppedAt = 0;
-
   /**
    * A painted owl's feet, stepping with its walk (paintedMoves.ts): it wears its body without feet, its
    * face is cut above them, and each foot is moved by itself. False while it has none to step with: its
    * art is not painted so, or is still loading (asked for here).
    */
-  private step(now: number, phase: number, rise: number, dangle: number | null = null): boolean {
+  private step(now: number, phase: number, rise: number, at2: BodyPose['feet'] = null): boolean {
     if (!paintedMoves()) return false;
     const kind = this.kindWorn();
     const { body, feet } = stepArt(kind);
@@ -497,12 +637,11 @@ export class Owl extends Phaser.GameObjects.Container implements FxHost, EmoteHo
       r.setCrop(split, 0, w - split, h);
       this.feet.box.setVisible(true);
     }
-    // A new hop, the other foot first.
-    if (dangle !== null && now - this.hoppedAt > 120) this.lead = this.lead === 0 ? 1 : 0;
-    if (dangle !== null) this.hoppedAt = now;
+    const mirror = this.drawnDir * this.drawnFacing;
     this.feet.imgs.forEach((img, i) => {
-      // On a hop one foot reaches out and the other pushes off, turn about; walking, the foot it leans away from is the one that lifts.
-      const d = dangle !== null ? { x: (i === this.lead ? 8 : -6) * dangle * this.drawnFacing * this.across, y: (i === this.lead ? 2 : 9) * dangle } : footAt(phase, (this.dir === this.drawnFacing ? i : 1 - i) as 0 | 1, this.drawnFacing * this.across, rise, this.waddleIn);
+      // Walking as one drawing, the foot it leans away from is the one that lifts; with a body of its own, each goes where that says.
+      const own = at2?.[i as 0 | 1];
+      const d = own ? { x: own.x * this.dir * mirror, y: own.y } : footAt(phase, (this.dir === this.drawnFacing ? i : 1 - i) as 0 | 1, this.drawnFacing * this.across, rise, this.waddleIn);
       img.setPosition(d.x - FEET.x, d.y - FEET.y);
     });
     return true;
@@ -907,6 +1046,7 @@ export class Owl extends Phaser.GameObjects.Container implements FxHost, EmoteHo
   /** The shadow at its feet (off for an owl in the air, as in the arcade's flight). */
   showShadow(on: boolean): void {
     this.shadow.setVisible(on);
+    this.parts?.ground.setVisible(on);
   }
 
   /** An anchor in owl canvas units inside the owl's containers (origin at the feet, as painted). */
@@ -1051,20 +1191,17 @@ export class Owl extends Phaser.GameObjects.Container implements FxHost, EmoteHo
     else if (this.wasFlying) this.land(now, air.z);
     this.wasFlying = flying;
 
-    // Hopping and skimming along the ground in the painted lobby: only the drawing leaves it (lowFlight.ts).
     const dt = this.drawnAt ? Math.min(0.1, Math.max(0, now - this.drawnAt) / 1000) : 0;
     this.drawnAt = now;
-    let low: LowPose | null = null;
-    if (this.low) {
-      if (flying || held || this.asleep || this.calm()) this.low.reset();
-      else low = this.low.tick(dt * 1000, this.walk !== null, this.walk ? Math.hypot(this.walk.to.x - this.pos.x, this.walk.to.y - this.pos.y) + (this.nextWalk ? 1000 : 0) : 0);
+    if (this.gait && this.parts) {
+      this.tickBody(now, dt, gone, air, flying, slope);
+      this.fx?.tick(now);
+      this.pet?.tick(now, this.pos.x, this.pos.y, this.dir, this.alpha, air);
+      return finished;
     }
 
     // Walk cycle: a gentle bob and squash while moving (on the ground: in the air the feet are off it).
-    if (low) {
-      sy = low.tall;
-      sx = 2 - low.tall;
-    } else if (this.walk && !flying) {
+    if (this.walk && !flying) {
       const phase = (now / 140) % (Math.PI * 2);
       const bob = Math.abs(Math.sin(phase));
       y = -bob * 10;
@@ -1083,14 +1220,14 @@ export class Owl extends Phaser.GameObjects.Container implements FxHost, EmoteHo
     // Flight: the drawing rises and falls; the wings open behind the body, beating for a jump or a
     // flap, spread in a glide (the owl leaning into it) and raised a little in a fall, and fold away
     // on landing; the shadow stays on what is under the owl (the floor, or a perch), smaller and fainter.
-    this.lift = (air.z + (low?.z ?? 0)) / (OWL_SCALE * this.size);
-    const wingPose = low ? low.wings : held ? wingTurn(air, now - held.flapAt, held.beat) : wingTurn(air, now - this.flight.flapAt);
+    this.lift = air.z / (OWL_SCALE * this.size);
+    const wingPose = held ? wingTurn(air, now - held.flapAt, held.beat) : wingTurn(air, now - this.flight.flapAt);
     // Wings out, the owl wears its flight body, its folded wings taken away (OP-136); until that has
     // loaded, its wings stay folded, so it never shows four.
     const flightSet = wingPose ? this.flightSet(now) : null;
     if (!wingPose || !flightSet) {
       // Its feet step while the waddle is in: not with its head turned, whose layers are painted standing.
-      const steps = low ? low.dangle > 0 && !this.turned && this.step(now, 0, 0, low.dangle) : this.waddleIn > 0 && !flying && !this.turned && this.step(now, now / 140, -y);
+      const steps = this.waddleIn > 0 && !flying && !this.turned && this.step(now, now / 140, -y);
       if (!steps) this.standOnFeet();
       const set = this.groundSet();
       if (this.worn !== set) this.wearBody(set);
@@ -1112,21 +1249,29 @@ export class Owl extends Phaser.GameObjects.Container implements FxHost, EmoteHo
     this.art.setScale(this.dir * this.drawnFacing * sx * squash.sx, sy * squash.sy);
     this.art.y = y - this.lift;
     // The walking waddle (OP-199): on the ground only, easing in and out with the walk; none in calm motion.
-    const walkingHere = this.walk !== null && !flying && !low;
+    const walkingHere = this.walk !== null && !flying;
     const moving = walkingHere || this.waddleIn > 0;
     const waddle = moving ? walkPose({ amount: this.waddleIn, walking: walkingHere, grounded: !flying, dt, now, calm: this.calm() }) : null;
     this.waddleIn = waddle?.amount ?? 0;
     // On a slope it leans a little with the ground (OP-238): cosmetic, a third of the slope's angle.
     const lean = slope ? -Math.atan(slope.grade) * SLOPE_LEAN : 0;
     // Lifted by an updraft, it holds its wings spread as in a glide.
-    this.art.rotation = low ? LOW_LEAN * low.lean * this.dir * this.across : air.s === GLIDING || air.s === LIFTED ? GLIDE_LEAN * this.dir : (waddle?.tilt ?? 0) + lean;
+    this.art.rotation = air.s === GLIDING || air.s === LIFTED ? GLIDE_LEAN * this.dir : (waddle?.tilt ?? 0) + lean;
     const ground = this.groundUnder(this.pos, air.z);
     this.shadow.y = -ground / (OWL_SCALE * this.size);
-    // Skimming low, its shadow under it says how high it is: smaller and paler sooner than from a jump.
-    const up = shadowFade(air.z - ground + (low?.z ?? 0) * 1.6);
+    const up = shadowFade(air.z - ground);
     this.shadow.setScale(shadow * (1 - up * 0.45), shadow * (1 - up * 0.45));
     this.shadow.setAlpha(1 - up * 0.5);
 
+    this.tickEyes(now, !!this.turned && !this.wings.visible);
+
+    this.fx?.tick(now);
+    this.pet?.tick(now, this.pos.x, this.pos.y, this.dir, this.alpha, air);
+    return finished;
+  }
+
+  /** Its eyes, its pledge's glow, and what drifts off it asleep. */
+  private tickEyes(now: number, turned: boolean): void {
     if (this.look.pledge) this.pledgeMark.setAlpha(0.6 + Math.sin(now / 500) * 0.15);
 
     if (this.asleep && now >= this.nextZAt) {
@@ -1136,7 +1281,6 @@ export class Owl extends Phaser.GameObjects.Container implements FxHost, EmoteHo
 
     // Blink now and then (and keep the eyes shut while an emote wants them closed, or the owl sleeps).
     // With its head turned it does not blink: the lids are painted on the face it wears at rest.
-    const turned = !!this.turned && !this.wings.visible;
     if (turned) {
       this.blinkImg.setVisible(false);
       this.faceImg.setVisible(true);
@@ -1158,16 +1302,212 @@ export class Owl extends Phaser.GameObjects.Container implements FxHost, EmoteHo
       this.blinkImg.setVisible(false);
       this.faceImg.setVisible(true);
     }
-
-    this.fx?.tick(now);
-    this.pet?.tick(now, this.pos.x, this.pos.y, this.dir, this.alpha, air);
-    return finished;
   }
+
+  // ---------- the painted lobby's owl: a body, a head of its own, and the light it stands in ----------
+
+  /** Draw its head, its light and its shadow apart from its body. */
+  private part(): void {
+    if (this.parts) return;
+    const { scene } = this;
+    const mk = () => scene.add.image(-FEET.x, -FEET.y, '__DEFAULT').setOrigin(0, 0).setVisible(false);
+    const lights = (): OwlLights => ({ l: mk(), r: mk(), own: mk().setBlendMode(Phaser.BlendModes.ADD) });
+    const body = [mk(), mk(), mk()] as const;
+    const face = mk();
+    const blink = mk();
+    const low = lights();
+    const head = lights();
+    const behind = scene.add.container(0, 0, [...body]);
+    const front = scene.add.container(0, 0, [face, blink, head.l, head.r, head.own]);
+    const under = scene.add.container(0, 0, [low.l, low.r, low.own]);
+    this.pose.addAt(under, this.pose.getIndex(this.accentImg) + 1);
+    this.pose.addAt(behind, this.pose.getIndex(under) + 1);
+    this.pose.addAt(front, this.pose.getIndex(this.head));
+    const pool = scene.add.image(0, -6, 'fx-glow').setBlendMode(Phaser.BlendModes.ADD).setVisible(false);
+    const cast = scene.add.image(0, 0, shadowTexture(scene, 'cast')).setOrigin(0.12, 0.5);
+    const flat = scene.add.container(0, 0, [cast]).setScale(1, 0.5);
+    const contact = scene.add.image(0, 0, shadowTexture(scene, 'contact'));
+    const shade = scene.add.image(0, -62, shadowTexture(scene, 'shade')).setVisible(false);
+    const ground = scene.add.container(0, 0, [shade, pool, flat, contact]);
+    this.addAt(ground, this.getIndex(this.shadow));
+    ground.setVisible(this.shadow.visible);
+    this.shadow.setAlpha(0);
+    this.parts = { behind, front, under, body, face, blink, low, head, ground, shade, pool, cast, contact };
+    this.drawnDir = this.dir;
+    this.dressed = '';
+  }
+
+  /** Back to one drawing. */
+  private unpart(): void {
+    const p = this.parts;
+    if (!p) return;
+    this.parts = null;
+    for (const c of [p.behind, p.front, p.under, p.ground]) c.destroy();
+    this.head.setPosition(0, 0).setRotation(0);
+    for (const img of [this.bodyImg, this.bellyImg, this.accentImg, this.faceImg, this.blinkImg]) img.setCrop().setPosition(-FEET.x, -FEET.y).setRotation(0);
+    this.stepping = null;
+    this.feet?.box.setVisible(false);
+    this.wearBody(this.groundSet());
+    this.wings.setAlpha(1);
+    for (const w of this.wingSides) w.side.setScale(w.dir, 1);
+  }
+
+  /** What its body and its head wear, each cut to its own part; changed only as they do. */
+  private dress(low: readonly string[], head: readonly string[]): void {
+    const p = this.parts!;
+    const { look } = this;
+    const at = FEET_ART[this.kindWorn()];
+    const now = `${low[0]}|${head[0]}|${this.stepping ? 's' : ''}|${this.light}|${look.body}${look.belly}${look.accent}`;
+    if (now === this.dressed) return;
+    this.dressed = now;
+    const canvas = this.scene.renderer.type === Phaser.CANVAS;
+    const cut = HEAD_CUT[this.kindWorn()];
+    const wear = (img: Phaser.GameObjects.Image, key: string, hex: string | null, top: number, end: number) => {
+      if (canvas) img.setTexture(hex ? this.litLayer(key, hex) : this.light === 0xffffff ? key : tintedLayer(this.scene, key, hexOf(this.light)));
+      else img.setTexture(key).setTint(hex ? this.inLight(hex) : this.light);
+      const { realWidth: w, realHeight: h } = img.frame;
+      img.setDisplaySize(OWL_W, OWL_H).setCrop(0, (top / OWL_H) * h, w, ((end - top) / OWL_H) * h);
+    };
+    const { layers } = this;
+    const under = cut - HEAD_LAP;
+    const foot = this.stepping ? at.top : OWL_H;
+    [this.bodyImg, this.bellyImg, this.accentImg].forEach((img, i) => wear(img, low[i]!, [look.body, look.belly, look.accent][i]!, under, OWL_H));
+    wear(this.faceImg, layers[3]!, null, cut, foot);
+    wear(this.blinkImg, layers[4]!, null, cut, foot);
+    p.body.forEach((img, i) => wear(img.setVisible(true), head[i]!, [look.body, look.belly, look.accent][i]!, 0, cut));
+    wear(p.face, head[3]!, null, 0, cut);
+    wear(p.blink, layers[4]!, null, 0, cut);
+    this.worn = low;
+  }
+
+  /** The light laid over its body and its head: pictures of their outlines, made the first time each is worn (one a frame, over all owls). */
+  private layLight(low: string, head: string, east: number, reach: number, own: number, ownTint: number): void {
+    const p = this.parts!;
+    const cut = HEAD_CUT[this.kindWorn()];
+    const mirrored = this.drawnDir !== this.drawnFacing;
+    const strength = { l: Math.min(1, (mirrored ? east : 1 - east) * 1.5) * reach, r: Math.min(1, (mirrored ? 1 - east : east) * 1.5) * reach, own };
+    const lay = (lights: OwlLights, body: string, top: number, end: number) => {
+      for (const side of ['l', 'r', 'own'] as const) {
+        const img = lights[side];
+        const k = strength[side];
+        if (k < 0.02) {
+          img.setVisible(false);
+          continue;
+        }
+        const key = litTexture(this.scene, body, side);
+        if (key && img.texture.key !== key) img.setTexture(key).setDisplaySize(OWL_W, OWL_H).setCrop(0, (top / OWL_H) * img.frame.realHeight, img.frame.realWidth, ((end - top) / OWL_H) * img.frame.realHeight);
+        img.setVisible(img.texture.key.startsWith(LIT_KEY)).setAlpha(k);
+        if (side === 'own' && this.scene.renderer.type !== Phaser.CANVAS) img.setTint(ownTint);
+      }
+    };
+    lay(p.low, low, cut - HEAD_LAP, OWL_H);
+    lay(p.head, head, 0, cut);
+  }
+
+  /** One frame of a painted owl with a body of its own (owlBody.ts). */
+  private tickBody(now: number, dt: number, gone: number, air: Air, flying: boolean, slope: { grade: number } | null): void {
+    const p = this.parts!;
+    const body = this.gait!;
+    const { held } = this;
+    const unit = OWL_SCALE * this.size;
+    const calm = this.calm();
+    let pose: BodyPose;
+    if (flying || held) {
+      const w = held ? wingTurn(air, now - held.flapAt, held.beat) : wingTurn(air, now - this.flight.flapAt);
+      const turn = w ? (w.beating ? w.turn : this.wingAt + (w.turn - this.wingAt) * Math.min(1, dt * WING.ease)) : this.wingAt;
+      body.aloft(turn);
+      pose = { ...AT_REST, dir: this.dir, wings: { turn, open: 1, beating: !!w?.beating }, lean: air.s === GLIDING || air.s === LIFTED ? GLIDE_LEAN * this.dir : 0 };
+    } else if (calm || this.asleep) {
+      body.reset();
+      const breath = this.asleep && !this.calmSleep ? Math.sin((now / SLEEP.breathMs) * Math.PI) * 0.03 : Math.sin(now / 900) * 0.012;
+      pose = { ...AT_REST, dir: this.dir, sy: 1 + breath, rise: this.walk ? Math.abs(Math.sin(now / 140)) * 6 : 0 };
+    } else {
+      const left = this.walk ? Math.hypot(this.walk.to.x - this.pos.x, this.walk.to.y - this.pos.y) + (this.nextWalk ? 1000 : 0) : 0;
+      pose = body.tick({ now, dt: dt * 1000, moving: this.walk !== null, left, gone, dir: this.dir, across: this.across, x: this.pos.x });
+    }
+    this.drawnDir = pose.dir;
+    const mirror = pose.dir * this.drawnFacing;
+
+    // Its head, painted three quarters to a side: never while the look around has it.
+    if (!this.lookTimers.length && (pose.way !== this.bodyWay || (pose.way !== 0 && !this.turned))) {
+      if (pose.way === 0) this.endLook();
+      else if (now >= this.turnAskAt || this.scene.textures.exists(turnLayers(this.kindWorn(), '3q')[0]!)) {
+        this.turnAskAt = now + FLIGHT_ASK_MS;
+        void loadTurnArt(this.scene, this.kindWorn());
+        this.showPaintedHead('3q', pose.way * mirror);
+      }
+      this.bodyWay = pose.way;
+    }
+
+    // Wings out it wears its flight body; its feet are its own while it steps.
+    // Nearly folded, they are the wings its own body is painted with.
+    const flightSet = pose.wings && (pose.wings.open > 0.3 || pose.wings.beating) ? this.flightSet(now) : null;
+    const steps = !flightSet && pose.feet !== null && this.step(now, 0, 0, pose.feet);
+    if (!steps) this.standOnFeet();
+    const low = flightSet ?? this.groundSet();
+    const head = this.turned ?? this.layers;
+    if (flightSet && this.worn !== flightSet) this.placeWings(flightSet[0]!);
+    this.dress(low, head);
+    this.wings.setVisible(!!flightSet);
+    if (pose.wings && flightSet) {
+      this.wingAt = pose.wings.turn;
+      const { open } = pose.wings;
+      for (const w of this.wingSides) w.side.setRotation(this.wingAt * w.dir).setScale(w.dir * (0.34 + 0.66 * open), 0.6 + 0.4 * open);
+    }
+
+    // The body about its feet; a real landing's own squash with it.
+    this.lift = (air.z + pose.z) / unit;
+    this.art.setScale(mirror * pose.sx, pose.sy);
+    this.art.y = -this.lift - pose.rise;
+    this.art.rotation = pose.lean + (slope ? -Math.atan(slope.grade) * SLOPE_LEAN : 0);
+
+    // Its head about its neck, and what hangs loose about the middle of what it hangs from.
+    const neck = { x: this.anchors.neck.x - FEET.x, y: HEAD_CUT[this.kindWorn()] - FEET.y };
+    const about = (c: Phaser.GameObjects.Container, by: { x: number; y: number; rot: number }) => {
+      const r = by.rot * mirror;
+      c.setPosition(neck.x + by.x * mirror - neck.x * Math.cos(r) + neck.y * Math.sin(r), neck.y + by.y - neck.x * Math.sin(r) - neck.y * Math.cos(r)).setRotation(r);
+    };
+    for (const c of [p.behind, p.front, this.head]) about(c, pose.head);
+    hang(this.accentImg, { x: neck.x, y: 190 - FEET.y }, pose.late, mirror, 0.55);
+    hang(p.body[2], { x: neck.x, y: 62 - FEET.y }, pose.late, mirror, 0.4);
+
+    // The light it stands in, and the light it carries.
+    const tone = (((this.light >> 16) & 255) * 0.3 + ((this.light >> 8) & 255) * 0.59 + (this.light & 255) * 0.11) / 255;
+    const reach = gateReach(this.pos.x, this.pos.y) * Math.max(0.4, Math.min(1, (tone - 0.82) / 0.1));
+    const want = this.glow?.strength ?? 0;
+    this.glowAt += (want - this.glowAt) * Math.min(1, dt * 4);
+    const own = this.glowAt * (calm ? 1 : 1 + 0.05 * Math.sin(now / 430));
+    this.layLight(low[0]!, head[0]!, fromEast(this.pos.x), reach, (this.standsOut ? 0.36 : 0.12) * reach + 0.3 * own, this.glow?.tint ?? 0xffe2a0);
+
+    // Its shadow: dark and small right under it, and a long soft one away from the gate; both leave it as it goes up.
+    const ground = this.groundUnder(this.pos, air.z);
+    const high = air.z - ground + pose.z + pose.rise * unit;
+    const up = Math.min(1, high / 90);
+    const angle = shadowAngle(this.pos.x, this.pos.y);
+    p.ground.setPosition(0, -ground / unit);
+    p.contact.setScale((1 - 0.35 * up) * pose.sx).setAlpha(0.95 - 0.68 * up);
+    p.cast.setRotation(Math.atan2(Math.sin(angle) * 2, Math.cos(angle)))
+      .setPosition((Math.cos(angle) * high * 0.5) / unit, (Math.sin(angle) * high * 0.6) / unit)
+      .setAlpha((0.8 - 0.4 * up) * reach * (1 - 0.6 * Math.min(1, own)));
+    p.shade.setVisible(this.standsOut).setAlpha(0.8 * (1 - 0.5 * up));
+    p.pool.setVisible(own > 0.02);
+    if (own > 0.02) p.pool.setTint(this.glow?.tint ?? 0xffe2a0).setDisplaySize(420, 190).setAlpha(0.42 * own * (1 - 0.4 * up));
+
+    this.tickEyes(now, !!this.turned);
+    if (pose.shut && !this.turned) {
+      this.blinkImg.setVisible(true);
+      this.faceImg.setVisible(false);
+    }
+    p.face.setVisible(this.faceImg.visible);
+    p.blink.setVisible(this.blinkImg.visible);
+  }
+  private turnAskAt = 0;
 
   /** Down on the floor or a perch `z` above it: the squash starts, and a hard landing kicks up dust round its feet. */
   private land(now: number, z: number): void {
     this.landedAt = now;
     this.landedHard = landingHardness(this.falling);
+    this.gait?.landed(this.landedHard);
     this.falling = 0;
     if (this.landedHard < LANDING.dust || this.calm() || !this.scene) return;
     const dust = this.scene.add
