@@ -115,6 +115,7 @@ export class LampBell {
   private readonly caps: Record<'ajar' | 'open', Phaser.GameObjects.Image>;
   private shown = '';
   private shadowOf = '';
+  private haloOf = WARM;
 
   constructor(
     private readonly scene: Phaser.Scene,
@@ -164,7 +165,7 @@ export class LampBell {
     this.shadow.setVisible(shows && this.shadowOf === look.species).setY(DOWN.shadow - look.hop);
     if (as === 'bud' && look.ember) this.waits(look.ember);
     if (look.ground !== undefined) this.sink(look.ground);
-    if (look.ground !== undefined && as === 'bud') this.showsThrough(look.light);
+    if (look.ground !== undefined && as === 'bud') this.showsThrough(look.light, look.colour);
     return this;
   }
 
@@ -172,6 +173,7 @@ export class LampBell {
     const key = `${as}:${colour}`;
     if (key === this.shown) return;
     this.shown = key;
+    this.haloOf = colour;
     const f = LOBBY3_LAMP_FRAMES[as];
     const white = petalsTexture(this.scene, as);
     if (onCanvas(this.scene)) {
@@ -191,7 +193,13 @@ export class LampBell {
   }
 
   /** Shut and down in the grass, its light still gives it away: round its head, which is all there is to see. */
-  private showsThrough(light: number): void {
+  private showsThrough(light: number, colour: number): void {
+    // In its owl's own colour, down there too.
+    if (this.haloOf !== colour) {
+      this.haloOf = colour;
+      if (onCanvas(this.scene)) this.halo.setTexture(this.colouredGlow(colour)).setDisplaySize(GLOWS.halo, GLOWS.halo);
+      else this.halo.setTint(colour);
+    }
     this.halo.setVisible(light > 0.01).setAlpha(Math.min(0.5, 1.3 * light)).setY(66);
     this.core.setVisible(light > 0.01).setAlpha(Math.min(0.42, 1.1 * light)).setY(72);
   }

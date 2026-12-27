@@ -27,7 +27,7 @@ export interface Pool {
 
 /** What the room is multiplied by: nothing at the gate and the path, a cool dark at the corners. */
 export const SHADE: readonly Pool[] = [
-  { x: 2400, y: 1050, rx: 3000, ry: 2100, stops: [[0, [255, 255, 255]], [0.36, [248, 251, 255]], [0.6, [186, 206, 228]], [0.82, [116, 146, 182]], [1, [74, 100, 140]]] },
+  { x: 2400, y: 1050, rx: 3000, ry: 2100, stops: [[0, [255, 255, 255]], [0.36, [250, 247, 255]], [0.6, [188, 200, 230]], [0.82, [116, 141, 184]], [1, [74, 97, 142]]] },
 ];
 /** What is added over it: the gate, the pool, the old lamp flower and the seeds in the cup. */
 export const GLOW: readonly Pool[] = [
@@ -50,7 +50,7 @@ const SHAFTS = [
   { turn: 0.05, wide: 640, alpha: 0.07, ms: 37000 },
 ] as const;
 /** What dims round the gate once the visitor's own lamp is lit over it, so the lamp is the brightest thing there: a multiply, under the lamps near it. */
-export const EASED: Pool = { x: 2400, y: 470, rx: 760, ry: 760, stops: [[0, [140, 122, 146]], [0.45, [176, 158, 170]], [1, [255, 255, 255]]] };
+export const EASED: Pool = { x: 2400, y: 470, rx: 760, ry: 760, stops: [[0, [158, 140, 158]], [0.45, [190, 174, 184]], [1, [255, 255, 255]]] };
 const EASED_DEPTH = 640;
 const SHAFT = { x: 2400, y: 430, long: 1750 } as const;
 /** The blush as far as it has climbed, and how finely its front is drawn. */

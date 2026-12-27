@@ -88,6 +88,10 @@ export interface LampOwl {
   look: OwlLook;
   pos: Vec2;
   readonly lookingBack?: boolean;
+  glanceAt?(x: number | null): unknown;
+  delight?(): unknown;
+  /** The ground it stands on, by its light (Owl.standOn), where it is given no light of its own. */
+  standOn?(tint: number): unknown;
 }
 
 /** The visitor's own owl; what it does about the lamp is its own (Owl.ts), where it can. */
@@ -95,8 +99,6 @@ export interface OwnOwl extends LampOwl {
   facing(): 1 | -1;
   readonly lookingBack: boolean;
   startle?(dir: 1 | -1): unknown;
-  glanceAt?(x: number | null): unknown;
-  delight?(): unknown;
   setGlow?(tint: number | null, strength: number): unknown;
 }
 
@@ -160,6 +162,8 @@ export class LobbyView {
   private lastX = 0;
   /** How long the visitor's own lamp has hung lit over the gate (s). */
   private settled = 0;
+  /** How far the gate's own light has gone down for it. */
+  private home = 0;
   private fittedFor = '';
   /** No WebGL on this device: no tints, and no picture fading down its height. */
   private readonly canvas: boolean;
@@ -461,7 +465,7 @@ export class LobbyView {
     // Found out, there is an owl's shadow in it, and the owl can see whose it is.
     g.bell.set({ open, colour, species: f.blush > 0 ? speciesOf(owl.look).id : null, light, turn: turn * 0.5 + (calm ? 0 : 3 * Math.sin(now / 430)) + shake, hop: 0, alpha: 1, ground: y + 2 });
     // Down in the grass it still shines through: it is no good at hiding.
-    g.pool.setVisible(light > 0.02).setPosition(x - side * 34, y + 4).setAlpha(Math.min(0.8, 0.42 * light + (up < 0.5 ? 0.45 : 0)));
+    g.pool.setVisible(light > 0.02).setPosition(x - side * 34, y + 4).setAlpha(Math.min(0.8, 0.42 * light + (up < 0.5 ? 0.16 : 0)));
     const wiggle = calm ? 0 : (tremble * 5 + (up < 0.5 ? 2.4 : 0)) * Math.sin(now / 48);
     g.tufts[0].setPosition(x, y + 6).setAngle(wiggle).setDepth(y + 0.2);
     const down = Math.max(0, Math.min(1, (0.85 - up) * 6));
@@ -488,7 +492,9 @@ export class LobbyView {
   /** The tree's blush, and the blossoms that open in its wake; they stay. */
   private showBlush(f: LampFrame, step: number): void {
     this.shade?.setBlush(f.blush);
-    this.shade?.setHome?.(Math.max(0, Math.min(1, f.own)));
+    // The gate goes down for the lamp as slowly as a breath let out.
+    this.home += (Math.max(0, Math.min(1, f.own)) - this.home) * Math.min(1, step * 1.1);
+    this.shade?.setHome?.(this.home < 0.004 ? 0 : this.home > 0.996 ? 1 : this.home);
     this.settled = f.own > 0.98 ? this.settled + step : 0;
     this.bloomed = Math.max(this.bloomed, f.blush);
     if (this.bloomed <= 0) return;
@@ -547,6 +553,7 @@ export class LobbyView {
     const since = this.since(now);
     const step = this.lampsAt ? Math.min(0.1, (now - this.lampsAt) / 1000) : 0;
     this.lampsAt = now;
+    if (this.canvas) for (const o of others) o.standOn?.(this.lightAt(o.pos, Infinity, calm));
     const by = new Map(others.map((o) => [o.id, o]));
     const at = this.row.owls(by.keys());
     const owner = new Map<number, LampOwl>();
@@ -557,7 +564,10 @@ export class LobbyView {
       const o = owner.get(i);
       const lit = litAt(b.y + 260, since, calm);
       b.open = toward(b.open, o && lit >= 1 ? 1 : 0);
-      if (o && b.owl !== o.id && b.open < 0.05 && this.ringing === 0 && since > 6000 && since < Infinity) this.sound?.play('other', 0);
+      if (o && b.owl !== o.id && b.open < 0.05 && this.ringing === 0 && since > 6000 && since < Infinity) {
+        this.sound?.play('other', 0);
+        this.greet(o, others);
+      }
       b.owl = o?.id ?? null;
       b.bell.set({ open: b.open, colour: o ? this.colourOf(o.look) : GOLD, species: o ? speciesOf(o.look).id : null, light: 1, turn: sway(i) * (o ? 1 : 0.7), hop: o ? this.hopOf(o, now) : 0, alpha: 0.35 + 0.65 * lit, ember: calm ? 0.3 * lit : lit * (0.22 + 0.5 * Math.max(0, Math.sin(now / 900 - i * 0.55)) ** 6) });
     });
@@ -584,6 +594,18 @@ export class LobbyView {
   /** Whether the tree has the owl's eye just now: from finding its lamp out until that lamp has hung a while. Nothing else is said meanwhile. */
   get busy(): boolean {
     return this.lamp.mood !== 'asleep' && this.lamp.mood !== 'shy' && this.settled < 5;
+  }
+
+  /** An owl's own lamp opens as it comes in: it is glad of it, and a few owls close by look over at it. */
+  private greet(o: LampOwl, others: readonly LampOwl[]): void {
+    o.delight?.();
+    let looks = 0;
+    for (const p of this.me ? [this.me, ...others] : others) {
+      if (p === o || looks >= 4 || Math.hypot(p.pos.x - o.pos.x, p.pos.y - o.pos.y) > 900) continue;
+      looks++;
+      p.glanceAt?.(o.pos.x);
+      this.scene.time.delayedCall(1100 + 260 * looks, () => p.glanceAt?.(null));
+    }
   }
 
   /** How far the tree's light has come on at its gate (0 to 1). */

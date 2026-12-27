@@ -973,7 +973,7 @@
     "painted-owl-snowy-turn-3q-l-face": {"size": [200, 240], "drawn": [26, 47, 91, 46], "centre": [71.5, 70], "solid": [27, 48, 89, 44]},
     "painted-owl-snowy-turn-back-accent": {"size": [200, 240], "drawn": [10, 34, 151, 206], "centre": [85.5, 137], "solid": [11, 35, 149, 204]},
     "painted-owl-snowy-turn-back-belly": {"size": [200, 240], "drawn": [6, 20, 89, 202], "centre": [50.5, 121], "solid": [9, 22, 85, 197]},
-    "painted-owl-snowy-turn-back-body": {"size": [200, 240], "drawn": [5, 19, 156, 221], "centre": [83, 129.5], "solid": [6, 20, 154, 220]},
+    "painted-owl-snowy-turn-back-body": {"size": [200, 240], "drawn": [6, 19, 155, 221], "centre": [83.5, 129.5], "solid": [6, 20, 154, 220]},
     "painted-owl-snowy-turn-back-face": {"size": [200, 240], "drawn": null, "centre": null, "solid": null},
     "painted-owl-snowy-turn-side-accent": {"size": [200, 240], "drawn": [10, 23, 151, 217], "centre": [85.5, 131.5], "solid": [11, 24, 149, 215]},
     "painted-owl-snowy-turn-side-belly": {"size": [200, 240], "drawn": [6, 20, 133, 202], "centre": [72.5, 121], "solid": [11, 49, 107, 170]},
