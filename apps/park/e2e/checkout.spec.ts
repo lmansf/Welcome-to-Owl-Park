@@ -1,7 +1,7 @@
 import { createHmac } from 'node:crypto';
 import { devices, type APIRequestContext, type Browser, type BrowserContextOptions, type Page } from '@playwright/test';
 import { expect, test } from './fixtures';
-import { E2E_ADMIN_KEY, E2E_STORE, STORE_CARD, enterAsGuest, expectStoreCard, state, storeContinue, walkToDoor } from './helpers';
+import { E2E_ADMIN_KEY, E2E_STORE, STORE_CARD, enterAsGuest, expectStoreCard, state, storeContinue, walkToDoor, THROUGH_GATE_MS } from './helpers';
 
 /**
  * Buying a ticket without leaving the park (OP-175), the turnstiles' sale (OP-180), through the room
@@ -68,7 +68,7 @@ async function arrive(browser: Browser, device: BrowserContextOptions, blockPopu
 async function buyInside(page: Page): Promise<void> {
   await walkToDoor(page, 'gate');
   await enterAsGuest(page);
-  await expect.poll(async () => (await state(page)).room, { timeout: 20_000 }).toBe('hub');
+  await expect.poll(async () => (await state(page)).room, { timeout: THROUGH_GATE_MS }).toBe('hub');
   await expect.poll(async () => (await state(page)).spectator, { timeout: 15_000 }).toBe(true);
   await page.locator('[data-spectator-get="badge"]').click();
   await expect(page.locator(STORE_CARD)).toBeVisible({ timeout: 15_000 });
@@ -207,7 +207,7 @@ test.describe('buying a ticket without leaving the park (OP-175)', () => {
     // Before the turnstiles, then through them with the ticket, with no other step.
     await expect(popup.locator('[data-ticket-card]')).toContainText('Your visit starts now', { timeout: 20_000 });
     await expect(popup.locator(STORE_CARD)).toBeHidden();
-    await expect.poll(async () => (await state(popup)).room, { timeout: 20_000 }).toBe('hub');
+    await expect.poll(async () => (await state(popup)).room, { timeout: THROUGH_GATE_MS }).toBe('hub');
     // Through the turnstiles with the ticket: a visitor, not a spectator.
     await expect.poll(async () => (await state(popup)).connected, { timeout: 20_000 }).toBe(true);
     expect((await state(popup)).spectator).toBe(false);
