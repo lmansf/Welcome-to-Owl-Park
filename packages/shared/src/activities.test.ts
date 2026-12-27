@@ -17,6 +17,7 @@ import {
   FISHING_ROOM,
   FISHING_SPOT,
   LANTERNS,
+  LANTERN_BURN_MAX_MS,
   LANTERN_BURN_MS,
   LANTERN_EVERY_MS,
   LANTERN_FLOOR,
@@ -99,6 +100,15 @@ describe('the lanterns', () => {
     const s = (lightLantern(darkLanterns(), 'v_a', under(0), T0) as { state: LanternState }).state;
     expect(Object.keys(lanternsAt(s, T0 + LANTERN_BURN_MS - 1).lit)).toEqual(['lantern-1']);
     expect(lanternsAt(s, T0 + LANTERN_BURN_MS)).toEqual(darkLanterns());
+  });
+
+  it('a host may burn its own lanterns longer, up to two minutes, never for good', () => {
+    const lit = (burnMs: number) => (lightLantern(darkLanterns(), 'v_a', under(0), T0, 0, undefined, burnMs) as { state: LanternState }).state.lit['lantern-1'];
+    expect(lit(60_000)).toBe(T0 + 60_000);
+    expect(lit(10 * 60_000)).toBe(T0 + LANTERN_BURN_MAX_MS);
+    expect(lit(Number.POSITIVE_INFINITY)).toBe(T0 + LANTERN_BURN_MS);
+    expect(lit(0)).toBe(T0 + LANTERN_BURN_MS);
+    expect(LANTERN_BURN_MAX_MS).toBe(120_000);
   });
 
   it('one owl alone can light the whole beam; it then glows and pays everyone who helped', () => {
