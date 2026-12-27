@@ -2935,6 +2935,8 @@ export class RoomScene extends Phaser.Scene {
   interact(): boolean {
     if (!this.built || this.leaving) return false;
     const action = this.actions[0];
+    // The visitor's lamp is up behind it, whether or not its words are showing just now: a look round finds it.
+    if (!action && this.lobbyView?.lampUp(Date.now()) && !this.me.walking && this.flier.air.s === GROUNDED) return this.emote(LOOK_EMOTE);
     if (!action) return false;
     action.run();
     return true;

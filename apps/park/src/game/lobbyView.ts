@@ -682,6 +682,11 @@ export class LobbyView {
     return this.lamp.hint(now);
   }
 
+  /** Whether the visitor's lamp stands open in the grass, to be found. */
+  lampUp(now: number): boolean {
+    return this.lamp.isUp(now);
+  }
+
   /** Sizes and places what does not scroll with the room: whenever the camera is fitted again, or drawn back and in. */
   fit(): void {
     const cam = this.scene.cameras.main;

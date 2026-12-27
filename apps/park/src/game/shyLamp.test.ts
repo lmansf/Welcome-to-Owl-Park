@@ -37,6 +37,23 @@ describe('the lamp the tree is too shy to hand over', () => {
     }
   });
 
+  it('is found by a look round while its words are not showing: as it comes up, and while they rest', () => {
+    for (const wait of [LAMP.upMs, LAMP.upMs + LAMP.hintMs + LAMP.hintForMs + 200]) {
+      const r = new Run();
+      r.for(LAMP.firstMs);
+      while (!r.lamp.isUp(r.now)) r.for(16);
+      if (wait > LAMP.upMs) {
+        r.for(LAMP.hintMs);
+        r.lamp.hint(r.now);
+        r.for(LAMP.hintForMs + 200);
+      }
+      expect(r.lamp.hint(r.now)).toBe(false);
+      expect(r.lamp.isUp(r.now)).toBe(true);
+      r.for(32, { lookingBack: true });
+      expect(r.lamp.mood).toBe('caught');
+    }
+  });
+
   it('dares nearer while the owl keeps still, a step at a time, and no nearer than it dares', () => {
     const r = new Run();
     r.for(UP);
