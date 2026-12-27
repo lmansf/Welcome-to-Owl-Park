@@ -182,10 +182,9 @@ export type LobbyTuftName = Exclude<keyof typeof LOBBY3_TUFT_FRAMES, 'rim' | 'bo
 /** Where each clump stands: x and y of its foot (room px), which, how big, and whether it is flipped. */
 export const LOBBY3_TUFTS: ReadonlyArray<readonly [x: number, y: number, which: LobbyTuftName, size: number, flip: 0 | 1]> = [
   // Up the path to the gate: one just off its middle, so an owl going straight up passes behind it.
-  [2462, 1338, 'broad-gold', 1, 0],
+  [2462, 1338, 'broad-gold', 0.9, 0],
   [2286, 1322, 'low-gold', 0.95, 1],
   [2678, 1296, 'star-gold', 0.95, 0],
-  [2606, 1318, 'low-gold', 0.8, 0],
   [2064, 1390, 'tall-gold', 0.95, 1],
   // Either side of the ring: to the log and the leaves, and to the pool.
   [2804, 1746, 'star-cool', 1, 0],
