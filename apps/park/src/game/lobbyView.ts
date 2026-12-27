@@ -9,8 +9,8 @@
  * - Every owl in the room drawn in the light of the ground it stands on.
  * - The views in the windows, each a little way behind its opening, so they slide as an owl walks past.
  * - The tree's own face (shyTree.ts), in its bark: a smile over the gate, two eyes, and two sprays of leaves it hides them behind, playing
- *   peekaboo with the visitor's owl. Its light gives it away (strayLight.ts), and so does the pool, which
- *   shows it whole, looking out and smiling, whatever it is doing up there.
+ *   peekaboo with the visitor's owl. Its light gives it away (strayLight.ts). The pool shows the lit gate
+ *   upside down, plainer as an owl comes near.
  * - The tree's breath, slow, out of its gate and up through the rising air, with leaves turning in it.
  * - An acorn out of the row the tree has set along the log for company, nudged toward an owl that comes by.
  * - The log, the leaves and the nest, cut out so an owl can walk behind them (or, the leaves, over them).
@@ -360,7 +360,7 @@ export class LobbyView {
     return this.tree.caughtFor(now);
   }
 
-  /** What the pool shows: the tree's whole face, plainer as the owl comes near. It never hides down there. */
+  /** What the pool shows: the lit gate, upside down, plainer as the owl comes near. */
   private showPool(now: number, owl: Vec2, lit: number, step: number): void {
     if (!this.pool) return;
     const near = Math.hypot(owl.x - LOBBY3_POOL.pos.x, owl.y - LOBBY3_POOL.pos.y) < NEAR_BY.pool;

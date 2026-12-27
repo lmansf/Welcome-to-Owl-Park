@@ -150,7 +150,7 @@ export const LOBBY3_HANDS: readonly string[] = [lobbyArt('hand-left'), lobbyArt(
 /** Its smile, in the bark over the gate: two frames, one over the other (smiling, laughing), each `w` by `h`. */
 export const LOBBY3_SMILE: { key: string; pos: Vec2; w: number; h: number } = { key: lobbyArt('smile'), pos: { x: 2398, y: 300 }, w: 420, h: 200 };
 
-/** What the pool shows of the tree: not what stands over it, but its whole face, the right way up, looking out and smiling. */
+/** What the pool shows of the tree: its lit gate, upside down in the water. No face: eyes looking up out of water are not friendly to everyone. */
 export const LOBBY3_POOL: { key: string; pos: Vec2; w: number; h: number } = { key: lobbyArt('pool-tells'), pos: { x: 900, y: 1490 }, w: 720, h: 330 };
 
 /** The one acorn that rolls, out of the row set along the log: where it lies, how big it is, and how far to either side it may roll. */
