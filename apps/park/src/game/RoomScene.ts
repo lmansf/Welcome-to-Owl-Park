@@ -256,7 +256,7 @@ import { PuzzleMarker, markKey, type PuzzleMarkKind, type PuzzleMarkLook } from 
 import { StreetDoors, addNestsSign, addParkSign } from './street';
 import { LOBBY_WORDS, LOOK_BEHIND, NO_NESTS_WORDS, roomWithNewLobby, roomWithoutNests, startWithoutNests } from './noNests';
 import { FOLLOW_EASE, cameraBounds, followEaseAt, followLead, rowAcross, type CoveredEdges } from './hudInset';
-import { LOBBY_OVER_ROW, RISE_HEAD, lookBetween, openingAt, restAt, riseBack, screenZoom, LOBBY_CAUGHT, LOBBY_LANDING, LOBBY_OPENING, LOBBY_VIEW, caughtLook, landingClose, coverZoom, townZoom, wholeLook, wholeZoom, type Look } from './townView';
+import { LOBBY_OVER_ROW, RISE_HEAD, lookBetween, openingAt, restAt, riseBack, screenZoom, LOBBY_CAUGHT, LOBBY_LANDING, LOBBY_OPENING, LOBBY_VIEW, caughtLook, ringLook, landingClose, coverZoom, townZoom, wholeLook, wholeZoom, type Look } from './townView';
 import { SizeLabels } from './sizeLabels';
 import { CourseTipSigns, type Box } from './courseTipSigns';
 import { courseTips, tipFor } from './courseTips';
@@ -678,7 +678,7 @@ export class RoomScene extends Phaser.Scene {
   /** The new lobby's painting (lobbyView.ts) while in it, and whether the owl comes down into its ring as it arrives. */
   private lobbyView: LobbyView | null = null;
   private landsInRing = false;
-  /** The camera is on the tree being caught (frameCaught). */
+  /** The camera stands back for the tree's face: by its ring, or as it is caught (frameCaught). */
   private caughtCam = false;
   /** The downdraft that has taken the owl down, until it lands. */
   private diving: Downdraft | null = null;
@@ -5553,11 +5553,12 @@ export class RoomScene extends Phaser.Scene {
   /** The owl's own view just now: the zoom it is followed at, and where that camera rests (`covered`: what the HUD covers, hudInset.ts). */
   private nearLook(covered: CoveredEdges): Look {
     const { width, height } = this.scale.gameSize;
-    const zoom = this.viewZoom({ w: width, h: height });
+    const back = this.standsBack();
+    const zoom = this.viewZoom({ w: width, h: height }) * (1 - LOBBY_CAUGHT.back * back);
     const view = { w: width / zoom, h: height / zoom };
     const bounds = cameraBounds(this.room.size, this.viewEdges(covered), this.cfg.pixelRatio / zoom);
     const at = this.followed();
-    const lead = this.leadOver(view.h);
+    const lead = this.leadOver(view.h) + view.h * LOBBY_CAUGHT.up * back;
     return { zoom, ...restAt({ x: at.x, y: at.y - lead }, view, bounds) };
   }
 
@@ -5589,15 +5590,22 @@ export class RoomScene extends Phaser.Scene {
     cam.centerOn(look.x, look.y);
   }
 
+  /** How far back the camera stands (0 to 1) for the tree's face, by where the owl is: all the way at the new lobby's ring. A phone held upright sees it whole as it is. */
+  private standsBack(): number {
+    if (!this.lobbyView || this.rowCovered > 0) return 0;
+    return ringLook(this.me.pos.x - rectCenter(lobbyPiece('arrival').rect).x);
+  }
+
   /**
-   * The tree has been caught (lobbyView.ts): the camera draws back and up a little, so its whole face is on
-   * screen with the owl for as long as it lasts, and comes back.
+   * By the new lobby's ring, and wherever the owl is as it catches the tree (lobbyView.ts), the camera
+   * stands back and looks up a little, so the tree's whole face is on screen with the owl.
    */
   private frameCaught(now: number): void {
     const t = this.lobbyView?.caughtFor(now) ?? null;
-    if (this.opening || this.rise?.back || (t === null && !this.caughtCam)) return;
+    const by = this.standsBack();
+    if (this.opening || this.rise?.back || (t === null && by <= 0 && !this.caughtCam)) return;
     const cam = this.cameras.main;
-    const k = t === null || this.calm() ? 0 : caughtLook(t, CAUGHT_MS);
+    const k = Math.max(by, t === null || this.calm() ? 0 : caughtLook(t, CAUGHT_MS));
     this.caughtCam = k > 0;
     if (!this.caughtCam) return this.fitCamera();
     const zoom = this.viewZoom({ w: this.scale.gameSize.width, h: this.scale.gameSize.height });

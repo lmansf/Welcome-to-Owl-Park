@@ -118,6 +118,14 @@ export function caughtLook(t: number, whole: number): number {
   return Math.min(ease(t / LOBBY_CAUGHT.inMs), ease((whole - t) / LOBBY_CAUGHT.outMs));
 }
 
+/** By the new lobby's ring the camera stands back as for the tree caught, so its whole face is in the picture: all the way within `full` (room px) of the ring's middle to either side, not at all from `none`. */
+export const LOBBY_RING = { full: 420, none: 1050 } as const;
+
+/** How far back the camera stands (0 to 1) for an owl `away` (room px) to one side of the ring's middle: by where it is, so it eases as the owl walks. */
+export function ringLook(away: number): number {
+  return ease((LOBBY_RING.none - Math.abs(away)) / (LOBBY_RING.none - LOBBY_RING.full));
+}
+
 export type OpeningTimes = { readonly [K in keyof typeof OPENING]: number };
 
 /** Smooth at both ends. */

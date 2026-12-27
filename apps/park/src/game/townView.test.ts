@@ -2,7 +2,7 @@ import { describe, expect, it } from 'vitest';
 import { LOBBY3_EYES, LOBBY3_H, LOBBY3_W, ROOM_H, seenFromSide } from '@owl-park/shared';
 import { LOBBY3_ROOM } from '@owl-park/shared/rooms';
 import { ROOMS } from '../rooms';
-import { LOBBY_OPENING, LOBBY_CAUGHT, LOBBY_LANDING, caughtLook, landingClose, LOBBY_VIEW, OPENING, RISE_HEAD, TOWN_VIEW, coverZoom, lookBetween, openingAt, openingOver, restAt, riseBack, screenZoom, townZoom, wholeLook, wholeZoom, type Size } from './townView';
+import { LOBBY_OPENING, LOBBY_RING, ringLook, LOBBY_CAUGHT, LOBBY_LANDING, caughtLook, landingClose, LOBBY_VIEW, OPENING, RISE_HEAD, TOWN_VIEW, coverZoom, lookBetween, openingAt, openingOver, restAt, riseBack, screenZoom, townZoom, wholeLook, wholeZoom, type Size } from './townView';
 
 const HALL = ROOMS['m3-hall']!.size;
 const LOBBY = ROOMS['lobby']!.size;
@@ -270,5 +270,9 @@ describe('the new lobby’s two moments for the camera', () => {
     expect([0, 4000].map((t) => caughtLook(t, 4000))).toEqual([0, 0]);
     expect(caughtLook(2000, 4000)).toBe(1);
     expect(LOBBY_CAUGHT.back).toBeLessThan(0.2);
+    // By the ring it stands back already, and comes in as the owl walks off to either side.
+    expect([0, LOBBY_RING.full, -LOBBY_RING.full].map(ringLook)).toEqual([1, 1, 1]);
+    expect([LOBBY_RING.none, -2000].map(ringLook)).toEqual([0, 0]);
+    expect(ringLook(700)).toBeCloseTo(ringLook(-700), 9);
   });
 });
