@@ -56,7 +56,7 @@ function petalsTexture(scene: Phaser.Scene, name: 'ajar' | 'open'): string {
 
 /** Petals with a light in them are paler than the light they throw. */
 function paler(colour: number): number {
-  const up = (shift: number) => Math.round(((colour >> shift) & 255) * 0.74 + 255 * 0.26) << shift;
+  const up = (shift: number) => Math.round(((colour >> shift) & 255) * 0.9 + 255 * 0.1) << shift;
   return up(16) | up(8) | up(0);
 }
 

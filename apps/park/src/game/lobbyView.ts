@@ -129,6 +129,12 @@ export function isPaintedLobby(room: { id: string }): boolean {
   return room.id === LOBBY3_ID;
 }
 
+
+/** The two small lights at the foot of the room (painted in the ground): no fern lies over them either. */
+const LANDMARKS = [
+  { x: 640, y: 2060, w: 380, h: 420 },
+  { x: 3890, y: 2110, w: 400, h: 240 },
+] as const;
 export class LobbyView {
   private readonly far: Phaser.GameObjects.Image | null;
   private readonly ferns: Array<{ img: Phaser.GameObjects.Image; side: 1 | -1; end: 1 | -1 }> = [];
@@ -787,7 +793,7 @@ export class LobbyView {
     const half = fernHalf(view);
     const mid = { x: LOBBY3_W / 2, y: LOBBY3_H / 2 };
     const own = this.last ? [{ x: this.lastX - 120, y: this.last.y - 210, w: 240, h: 250 }] : [];
-    const clear = [...LOBBY3_USED, ...own].map((r) => ({ x: r.x - seen.x, y: r.y - seen.y, w: r.w, h: r.h }));
+    const clear = [...LOBBY3_USED, ...LANDMARKS, ...own].map((r) => ({ x: r.x - seen.x, y: r.y - seen.y, w: r.w, h: r.h }));
     // Out of the screen as far as they like, and only a little into it.
     const off = (v: number, out: 1 | -1) => (v * out > 0 ? v : Math.sign(v) * Math.min(BRUSH.in, Math.abs(v)));
     for (const { img, side, end } of this.ferns) {
