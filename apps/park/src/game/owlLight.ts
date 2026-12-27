@@ -120,10 +120,10 @@ export function litPicture(alpha: ArrayLike<number>, side: LightSide, w: number 
       const soft = Math.max(0, turned) * form * (0.4 + 0.12 * brush) * (1 - 0.6 * low);
       const warm = clamp01(lit * 0.92 + soft);
       const away = clamp01((-turned * 1.15 + 0.1 + 0.2 * brush) * 1.25);
-      const cool = clamp01(away * clamp01(form * 1.2) * 0.64 + low * low * (3 - 2 * low) * 0.4);
+      const cool = clamp01(away * clamp01(form * 1.2) * 0.78 + low * low * (3 - 2 * low) * 0.4);
       // The grass is lit too, and some of that comes back up into the shade along its foot.
-      const back = rim * clamp01(0.35 - faces) * clamp01((y / h - 0.5) / 0.3) * 0.5;
-      const edge = line * clamp01(0.5 - facesLine) * 0.55;
+      const back = rim * clamp01(0.35 - faces) * clamp01((y / h - 0.5) / 0.3) * 0.68;
+      const edge = line * clamp01(0.5 - facesLine) * 0.74;
       // Laid one over another: the shade, then the outline's own hue, then the light.
       let ca: number = cool;
       let cr: number = LIT.cool[0];

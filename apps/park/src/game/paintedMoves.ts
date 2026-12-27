@@ -86,10 +86,10 @@ export function turnedHat(id: SpeciesId): number {
  */
 export const FEET_ART: Readonly<Record<SpeciesId, { top: number; split: number; feathered?: true; legs?: true }>> = {
   'great-horned': { top: 225, split: 79 },
-  barn: { top: 226, split: 87 },
+  barn: { top: 229, split: 87 },
   snowy: { top: 224, split: 77, feathered: true },
-  burrowing: { top: 208, split: 98.5, legs: true },
-  screech: { top: 227.5, split: 79 },
+  burrowing: { top: 183, split: 98.5, legs: true },
+  screech: { top: 230, split: 79 },
 };
 
 /** How a foot steps (owl canvas pixels): how high it lifts, how far it reaches, and how far a planted one holds the ground as the body rises. */

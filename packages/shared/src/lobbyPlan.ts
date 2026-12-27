@@ -126,9 +126,9 @@ export const LOBBY3_GROUND: readonly RoomTile[] = [0, 1, 2].flatMap((row) => [0,
  * behind the trunks, the ferns close to the eye, and the ground round the path with the tree's light
  * still off, laid over the lit ground at `LOBBY3_DARK` until the light comes on; and, laid by lobbyShade.ts,
  * the grass and ferns along the room's foot, nearer than any owl, and the rose light under the tree's bark when it blushes;
- * and what lies past the room's foot, where the steps go down (`past`), and what stands up in its grass (`tufts`, below).
+ * and what lies past the room's foot, where the steps go down (`past`), what stands up in its grass (`tufts`, below), and the dark leaves nearest of all down both sides of the screen (`edge`, lobbyMist.ts).
  */
-export const LOBBY3_LAYERS = { far: lobbyArt('far'), near: lobbyArt('near'), dark: lobbyArt('dark'), front: lobbyArt('front'), blush: lobbyArt('blush'), past: lobbyArt('past'), tufts: lobbyArt('tufts') } as const;
+export const LOBBY3_LAYERS = { far: lobbyArt('far'), near: lobbyArt('near'), dark: lobbyArt('dark'), front: lobbyArt('front'), blush: lobbyArt('blush'), past: lobbyArt('past'), tufts: lobbyArt('tufts'), edge: lobbyArt('edge') } as const;
 export const LOBBY3_DARK: Rect = { x: 1500, y: 150, w: 1800, h: 1800 };
 export const LOBBY3_FOOT_LEAVES: Rect = { x: 1400, y: 2370, w: 2000, h: 340 };
 /** The way out goes on past the room's foot: steps down into a misty glade, and the lit windows of the park a long way off. Only a little of it is ever seen, over the buttons. */

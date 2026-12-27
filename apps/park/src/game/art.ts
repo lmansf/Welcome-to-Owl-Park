@@ -725,6 +725,7 @@ export const ART: Record<string, ArtSpec> = {
   [LOBBY3_LAYERS.front]: { w: 1000, h: 170, kind: 'layer' },
   [LOBBY3_LAYERS.blush]: { w: 900, h: 352, kind: 'layer' },
   [LOBBY3_LAYERS.past]: { w: 1600, h: 140, kind: 'layer' },
+  [LOBBY3_LAYERS.edge]: { w: 480, h: 540, kind: 'layer' },
   [LOBBY3_LAYERS.tufts]: { ...LOBBY3_TUFT_SHEET, kind: 'layer' },
   [LOBBY3_LAYERS.dark]: { w: LOBBY3_DARK.w, h: LOBBY3_DARK.h, kind: 'layer' },
   ...Object.fromEntries(LOBBY3_VIEWS.map((v) => [v.key, { w: v.rect.w + 2 * LOBBY3_VIEW_MARGIN, h: v.rect.h + 2 * LOBBY3_VIEW_MARGIN, kind: 'layer' as const }])),
