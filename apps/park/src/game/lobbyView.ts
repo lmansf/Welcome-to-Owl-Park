@@ -178,6 +178,8 @@ export class LobbyView {
   private readonly blossoms: Phaser.GameObjects.Image[] = [];
   private bloomed = 0;
   private spark: Phaser.GameObjects.Image[] = [];
+  /** Where the light an owl carries is just now (room px). */
+  private follows: Vec2 | null = null;
   private heldColour = '';
   private wasCarried = false;
   private beckon: Phaser.GameObjects.Image | null = null;
@@ -673,13 +675,21 @@ export class LobbyView {
       owl.admire?.(o.x, o.y + 110 * o.size, 2600);
     }
     this.beckon?.setVisible(f.beckons > 0.02).setAlpha(0.55 * f.beckons * (0.8 + 0.2 * Math.sin(now / 380)));
-    const held = { x: owl.pos.x + HELD.x, y: owl.pos.y + HELD.y };
+    // It bobs along over the owl's shoulder, a little behind it.
+    const calm = this.opts.calm();
+    const over = { x: owl.pos.x + HELD.x - owl.facing() * 58, y: owl.pos.y + HELD.y - 62 + (calm ? 0 : 9 * Math.sin(now / 310)) };
+    const lag = !this.follows || calm ? 1 : 0.14;
+    this.follows = { x: (this.follows?.x ?? over.x) + (over.x - (this.follows?.x ?? over.x)) * lag, y: (this.follows?.y ?? over.y) + (over.y - (this.follows?.y ?? over.y)) * lag };
+    const held = this.follows;
     const g = f.ground;
     const from = f.hop?.to === 'gate' && !f.hop.lamp ? held : { x: g.x - g.side * 96, y: g.y - 84 };
     const to = f.hop?.to === 'gate' ? { x: o.x, y: o.y + 120 * o.size } : held;
     for (const [i, img] of this.spark.entries()) {
-      img.setVisible(f.hop !== null);
-      if (!f.hop) continue;
+      img.setVisible(f.hop !== null || f.carried);
+      if (!f.hop) {
+        if (f.carried) img.setPosition(held.x, held.y).setAlpha(i ? 0.95 : 0.6);
+        continue;
+      }
       const t = f.hop.t * f.hop.t * (3 - 2 * f.hop.t);
       img.setPosition(from.x + (to.x - from.x) * t, from.y + (to.y - from.y) * t - Math.sin(t * Math.PI) * (f.hop.to === 'gate' ? 60 : 110)).setAlpha(i ? 1 : 0.5);
     }
