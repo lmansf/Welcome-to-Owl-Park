@@ -1,6 +1,6 @@
 import { devices, type APIRequestContext, type Browser, type BrowserContextOptions, type Page } from '@playwright/test';
 import { expect, test } from './fixtures';
-import { E2E_ADMIN_KEY, GATE_ASK, STORE_CARD, dist, enterAsGuest, settleCamera, state, toScreen, walkAndStop, walkToDoor } from './helpers';
+import { E2E_ADMIN_KEY, GATE_ASK, STORE_CARD, dist, enterAsGuest, settleCamera, state, toScreen, walkAndStop, walkToDoor, THROUGH_GATE_MS } from './helpers';
 
 /**
  * The opening switch (OP-067) through the room server: the keepers flip the front gate with the
@@ -20,7 +20,7 @@ const PHONE: BrowserContextOptions = { ...devices['Pixel 7'] };
 async function inAsSpectator(page: Page): Promise<void> {
   await expect(page.locator(STORE_CARD)).toBeHidden();
   await enterAsGuest(page);
-  await expect.poll(async () => (await state(page)).room, { timeout: 20_000 }).toBe('hub');
+  await expect.poll(async () => (await state(page)).room, { timeout: THROUGH_GATE_MS }).toBe('hub');
   await expect.poll(async () => (await state(page)).spectator, { timeout: 15_000 }).toBe(true);
 }
 
@@ -140,7 +140,7 @@ test.describe('the opening switch (OP-067)', () => {
       if (device === PHONE) await ask.locator('[data-gate-ask="guest"]').tap();
       else await ask.locator('[data-gate-ask="guest"]').click();
       await expect(ask).toBeHidden();
-      await expect.poll(async () => (await state(a)).room, { timeout: 20_000 }).toBe('hub');
+      await expect.poll(async () => (await state(a)).room, { timeout: THROUGH_GATE_MS }).toBe('hub');
       await expect.poll(async () => (await state(a)).spectator, { timeout: 15_000 }).toBe(true);
       await a.context().close();
     });
@@ -150,7 +150,7 @@ test.describe('the opening switch (OP-067)', () => {
     // Open: the turnstiles sell nothing and ask nothing, and the owl walks on in.
     const inside = await arrive(browser, COMPUTER);
     await walkToDoor(inside, 'gate');
-    await expect.poll(async () => (await state(inside)).room, { timeout: 20_000 }).toBe('hub');
+    await expect.poll(async () => (await state(inside)).room, { timeout: THROUGH_GATE_MS }).toBe('hub');
     await expect(inside.locator(STORE_CARD)).toBeHidden();
 
     // The keepers close the gate: the owl inside goes on from room to room.
@@ -180,7 +180,7 @@ test.describe('the opening switch (OP-067)', () => {
     await expect(holder.getByText('Your ticket is in your wallet')).toBeVisible({ timeout: 10_000 });
     await walkToDoor(holder, 'gate');
     await expect(holder.locator('[data-ticket-card]')).toContainText('Your visit starts now', { timeout: 15_000 });
-    await expect.poll(async () => (await state(holder)).room, { timeout: 20_000 }).toBe('hub');
+    await expect.poll(async () => (await state(holder)).room, { timeout: THROUGH_GATE_MS }).toBe('hub');
     await expect.poll(async () => (await state(holder)).connected, { timeout: 20_000 }).toBe(true);
     expect((await state(holder)).spectator).toBe(false);
     await expect(holder.locator('[data-spectator].show')).toHaveCount(0);
@@ -233,7 +233,7 @@ test.describe('the opening switch (OP-067)', () => {
       expect(flown).toBeLessThan(90_000);
       // On through the turnstiles, with the gate taking tickets: in as a guest, with no question on the way.
       await walkToDoor(page, 'gate');
-      await expect.poll(async () => (await state(page)).room, { timeout: 25_000 }).toBe('hub');
+      await expect.poll(async () => (await state(page)).room, { timeout: THROUGH_GATE_MS }).toBe('hub');
       await expect.poll(async () => (await state(page)).spectator, { timeout: 15_000 }).toBe(true);
       await expect.poll(seen, { timeout: 10_000 }).toContain('Welcome in! Follow the feathers to the next place to fly.');
       expect(await asked()).toBe(false);

@@ -299,3 +299,45 @@ test.describe('bringing a friend (OP-056), a preview with ?friends=1', () => {
     await bea.context().close();
   });
 });
+
+/**
+ * The friend code card reads on the Menu's cream (OP-520). The code was the park's pale gold, about
+ * 1.2 to 1 on the card, and Protect this owl had the Menu's dark words on the HUD's dark slate. Each is
+ * measured here as the browser draws it, against the nearest background behind it: the code at 3 to 1
+ * or better (large text), the button's words at 4.5 to 1 or better.
+ */
+async function contrastOf(target: Locator): Promise<number> {
+  return target.evaluate((node) => {
+    const rgb = (c: string) => (c.match(/[\d.]+/g) ?? []).map(Number);
+    const opaque = (c: string) => {
+      const v = rgb(c);
+      return v.length >= 3 && (v.length < 4 || v[3]! > 0.5);
+    };
+    let back: Element | null = node;
+    while (back && !opaque(getComputedStyle(back).backgroundColor)) back = back.parentElement;
+    const lum = (c: number[]) =>
+      c
+        .slice(0, 3)
+        .map((v) => v / 255)
+        .map((v) => (v <= 0.04045 ? v / 12.92 : ((v + 0.055) / 1.055) ** 2.4))
+        .reduce((sum, v, i) => sum + v * [0.2126, 0.7152, 0.0722][i]!, 0);
+    const a = lum(rgb(getComputedStyle(node).color));
+    const b = lum(rgb(getComputedStyle(back ?? document.body).backgroundColor));
+    return (Math.max(a, b) + 0.05) / (Math.min(a, b) + 0.05);
+  });
+}
+
+test.describe('the friend code card reads on the Menu (OP-520)', () => {
+  for (const tab of ['nest', 'settings'] as const) {
+    test(`on the ${tab} tab the code and Protect this owl read clearly`, async ({ browser }) => {
+      const a = await screen(browser);
+      const menu = await openMenu(a, tab);
+      const code = menu.locator('[data-friend-code] strong');
+      await expect(code).toBeVisible();
+      expect(await contrastOf(code)).toBeGreaterThanOrEqual(3);
+      const protect = menu.locator('[data-protect]');
+      await protect.scrollIntoViewIfNeeded();
+      expect(await contrastOf(protect)).toBeGreaterThanOrEqual(4.5);
+    });
+  }
+});
