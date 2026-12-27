@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { GATE_LIGHT, LIT, againstGate, fromEast, gateReach, litPicture, shadowAngle, sideOf } from './owlLight';
+import { accentOver, GATE_LIGHT, LIT, againstGate, fromEast, gateReach, litPicture, shadowAngle, sideOf } from './owlLight';
 
 /** A round owl. */
 const alpha = new Uint8Array(LIT.w * LIT.h);
@@ -62,5 +62,15 @@ describe('the lobby’s light on an owl', () => {
     expect(Math.sin(shadowAngle(2400, 1700))).toBeCloseTo(1);
     expect(Math.cos(shadowAngle(900, 1700))).toBeLessThan(0);
     expect(Math.cos(shadowAngle(4000, 1700))).toBeGreaterThan(0);
+  });
+});
+
+describe('an accent painted over feathers', () => {
+  it('keeps its own hue and is quieter for the body under it', () => {
+    const violet = accentOver(0x5b21f0, 0x8b5a2b);
+    const [r, g, b] = [violet >> 16, (violet >> 8) & 255, violet & 255];
+    expect(b).toBeGreaterThan(r);
+    expect(b).toBeGreaterThan(g);
+    expect(b).toBeLessThan(0xf0 * 0.85);
   });
 });

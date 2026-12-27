@@ -8,7 +8,7 @@
  *   owl lands in the ring, then their light runs down to it.
  * - Every owl in the room drawn in the light of the ground it stands on.
  * - The lamps (lampRow.ts, lobbyLamps.ts): one lit on the tree for every owl in the room, in its colour, its own kind
- *   printed on it in light. The rest are shut, a feather tied to each, and glimmer in turn. As the visitor's owl comes
+ *   showing softly through its petals. The rest are shut, a feather tied to each, and glimmer in turn. As the visitor's owl comes
  *   down one is still lit, and only then shuts: somebody has just gone, and a feather comes down after them. The visitor's own comes up out of the grass behind its back (shyLamp.ts), and hangs over the gate once given.
  * - The views in the windows, each a little way behind its opening, so they slide as an owl walks past.
  * - The pool shows the lit gate upside down, plainer as an owl comes near.
@@ -19,12 +19,12 @@
  * In calm motion the light only comes up, the lamps only open and shut, and what drifts in the air is left out.
  */
 import Phaser from 'phaser';
-import { LOBBY3_ACORN, LOBBY3_BLOSSOMS, LOBBY3_DARK, LOBBY3_GROUND, LOBBY3_H, LOBBY3_ID, LOBBY3_LAMPS, LOBBY3_LAMP_FRAMES, LOBBY3_LAMP_SHEET, LOBBY3_LAYERS, LOBBY3_NEST_BUDS, LOBBY3_OWN_LAMP, LOBBY3_PIECES, LOBBY3_POOL, LOBBY3_SPRAYS, LOBBY3_VIEWS, LOBBY3_VIEW_MARGIN, LOBBY3_W, ROOM_H, ROOM_W, lobbyArt, lobbyPiece, rectCenter, speciesOf, type LampFrameName, type OwlLook, type SpeciesId, type Vec2 } from '@owl-park/shared';
+import { LOBBY3_ACORN, LOBBY3_BLOSSOMS, LOBBY3_DARK, LOBBY3_GROUND, LOBBY3_H, LOBBY3_ID, LOBBY3_LAMPS, LOBBY3_LAMP_FRAMES, LOBBY3_LAMP_SHEET, LOBBY3_LAYERS, LOBBY3_NEST_BUDS, LOBBY3_OWN_LAMP, LOBBY3_PIECES, LOBBY3_POOL, LOBBY3_VIEWS, LOBBY3_VIEW_MARGIN, LOBBY3_W, ROOM_H, ROOM_W, lobbyArt, lobbyPiece, rectCenter, speciesOf, type LampFrameName, type OwlLook, type Vec2 } from '@owl-park/shared';
 import { FLAT_PIECE_DEPTH } from './ambience';
 import { FAR_RATE, GroundColours, NEAR_RATE, allLit, farSize, fernBack, fernHalf, layerCentre, lightOn, lightTint, litAt } from './lobbyLight';
 import { hexOf, onCanvas, tintedTexture } from './canvasTint';
 import { LampBell, cropAt, lampImage, ready as lampsReady } from './lampBell';
-import { LampRow, OFFSETS, glowOf, type LampAt } from './lampRow';
+import { LampRow, OFFSETS, glowOf, haloShare, type LampAt } from './lampRow';
 import { LAMP, ShyLamp, lineAt, treeKnows, treeMeets, type LampFrame } from './shyLamp';
 import { symbolTexture } from './symbols';
 
@@ -48,19 +48,15 @@ const FOOT = { depth: 260, steps: 13 } as const;
 /** The tree's breath: how long one is (ms), and out for this share of it. */
 const BREATH = { ms: 5600, out: 0.55 } as const;
 /** Lamps: how many of the first places are round the gate; how fast one opens and shuts (a share a second); how high a shadow hops. */
-const LAMPS = { near: 12, opens: 3.4, hop: 9 } as const;
+const LAMPS = { near: 7, opens: 3.4, hop: 9 } as const;
 /** The lamp in the grass: how big it is; its stem's root and tip in the stem's picture (its px), how tall it stands (room px). */
 const GRASS_LAMP = { size: 1.2, bell: 0.98, root: { x: 150, y: 404 }, tip: { x: 62, y: 60 }, tall: 232, leans: 20 } as const;
-/** The kinds shut lamps dream of, in turn. */
-const KINDS: readonly SpeciesId[] = ['great-horned', 'snowy', 'barn', 'screech', 'burrowing'];
 /** The one still lit as the visitor's owl comes down: which, whose kind of owl and colour it was; when it shuts and how slowly (ms after the landing), and where its feather comes to lie (room px). */
-const LAST = { place: 4, species: 'barn', colour: 0xf0c08a, shutsAt: 4800, shutMs: 1500, falls: 5600, fallMs: 6200, lies: { x: 2262, y: 1236 } } as const;
+const LAST = { place: 5, species: 'barn', colour: 0xffb45e, shutsAt: 4800, shutMs: 1500, falls: 5600, fallMs: 6200, lies: { x: 2262, y: 1236 } } as const;
 /** The leaves close to the eye brush past faster than the ground while the camera moves (its rate), as far as they may out of the screen and into it (room px), and come to rest after (s). */
 const BRUSH = { rate: 1.25, out: 170, in: 34, rest: 0.9 } as const;
 /** The line of lights in the grass: how many. */
 const LINE = 15;
-/** Boughs and twigs are painted at a px a room px, on a sheet of two. */
-const SHEET_SCALE = 2;
 /** Its light as the owl has it: over its shoulder (room px from its feet). */
 const HELD = { x: 0, y: -84 } as const;
 /** How near the pool or the acorn an owl has to be (room px). */
@@ -74,6 +70,12 @@ export const LOBBY_SHADOW = 1.9;
 
 /** What an owl uses in the room, that no fern may lie over (room px). */
 const LOBBY3_USED = ['gate', 'notice-board', 'park-map', 'rising-air', 'arrival', 'mirror', 'leaves', 'benches', 'crate'].map((id) => lobbyPiece(id).rect);
+
+/** On the heap of leaves (its box, less its loose edge). */
+function onLeaves(p: Vec2): boolean {
+  const { x, y, w, h } = lobbyPiece('leaves').rect;
+  return Math.hypot((p.x - x - w / 2) / (w * 0.46), (p.y - y - h * 0.62) / (h * 0.42)) < 1;
+}
 
 /** This device's store, or none where the page may not have one. */
 function store(): Storage | null {
@@ -89,6 +91,8 @@ export interface LitOwl {
   pos: Vec2;
   /** The tint of the light it stands in (Owl.setLight). */
   setLight(tint: number): void;
+  /** Whether what it stands on has no grass, whatever its colour: the heap of leaves (Owl.offGrass). */
+  offGrass?(off: boolean): void;
 }
 
 /** An owl with a lamp in the row. */
@@ -154,7 +158,7 @@ export class LobbyView {
   private readonly beside = new Map<string, { bell: LampBell; at: LampAt; open: number }>();
   /** How each owl moves, for its shadow to hop with it: where it was, and till when it hops. */
   private readonly moves = new Map<string, { x: number; y: number; till: number }>();
-  private own: { bell: LampBell; hook: Phaser.GameObjects.Image } | null = null;
+  private own: { bell: LampBell } | null = null;
   private grass: { bell: LampBell; stem: Phaser.GameObjects.Image; tufts: [Phaser.GameObjects.Image, Phaser.GameObjects.Image]; pool: Phaser.GameObjects.Image; poolOf: number } | null = null;
   private readonly line: Array<{ leaf: Phaser.GameObjects.Image; light: Phaser.GameObjects.Image }> = [];
   private readonly blossoms: Phaser.GameObjects.Image[] = [];
@@ -365,11 +369,6 @@ export class LobbyView {
     const { scene } = this;
     if (!lampsReady(scene)) return;
     const add = (name: Parameters<typeof lampImage>[1], at: Vec2, x: number, y: number, depth: number) => lampImage(scene, name, at).setPosition(x, y).setDepth(depth);
-    for (const [x, y, which, turn, flip, size] of LOBBY3_SPRAYS) {
-      const img = add(`spray-${which}`, { x: 12, y: 104 }, x, y, DEPTH.blossom - 0.01).setAngle(turn);
-      if (flip) img.setFlipX(true).setOrigin(1 - img.originX, img.originY);
-      img.setScale(img.scaleX * SHEET_SCALE * size);
-    }
     LOBBY3_BLOSSOMS.forEach(([x, y, size, turn, kind]) => {
       const img = add(`blossom-${kind}` as LampFrameName, { x: 60, y: 60 }, x, y, DEPTH.blossom).setAngle(turn);
       // Its lit side is painted to the right: the gate's, on the left of the tree.
@@ -378,20 +377,13 @@ export class LobbyView {
     });
     // Round the gate a lamp hangs in the tunnel's mouth: over an owl further in, and behind one still on the path.
     const deep = (y: number) => (y < 700 ? 900 : y + 280);
-    const bough = (name: LampFrameName, p: { y: number; bough: Vec2 }) => {
-      const f = LOBBY3_LAMP_FRAMES[name];
-      const img = add(name, { x: 0, y: 0 }, p.bough.x, p.bough.y, deep(p.y) - 0.1);
-      return img.setOrigin(-f.left / f.w, -f.top / f.h).setScale(img.scaleX * SHEET_SCALE);
-    };
     LOBBY3_LAMPS.forEach((p, i) => {
-      bough(`bough-${i}` as LampFrameName, p);
-      const make = { flip: p.x < LOBBY3_W / 2, far: Math.abs(p.x - LOBBY3_W / 2) > 760, feather: ((i * 5 + 1) % 6) as 0 | 1 | 2 | 3 | 4 | 5, dreams: KINDS[(i * 3) % KINDS.length]! };
+      const make = { flip: p.x < LOBBY3_W / 2, bud: p.bud, feather: ((i * 5 + 1) % 6) as 0 | 1 | 2 | 3 | 4 | 5 };
       this.bells.push({ bell: new LampBell(scene, p.x, p.y, p.size, deep(p.y), make), x: p.x, y: p.y, open: 0, owl: null });
     });
     const o = LOBBY3_OWN_LAMP;
-    const ownHook = bough('bough-own', o);
     const beckon = this.glow(o.x, o.y + 34, 240, 240, 0xffd682, deep(o.y) - 0.2);
-    this.own = { bell: new LampBell(scene, o.x, o.y, o.size, deep(o.y) + 0.1), hook: ownHook };
+    this.own = { bell: new LampBell(scene, o.x, o.y, o.size, deep(o.y) + 0.1) };
     this.beckon = beckon;
     // The feather of the one who has just gone: in calm motion it lies there already.
     if (!this.wasOn) this.lastFeather = add('feather-1', { x: 40, y: 56 }, 0, 0, DEPTH.line + 0.02).setVisible(false);
@@ -555,7 +547,7 @@ export class LobbyView {
     const colour = this.colourOf(owl.look);
     if (this.own) {
       const sway = this.opts.calm() ? 0 : 1.6 * Math.sin(now / 900) + f.ring * 5 * Math.sin(now / 110);
-      this.own.bell.set({ open: f.own, colour, species: speciesOf(owl.look).id, light: 1, turn: sway, hop: this.hopOf(owl, now), alpha: f.own > 0.02 ? 1 : 0 });
+      this.own.bell.set({ open: f.own, colour, species: speciesOf(owl.look).id, light: 1, share: 1.15, turn: sway, hop: this.hopOf(owl, now), alpha: f.own > 0.02 ? 1 : 0 });
     }
     if (f.own > 0.5 && !this.admired) {
       this.admired = true;
@@ -612,6 +604,7 @@ export class LobbyView {
       this.lastFeather = null;
     }
     const lastOpen = this.showLast(since, calm);
+    const share = haloShare(at.size + 1);
     this.bells.forEach((b, i) => {
       const o = owner.get(i);
       const lit = litAt(b.y + 260, since, calm);
@@ -628,6 +621,7 @@ export class LobbyView {
         colour: o ? this.colourOf(o.look) : last ? LAST.colour : GOLD,
         species: o ? speciesOf(o.look).id : last ? LAST.species : null,
         light: 1,
+        share,
         turn: tilt + sway(i) * (o ? 1 : 0.7),
         hop: o ? this.hopOf(o, now) : 0,
         alpha: last ? 1 : 0.35 + 0.65 * lit,
@@ -639,7 +633,7 @@ export class LobbyView {
       const p = LOBBY3_LAMPS[a.place]!;
       const off = OFFSETS[a.beside]!;
       const depth = this.bells[a.place]!.bell.box.depth + 0.01 * a.beside;
-      this.beside.set(id, { at: a, open: 0, bell: new LampBell(this.scene, p.x + off.x * p.size, p.y + off.y * p.size, p.size * off.size, depth) });
+      this.beside.set(id, { at: a, open: 0, bell: new LampBell(this.scene, p.x + off.x * p.size, p.y + off.y * p.size, p.size * off.size, depth, { vine: (off.y + 26) / off.size }) });
     }
     for (const [id, b] of this.beside) {
       const o = by.get(id);
@@ -650,7 +644,7 @@ export class LobbyView {
         this.beside.delete(id);
         continue;
       }
-      b.bell.set({ open: b.open, colour: o ? this.colourOf(o.look) : GOLD, species: o ? speciesOf(o.look).id : null, light: 0.8, turn: sway(b.at.place + b.at.beside), hop: 0, alpha: Math.min(1, b.open * 4) });
+      b.bell.set({ open: b.open, colour: o ? this.colourOf(o.look) : GOLD, species: o ? speciesOf(o.look).id : null, light: 0.8, share, turn: sway(b.at.place + b.at.beside), hop: 0, alpha: Math.min(1, b.open * 4) });
     }
   }
 
@@ -866,7 +860,10 @@ export class LobbyView {
       }
     }
     this.placeFerns();
-    for (const o of owls) o.setLight(this.lightAt(o.pos, since, calm));
+    for (const o of owls) {
+      o.setLight(this.lightAt(o.pos, since, calm));
+      o.offGrass?.(onLeaves(o.pos));
+    }
   }
 
   /** The tint of the light at a place on the ground: its colour lit, or as far as the light has not come, unlit. */

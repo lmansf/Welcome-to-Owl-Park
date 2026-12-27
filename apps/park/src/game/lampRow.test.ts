@@ -1,6 +1,6 @@
-import { LOBBY3_BLOSSOMS, LOBBY3_LAMPS, LOBBY3_LAMP_FRAMES, LOBBY3_LAMP_SHEET, LOBBY3_OWN_LAMP, LOBBY3_SPRAYS } from '@owl-park/shared';
+import { LOBBY3_BLOSSOMS, LOBBY3_LAMPS, LOBBY3_LAMP_FRAMES, LOBBY3_LAMP_SHEET, LOBBY3_OWN_LAMP } from '@owl-park/shared';
 import { describe, expect, it } from 'vitest';
-import { LampRow, OFFSETS, glowOf } from './lampRow';
+import { LampRow, OFFSETS, glowOf, haloShare } from './lampRow';
 
 const ids = (n: number) => Array.from({ length: n }, (_, i) => `owl-${i * 7919}`);
 const key = (a: { place: number; beside: number }) => `${a.place}:${a.beside}`;
@@ -54,20 +54,20 @@ describe('a lamp for every owl in the room', () => {
     for (const [, , , , kind] of LOBBY3_BLOSSOMS) expect(`blossom-${kind}` in LOBBY3_LAMP_FRAMES).toBe(true);
   });
 
-  it('every lamp hangs at the end of its own bough, and no blossom floats: each opens on a twig', () => {
-    [LOBBY3_OWN_LAMP, ...LOBBY3_LAMPS].forEach((p, i) => {
-      const name = (i === 0 ? 'bough-own' : `bough-${i - 1}`) as keyof typeof LOBBY3_LAMP_FRAMES;
-      const f = LOBBY3_LAMP_FRAMES[name];
-      // Boughs are painted at a px a room px. Its picture reaches the lamp, and goes on well past it to the bark.
-      expect(p.x - p.bough.x, name).toBeGreaterThanOrEqual(f.left);
-      expect(p.x - p.bough.x, name).toBeLessThanOrEqual(f.left + f.w);
-      expect(p.y - p.bough.y, name).toBeGreaterThanOrEqual(f.top);
-      expect(p.y - p.bough.y, name).toBeLessThanOrEqual(f.top + f.h + 14);
-      expect(Math.max(f.w, f.h), name).toBeGreaterThan(70);
-    });
-    for (const [x, y] of LOBBY3_BLOSSOMS) expect(Math.min(...LOBBY3_SPRAYS.map(([sx, sy]) => Math.hypot(x - sx, y - sy))), `${x},${y}`).toBeLessThan(180);
-    // Few, in little clusters.
-    expect(LOBBY3_BLOSSOMS.length).toBeLessThanOrEqual(LOBBY3_SPRAYS.length * 4);
+  it('is a tree with few lamps on it, each a painted bud, and still a place for every one of 80 owls', () => {
+    expect(LOBBY3_LAMPS.length).toBeLessThanOrEqual(12);
+    for (const p of LOBBY3_LAMPS) expect(['bud', 'bud-far', 'bud-old'][p.bud]! in LOBBY3_LAMP_FRAMES).toBe(true);
+    expect(new Set(LOBBY3_LAMPS.map((p) => p.bud)).size).toBe(3);
+    expect(LOBBY3_LAMPS.length * OFFSETS.length).toBeGreaterThanOrEqual(80);
+    expect(LOBBY3_BLOSSOMS.length).toBeLessThanOrEqual(52);
+  });
+
+  it('never runs into a fog of light: many lamps together throw little more than a few', () => {
+    expect(haloShare(1)).toBe(1);
+    expect(haloShare(4)).toBe(1);
+    for (const n of [8, 20, 40, 80]) expect(haloShare(n)).toBeLessThan(haloShare(n / 2 - 0.5) + 1e-9);
+    expect(haloShare(20)).toBeLessThan(0.4);
+    expect(haloShare(80)).toBeGreaterThanOrEqual(0.3);
   });
 
   it('has a print for every kind of owl and a feather for every shut lamp', () => {

@@ -17,14 +17,21 @@ export interface LampAt {
   beside: number;
 }
 
-/** The small lamps beside a place's own: how far from its hook (in lamps' sizes, room px at size 1), and how big against it. */
+/** The small lamps beside a place's own, each let down from the same bough on a vine: how far from its hook (in lamps' sizes, room px at size 1), and how big against it. */
 export const OFFSETS: ReadonlyArray<{ x: number; y: number; size: number }> = [
   { x: 0, y: 0, size: 1 },
   { x: 74, y: 26, size: 0.56 },
   { x: -72, y: 40, size: 0.52 },
-  { x: 52, y: 112, size: 0.46 },
-  { x: -50, y: 122, size: 0.44 },
+  { x: 52, y: 116, size: 0.46 },
+  { x: -50, y: 126, size: 0.44 },
+  { x: 108, y: 84, size: 0.42 },
+  { x: -106, y: 100, size: 0.42 },
 ];
+
+/** How strong each lamp's light round it is when `lit` of them are lit: a few throw their whole light, a tree full of them together no more than a few would, so it never runs into fog. */
+export function haloShare(lit: number): number {
+  return Math.max(0.3, Math.min(1, 4 / Math.max(1, lit)) ** 0.7);
+}
 
 /** A name's steady number. */
 function numberOf(id: string): number {

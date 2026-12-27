@@ -18,7 +18,7 @@ import { ensureVariantTexture, owlAnchors, owlRowSpan } from './items';
 import { Pet } from './Pet';
 import { symbolTexture } from './symbols';
 import { BACK_MS, LOOK_PASS_MS, OwlBody, lookRound, type BodyPose, type HeadWay } from './owlBody';
-import { LIT, fromEast, gateReach, litPicture, shadowAngle, sideOf, type LightSide, LIGHT_SIDES, againstGate } from './owlLight';
+import { LIT, accentOver, fromEast, gateReach, litPicture, shadowAngle, sideOf, type LightSide, LIGHT_SIDES, againstGate } from './owlLight';
 import { walkPose } from './walkPose';
 
 export { OWL_H, OWL_W };
@@ -327,6 +327,8 @@ export class Owl extends Phaser.GameObjects.Container implements FxHost, EmoteHo
   private gait: OwlBody | null = null;
   /** The light it was last given, whole: what ground it stands on (owlGrass.ts). */
   private groundTint = 0xffffff;
+  /** What it stands on has no grass (the lobby's heap of leaves). */
+  private bare = false;
   private grassy = 0;
   /** What that needs drawn apart: its head, the light on it, and its shadow on the grass (`part`). */
   private parts: OwlParts | null = null;
@@ -595,9 +597,15 @@ export class Owl extends Phaser.GameObjects.Container implements FxHost, EmoteHo
     return tintedLayer(this.scene, key, this.light === 0xffffff ? hex : hexOf(this.inLight(hex)));
   }
 
-  /** One of the owl's own colours in the light it stands in. */
+  /** It stands on something with no grass to come up round its feet. */
+  offGrass(off: boolean): void {
+    this.bare = off;
+  }
+
+  /** One of the owl's own colours in the light it stands in. Its accent is painted over its feathers there, so some of them comes through it. */
   private inLight(hex: string): number {
-    return this.light === 0xffffff ? hexToInt(hex) : timesTint(hexToInt(hex), this.light);
+    if (this.light === 0xffffff) return hexToInt(hex);
+    return timesTint(hex === this.look.accent ? accentOver(hexToInt(hex), hexToInt(this.look.body)) : hexToInt(hex), this.light);
   }
 
   /** Draw the body, belly and accent of `set` (its layers or their flight copies) in the look's colours. */
@@ -1554,7 +1562,7 @@ export class Owl extends Phaser.GameObjects.Container implements FxHost, EmoteHo
       .setPosition((Math.cos(angle) * high * 0.5) / unit, (Math.sin(angle) * high * 0.6) / unit)
       .setAlpha((0.8 - 0.4 * up) * (0.62 + 0.38 * g) * reach * (1 - 0.6 * Math.min(1, own)));
     // The grass it stands in, parting as it steps.
-    this.grassy += (grassOn(this.groundTint) - this.grassy) * Math.min(1, dt * 9);
+    this.grassy += ((this.bare ? 0 : grassOn(this.groundTint)) - this.grassy) * Math.min(1, dt * 9);
     const blades = grassAt(now, this.pos.x, pose.feet ? 1 : 0, Math.max(0, high - 6), calm);
     const shown = this.grassy * blades.shown * (ground > 0 ? 0 : 1);
     p.grass.setVisible(shown > 0.02 && this.shadow.visible).setScale(mirror, 1).setAlpha(shown);

@@ -206,3 +206,12 @@ export function againstGate(x: number, y: number): number {
 export function shadowAngle(x: number, y: number): number {
   return Math.atan2(Math.max(200, y - GATE_LIGHT.y), x - GATE_LIGHT.x);
 }
+
+/** How much of an owl's feathers comes through its accent in the painted lobby. */
+const THROUGH = 0.3;
+
+/** An owl's accent as it is painted over its feathers (two tints): still its own hue, no stronger than the body it lies on. */
+export function accentOver(accent: number, body: number): number {
+  const ch = (shift: number) => Math.round((((accent >> shift) & 255) * (1 - THROUGH) + ((body >> shift) & 255) * THROUGH) * 0.96) << shift;
+  return ch(16) | ch(8) | ch(0);
+}
