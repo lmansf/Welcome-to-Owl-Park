@@ -10,7 +10,8 @@
  * - Its head goes first and stays level: it looks where it is about to go before the body comes round,
  *   and holds still while the body rolls and tips under it. Its tufts and wing tips come a beat late.
  * - Standing, it breathes, shifts its weight from foot to foot, glances about and now and then shakes out
- *   its feathers. It can be startled, look at something, or be delighted.
+ *   its feathers, stretches its wings, treads on the spot or looks at its feet, each owl by its own clock.
+ *   It can be startled, look at something, admire something above it, or be delighted.
  *
  * All of it runs on springs, so one thing runs into the next with no jump. No Phaser here, so it can be tested.
  */
@@ -54,6 +55,15 @@ export const BODY = {
   /** Feathers settling after a landing: from when, till when (ms). */
   ruffleFrom: 110,
   ruffleMs: 480,
+  /** What it does of itself while it stands: how long each takes (ms), and the wait between two (from, and as much again by chance). */
+  acts: { stretch: 1150, tread: 620, feet: 1300, turn: 1 },
+  actEvery: 3400,
+  actMore: 5200,
+  /** Admiring something above it: up on its toes, its head lifted (canvas px) and tipped back (radians); and the shut eyes at the end (ms). */
+  toes: 0.075,
+  headUp: 4,
+  headTip: 0.13,
+  contentMs: 420,
 } as const;
 
 /** Which way its head is painted: ahead of it, or three quarters to a side (1 the room's right, -1 its left). */
@@ -97,6 +107,8 @@ export interface BodyIn {
   dir: 1 | -1;
   across: number;
   x: number;
+  /** It may turn round of itself as it stands (another's owl: the visitor's own faces the way it was left). */
+  roams?: boolean;
 }
 
 /** A value that goes after where it is wanted like a weight on a spring: `hz` how quick, `damp` 1 no swing, less a little over and back. */
@@ -123,6 +135,9 @@ const smooth = (t: number) => {
 /** 0 at both ends of `ms`, 1 in its middle. */
 const swell = (t: number, ms: number) => (t <= 0 || t >= ms ? 0 : Math.sin((Math.PI * t) / ms));
 
+/** What a standing owl does of itself. */
+export type OwlAct = keyof typeof BODY.acts;
+
 type Mode = 'stand' | 'walk' | 'crouch' | 'skim' | 'down' | 'startled' | 'delighted';
 
 /** A small caper on the spot: how long, how high (room px). */
@@ -147,21 +162,38 @@ export class OwlBody {
   private lookFor = 0;
   private lookTo: HeadWay = 0;
   private gaze: number | null = null;
+  private act: OwlAct | null = null;
+  private actFor = 0;
+  private nextAct: number;
+  /** Which way it has turned of itself; 0, the way it was left. */
+  private ownWay: 1 | -1 | 0 = 0;
+  /** Something above it that it looks up at: where across the room, and how much longer (ms). */
+  private marvel: { x: number; left: number } | null = null;
+  private contentFor = 0;
+  /** Its own clock's lead (ms) and pace, so no two breathe or shift together. */
+  private readonly lead: number;
+  private readonly pace: number;
   /** A happy jump still to come, for this much longer (ms). */
   private owed = 0;
   private away: 1 | -1 = 1;
   private nextGlance = 2600;
-  private nextRuffle = 9000;
+  private nextRuffle: number;
   private readonly squash = new Spring(0, 3.6, 0.36);
   private readonly lean = new Spring(0, 3.2, 0.62);
   private readonly headRot = new Spring(0, 5.2, 0.6);
   private readonly headX = new Spring(0, 5, 0.62);
   private readonly headY = new Spring(0, 4.4, 0.5);
+  private readonly toes = new Spring(0, 2.2, 0.75);
   private readonly lateRot = new Spring(0, 2.4, 0.3);
   private readonly lateY = new Spring(0, 2.6, 0.32);
 
   /** `rand` 0..1, for how long it waits between glances. */
-  constructor(private readonly rand: () => number = Math.random) {}
+  constructor(private readonly rand: () => number = Math.random) {
+    this.lead = 60_000 * rand();
+    this.pace = 0.86 + 0.28 * rand();
+    this.nextAct = 1500 + BODY.actMore * rand();
+    this.nextRuffle = 5000 + 9000 * rand();
+  }
 
   /** Down at once and still, as when its own flight takes over. */
   reset(): void {
@@ -171,7 +203,10 @@ export class OwlBody {
     this.owed = 0;
     this.turnFor = this.downFor = this.ruffleFor = Number.POSITIVE_INFINITY;
     this.drawn = null;
-    for (const s of [this.squash, this.lean, this.headRot, this.headX, this.headY, this.lateRot, this.lateY]) s.at = s.v = 0;
+    this.act = this.marvel = null;
+    this.ownWay = 0;
+    this.contentFor = 0;
+    for (const s of [this.squash, this.lean, this.headRot, this.headX, this.headY, this.lateRot, this.lateY, this.toes]) s.at = s.v = 0;
   }
 
   /** Up on its own flight's wings, turned so: when that sets it down it folds them and settles as from any other. */
@@ -206,6 +241,18 @@ export class OwlBody {
   /** Look toward a place in the room while it stands (room px); null, wherever it likes. */
   glanceAt(x: number | null): void {
     this.gaze = x;
+  }
+
+  /** Look up at something above it, at `x` across the room, for `ms`: up on its toes, head back; then its eyes shut a moment, content, and it shakes its feathers out. Once it stands. */
+  admire(x: number, ms: number): void {
+    this.marvel = { x, left: ms };
+    this.act = null;
+  }
+
+  /** Do one of the things it does of itself, now. */
+  doAct(act: OwlAct): void {
+    this.act = act;
+    this.actFor = 0;
   }
 
   /** Which side of the way it faces (1) or behind it (-1) the look right round ends on: where it was looking, or behind it. */
@@ -248,13 +295,16 @@ export class OwlBody {
     this.ruffleFor += ms;
     this.lookFor -= ms;
     const on = p.moving && p.left > 1;
-    const forward = p.dir * p.across;
-    if (this.drawn === null) this.drawn = p.dir;
+    if (on || !p.roams) this.ownWay = 0;
+    const dir = this.ownWay || p.dir;
+    const forward = dir * p.across;
+    const clock = p.now * this.pace + this.lead;
+    if (this.drawn === null) this.drawn = dir;
 
     // Coming round: the head looks first, then the body follows it.
-    if (p.dir !== this.drawn && this.turnFor > BODY.turnMs) this.turnFor = 0;
+    if (dir !== this.drawn && this.turnFor > BODY.turnMs) this.turnFor = 0;
     const turning = this.turnFor < BODY.turnMs;
-    if (this.turnFor >= BODY.turnAt) this.drawn = p.dir;
+    if (this.turnFor >= BODY.turnAt) this.drawn = dir;
     const narrow = turning ? 0.3 * (this.turnFor < BODY.turnAt ? smooth(this.turnFor / BODY.turnAt) : 1 - smooth((this.turnFor - BODY.turnAt) / (BODY.turnMs - BODY.turnAt))) : 0;
 
     if (this.owed > 0) {
@@ -356,11 +406,51 @@ export class OwlBody {
       }
     }
 
+    // Standing: what it does of itself, or something above it to look at.
+    const settled = this.mode === 'stand' && !on && this.downFor > 420;
+    let up = 0;
+    let feetLook = 0;
+    let treads = false;
+    if (!settled) this.act = null;
+    if (this.marvel && settled) {
+      this.marvel.left -= ms;
+      up = 1;
+      if (this.marvel.left <= 0) {
+        this.marvel = null;
+        this.contentFor = BODY.contentMs;
+        this.nextAct = Math.max(this.nextAct, 2500);
+      }
+    } else if (on) this.marvel = null;
+    if (this.contentFor > 0) {
+      this.contentFor -= ms;
+      shut = true;
+      if (this.contentFor <= 0) this.ruffleFor = 0;
+    }
+    if (settled && !this.marvel && this.contentFor <= 0) {
+      if (!this.act && (this.nextAct -= ms) <= 0) {
+        const r = this.rand();
+        this.doAct(r < 0.28 ? 'stretch' : r < 0.55 ? 'tread' : r < 0.78 || !p.roams ? 'feet' : 'turn');
+        this.nextAct = BODY.actEvery + BODY.actMore * this.rand();
+      }
+      if (this.act) {
+        this.actFor += ms;
+        const k = this.actFor / BODY.acts[this.act];
+        if (this.act === 'turn') this.ownWay = dir === 1 ? -1 : 1;
+        // Both wings out low and back, and up on its legs with them.
+        else if (this.act === 'stretch') {
+          if (k > 0.12 && k < 0.8) wings = { turn: 0.5 - 0.12 * Math.sin(Math.PI * clamp01((k - 0.12) / 0.68)), beating: false };
+          up = 0.35 * swell(k, 1);
+        } else if (this.act === 'tread') treads = k < 0.8;
+        else feetLook = smooth(k * 5) * smooth((1 - k) * 5);
+        if (k >= 1) this.act = null;
+      }
+    }
+
     // Steps: by how far it has gone, so a foot set down stays about where it was set.
     const stepping = this.mode === 'walk' && this.z < 1;
-    this.steps = clamp01(this.steps + (stepping ? ms / 110 : -ms / 150));
+    this.steps = clamp01(this.steps + (stepping || treads ? ms / 110 : -ms / 150));
     if (this.steps > 0) {
-      this.phase += (Math.PI * Math.min(24, p.gone)) / BODY.stride + (stepping ? 0 : ms / 90);
+      this.phase += (Math.PI * Math.min(24, p.gone)) / BODY.stride + (stepping ? 0 : ms / (treads ? 75 : 90));
       const amount = smooth(this.steps);
       const foot = (i: 0 | 1) => {
         const a = this.phase + (i === 0 ? 0 : Math.PI);
@@ -370,7 +460,7 @@ export class OwlBody {
       if (this.z < 1 && !this.open) feet = [foot(0), foot(1)];
       // Highest over the standing foot, and leaning onto it.
       bob = Math.abs(Math.sin(this.phase)) * BODY.rise * amount;
-      roll = BODY.roll * Math.sin(this.phase) * amount * p.dir;
+      roll = BODY.roll * Math.sin(this.phase) * amount * dir;
     }
 
     // Wings unfold and fold; folding they come down along its sides.
@@ -384,15 +474,15 @@ export class OwlBody {
     let shift = 0;
     const idle = this.mode === 'stand' && this.downFor > 500;
     if (this.mode === 'stand') {
-      breath = Math.sin(p.now / 780);
+      breath = Math.sin(clock / 780);
       if (idle) {
         // Its weight from one foot to the other, and a while on each.
-        shift = 0.03 * Math.tanh(2.6 * Math.sin(p.now / 2300)) + 0.006 * Math.sin(p.now / 900);
+        shift = 0.036 * Math.tanh(2.6 * Math.sin(clock / 2300)) + 0.006 * Math.sin(clock / 900);
         this.nextGlance -= ms;
         this.nextRuffle -= ms;
         if (this.nextGlance <= 0) {
           this.nextGlance = 2800 + 4200 * this.rand();
-          if (this.gaze === null) this.look(this.rand() < 0.5 ? 1 : -1, 700 + 700 * this.rand());
+          if (this.gaze === null && !up && !feetLook) this.look(this.rand() < 0.5 ? 1 : -1, 700 + 700 * this.rand());
         }
         if (this.nextRuffle <= 0) {
           this.nextRuffle = 9000 + 9000 * this.rand();
@@ -407,23 +497,26 @@ export class OwlBody {
     if (shake > 0.35 && this.ruffleFor > 40) shut = true;
 
     const s = this.squash.to(-crouch, ms);
-    const sy = 1 + s + 0.013 * breath;
-    const sx = 1 - s * 0.72 - 0.004 * breath + 0.045 * shake + 0.018 * wag;
+    const toes = this.toes.to(up, ms);
+    const sy = 1 + s + 0.013 * breath + BODY.toes * toes;
+    const sx = 1 - s * 0.72 - 0.4 * BODY.toes * toes - 0.004 * breath + 0.045 * shake + 0.018 * wag;
     const leanAt = this.lean.to(lean + shift, ms);
     const tip = leanAt + roll + 0.018 * wag;
 
     // Its head: on ahead of the body as it goes, held level as the body tips and level as it bobs.
     const goes = this.mode === 'skim' || this.mode === 'crouch' || this.mode === 'walk' ? 1 : 0;
-    const way = this.wayNow(p, turning);
+    const way = feetLook > 0.3 && !turning ? 0 : this.wayNow(p, turning, dir);
+    // Head back to look up: the way it looks goes up, its nape down.
+    const back = way || this.drawn;
     const headTurn = way * (this.mode === 'stand' ? 0.05 : 0.02);
-    const rot = this.headRot.to(-leanAt * 0.75 + headTurn + (this.mode === 'delighted' ? 0.09 * Math.sin(this.t / 60) : 0), ms) - roll * 0.9 + 0.055 * wag;
+    const rot = this.headRot.to(-leanAt * 0.75 + headTurn + (this.mode === 'delighted' ? 0.09 * Math.sin(this.t / 60) : 0) - (this.marvel ? BODY.headTip * back : 0) + 0.07 * feetLook * this.drawn, ms) - roll * 0.9 + 0.055 * wag;
     const hx = this.headX.to(goes * 4 * forward + (this.mode === 'down' ? -3 * forward : 0) + way * 2.5, ms);
-    const hy = this.headY.to(crouch ? 5 : 0, ms) + bob * 0.55 - 0.9 * breath;
+    const hy = this.headY.to((crouch ? 5 : 0) + 7 * feetLook - (this.marvel ? BODY.headUp : 0), ms) + bob * 0.55 - 0.9 * breath;
 
     const tipped = clamp(rot, -0.13, 0.13);
 
     // What hangs loose follows the body late and swings past it.
-    const swing = this.lateRot.to(-(leanAt + roll) * 0.9 - (turning ? 0.12 * p.dir : 0), ms);
+    const swing = this.lateRot.to(-(leanAt + roll) * 0.9 - (turning ? 0.12 * dir : 0), ms);
     const lateY = this.lateY.to(clamp(-this.lean.v * 0.4, -3, 3) + (this.mode === 'down' ? -2.5 : 0), ms);
 
     return {
@@ -434,7 +527,7 @@ export class OwlBody {
       dir: this.drawn,
       way,
       // Tipped, it sits a little lower, so its ruff never lifts off its shoulders.
-      head: { x: clamp(hx, -7, 7), y: clamp(hy, -2.5, 9) + Math.abs(tipped) * 46, rot: tipped },
+      head: { x: clamp(hx, -7, 7), y: clamp(hy, -2.5, 9) + Math.abs(tipped) * 46 * (1 - 0.3 * clamp01(toes)), rot: tipped },
       late: { x: clamp(swing * 14, -3, 3), y: clamp(lateY, -3.5, 3.5), rot: clamp(swing + 0.1 * wag, -0.14, 0.14) },
       wings: this.open > 0 ? { turn: this.wingTurn, open: smooth(this.open), beating: wings?.beating ?? false } : null,
       rise: bob,
@@ -447,8 +540,10 @@ export class OwlBody {
   }
 
   /** Where its head is turned. */
-  private wayNow(p: BodyIn, turning: boolean): HeadWay {
-    if (turning) return p.dir;
+  private wayNow(p: BodyIn, turning: boolean, dir: 1 | -1): HeadWay {
+    if (turning) return dir;
+    if (this.contentFor > 0) return 0;
+    if (this.marvel && this.mode === 'stand') return Math.abs(this.marvel.x - p.x) > 30 ? (this.marvel.x > p.x ? 1 : -1) : dir;
     if (this.lookFor > 0) return this.lookTo;
     if (this.mode === 'stand' && this.gaze !== null && Math.abs(this.gaze - p.x) > 60) return this.gaze > p.x ? 1 : -1;
     return 0;
@@ -465,19 +560,20 @@ export function strokeAt(k: number): { turn: number; beating: boolean } {
 }
 
 /**
- * The look right round of an owl with a body of its own (LOOK_AROUND's length): its head goes off the other way,
- * passes its back in a moment, and comes round to what it was after (`side` 1 the way it faces, -1 behind it),
- * and there it stays.
+ * The look right round of an owl with a body of its own (LOOK_AROUND's length): its head goes off the other way
+ * and comes round to what it was after (`side` 1 the way it faces, -1 behind it), and there it stays. It passes
+ * its back between two frames: a head painted from behind, on its own, reads as an owl with no face.
  */
 export function lookRound(side: 1 | -1): readonly LookStep[] {
   const off = side === 1 ? -1 : 1;
   return [
-    { frame: '3q', side: off, ms: 90 },
-    { frame: 'side', side: off, ms: 100 },
-    { frame: 'back', side: off, ms: 130 },
-    { frame: 'side', side, ms: 110 },
-    { frame: '3q', side, ms: 770 },
+    { frame: '3q', side: off, ms: 120 },
+    { frame: 'side', side: off, ms: LOOK_PASS_MS - 120 },
+    { frame: 'side', side, ms: 130 },
+    { frame: '3q', side, ms: 820 },
   ];
 }
+/** When in it the head passes the owl's back (ms). */
+export const LOOK_PASS_MS = 250;
 /** For how long it has then looked behind it, as the look every other owl takes has it (ms). */
 export const BACK_MS = 400;

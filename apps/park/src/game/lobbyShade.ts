@@ -6,7 +6,8 @@
  * - A glow, added: warm haze out of the gate, the pool's own light on what is round it, and the two small lights at the
  *   foot of the room (the old lamp flower gone to seed, and the acorn cup with the seeds of new ones in it).
  * - A few shafts of the gate's light in the haze, slowly drifting (none in calm motion).
- * - The grass and ferns along the foot of the room, nearer than any owl: one walking there goes behind them.
+ * - The grass and ferns along the foot of the room, nearer than any owl: one walking there goes behind them,
+ *   and they thin out round the visitor's own, so it is never lost in them (clearFor).
  * - The tree's blush: a rose light under its bark, climbing its roots from the ground up (setBlush).
  *
  * The shade and the glow are two small pictures stretched over the room, drawn here, so nothing is loaded for them.
@@ -38,7 +39,12 @@ export const GLOW: readonly Pool[] = [
 ];
 
 /** The size the two pictures are drawn at, before they are stretched over the room. */
-const DRAWN = { w: 480, h: 270 } as const;
+const DRAWN = { w: 560, h: 350 } as const;
+/** What they cover (room px): the room and this much past it all round, for the camera sees a little past its foot and there must be no line there. */
+const SPREAD = 400;
+const COVERS = { x: -SPREAD, y: -SPREAD, w: LOBBY3_W + 2 * SPREAD, h: LOBBY3_H + 2 * SPREAD } as const;
+/** The foot leaves round the visitor's own owl: how far the thin patch reaches, how thin its middle is, how soon it is there (ms), and how far their picture's own edges fade (room px). */
+export const CLEAR = { rx: 175, ry: 190, up: 78, leaves: 0.28, ms: 220, sides: 220, foot: 90 } as const;
 /** Under the ferns close to the eye and what hangs in the air, over every owl. The blush lies on the ground, under them all. */
 const DEPTH = { blush: -0.86, shade: LOBBY3_H + 50, glow: LOBBY3_H + 51, shaft: LOBBY3_H + 52, front: LOBBY3_H + 70 } as const;
 /** How much of the glow there is before the tree's light has come on. */
@@ -54,8 +60,21 @@ export const EASED: Pool = { x: 2400, y: 470, rx: 760, ry: 760, stops: [[0, [158
 const EASED_DEPTH = 640;
 const SHAFT = { x: 2400, y: 430, long: 1750 } as const;
 /** The blush as far as it has climbed, and how finely its front is drawn. */
+const THINNING = 'lobby-foot-leaves';
 const BLUSHING = 'lobby-blushing';
 const BLUSH_STOPS = 14;
+
+/** Whether an owl standing at `pos` (room px) has any of the foot leaves in front of it. */
+export function behindLeaves(pos: { x: number; y: number }): boolean {
+  const { x, y, w, h } = LOBBY3_FOOT_LEAVES;
+  return pos.x > x - 60 && pos.x < x + w + 60 && pos.y > y && pos.y - 170 < y + h;
+}
+
+/** How much of the foot leaves is left (0..1) a share `t` of the way out from the middle of the thin patch, once it has come `k` of the way. */
+export function thinAt(t: number, k: number): number {
+  const out = Math.max(0, Math.min(1, (t - 0.5) / 0.5));
+  return 1 - (1 - CLEAR.leaves) * Math.max(0, Math.min(1, k)) * (1 - out * out * (3 - 2 * out));
+}
 
 /** The colour of a pool a share `t` of the way out from its middle. */
 export function poolAt(pool: Pool, t: number): Rgb {
@@ -101,10 +120,10 @@ function draw(scene: Phaser.Scene, key: string, pools: readonly Pool[], ground: 
   g.fillStyle = ground;
   g.fillRect(0, 0, DRAWN.w, DRAWN.h);
   g.globalCompositeOperation = over;
-  const k = { x: DRAWN.w / LOBBY3_W, y: DRAWN.h / LOBBY3_H };
+  const k = { x: DRAWN.w / COVERS.w, y: DRAWN.h / COVERS.h };
   for (const p of pools) {
     g.save();
-    g.translate(p.x * k.x, p.y * k.y);
+    g.translate((p.x - COVERS.x) * k.x, (p.y - COVERS.y) * k.y);
     g.scale(p.rx * k.x, p.ry * k.y);
     const f = g.createRadialGradient(0, 0, 0, 0, 0, 1);
     for (const [t, colour] of p.stops) f.addColorStop(t, css(colour));
@@ -156,6 +175,9 @@ export class LobbyShade {
   private readonly shafts: Array<{ img: Phaser.GameObjects.Image; turn: number; alpha: number; ms: number }> = [];
   private blush: Phaser.GameObjects.Image | null = null;
   private climbing: Phaser.Textures.CanvasTexture | null = null;
+  private leaves: Phaser.Textures.CanvasTexture | null = null;
+  /** The thin patch in them: where it is, how far it has come, and how it was last drawn. */
+  private patch = { x: 0, y: 0, k: 0, drawn: '' };
   private lit = 0;
   private readonly eased: Phaser.GameObjects.Image;
   private home = 0;
@@ -166,7 +188,7 @@ export class LobbyShade {
     private readonly opts: { calm: () => boolean },
   ) {
     canBlend(scene);
-    const over = (key: string, blend: Phaser.BlendModes, depth: number) => scene.add.image(0, 0, key).setOrigin(0).setDisplaySize(LOBBY3_W, LOBBY3_H).setBlendMode(blend).setDepth(depth);
+    const over = (key: string, blend: Phaser.BlendModes, depth: number) => scene.add.image(COVERS.x, COVERS.y, key).setOrigin(0).setDisplaySize(COVERS.w, COVERS.h).setBlendMode(blend).setDepth(depth);
     over(draw(scene, 'lobby-shade', SHADE, '#ffffff', 'multiply'), Phaser.BlendModes.MULTIPLY, DEPTH.shade);
     this.eased = over(draw(scene, 'lobby-eased', [EASED], '#ffffff', 'multiply'), Phaser.BlendModes.MULTIPLY, EASED_DEPTH).setVisible(false);
     this.glow = over(draw(scene, 'lobby-glow', GLOW, '#000000', 'screen'), Phaser.BlendModes.SCREEN, DEPTH.glow).setAlpha(UNLIT);
@@ -178,7 +200,11 @@ export class LobbyShade {
     }
     if (scene.textures.exists(LOBBY3_LAYERS.front)) {
       const { x, y, w, h } = LOBBY3_FOOT_LEAVES;
-      scene.add.image(x, y, LOBBY3_LAYERS.front).setOrigin(0).setDisplaySize(w, h).setDepth(DEPTH.front);
+      const { width, height } = scene.textures.get(LOBBY3_LAYERS.front).get('__BASE');
+      if (scene.textures.exists(THINNING)) scene.textures.remove(THINNING);
+      this.leaves = scene.textures.createCanvas(THINNING, width, height);
+      scene.add.image(x, y, this.leaves ? THINNING : LOBBY3_LAYERS.front).setOrigin(0).setDisplaySize(w, h).setDepth(DEPTH.front);
+      this.drawLeaves();
     }
     if (scene.textures.exists(LOBBY3_LAYERS.blush)) {
       const { x, y, w, h } = LOBBY3_BLUSH;
@@ -207,6 +233,53 @@ export class LobbyShade {
 
   private dimGlow(): void {
     this.glow.setAlpha((UNLIT + (1 - UNLIT) * this.lit) * (1 - 0.4 * this.home));
+  }
+
+  /** One frame of the foot leaves, `dt` seconds on: they thin out round the visitor's own owl (at `pos`) while it is behind them. */
+  clearFor(pos: { x: number; y: number }, dt: number): void {
+    const p = this.patch;
+    const want = behindLeaves(pos) ? 1 : 0;
+    p.k += Math.sign(want - p.k) * Math.min(Math.abs(want - p.k), (dt * 1000) / CLEAR.ms);
+    if (want) Object.assign(p, { x: pos.x, y: pos.y });
+    const now = p.k <= 0 ? '' : `${Math.round(p.x / 6)}:${Math.round(p.y / 6)}:${Math.round(p.k * 12)}`;
+    if (now === p.drawn) return;
+    p.drawn = now;
+    this.drawLeaves();
+  }
+
+  /** The foot leaves as they are now: soft at the ends of their picture, and thin where the patch is. */
+  private drawLeaves(): void {
+    const c = this.leaves;
+    if (!c) return;
+    const { width, height, context: g } = c;
+    const { x, y, w, h } = LOBBY3_FOOT_LEAVES;
+    g.globalCompositeOperation = 'source-over';
+    g.clearRect(0, 0, width, height);
+    g.drawImage(this.scene.textures.get(LOBBY3_LAYERS.front).getSourceImage() as CanvasImageSource, 0, 0, width, height);
+    g.globalCompositeOperation = 'destination-in';
+    const ends = (f: CanvasGradient, stops: ReadonlyArray<readonly [number, number]>) => {
+      for (const [t, a] of stops) f.addColorStop(t, `rgba(0, 0, 0, ${a})`);
+      g.fillStyle = f;
+      g.fillRect(0, 0, width, height);
+    };
+    const side = CLEAR.sides / w;
+    ends(g.createLinearGradient(0, 0, width, 0), [[0, 0], [side * 0.5, 0.35], [side, 1], [1 - side, 1], [1 - side * 0.5, 0.35], [1, 0]]);
+    const foot = 1 - CLEAR.foot / h;
+    ends(g.createLinearGradient(0, 0, 0, height), [[0, 1], [foot, 1], [(1 + foot) / 2, 0.45], [1, 0]]);
+    const p = this.patch;
+    if (p.k > 0) {
+      g.globalCompositeOperation = 'destination-out';
+      g.save();
+      g.translate(((p.x - x) / w) * width, ((p.y - CLEAR.up - y) / h) * height);
+      g.scale((CLEAR.rx / w) * width, (CLEAR.ry / h) * height);
+      const f = g.createRadialGradient(0, 0, 0, 0, 0, 1);
+      for (const t of [0, 0.5, 0.65, 0.8, 0.9, 1]) f.addColorStop(t, `rgba(0, 0, 0, ${(1 - thinAt(t, p.k)).toFixed(3)})`);
+      g.fillStyle = f;
+      g.fillRect(-1, -1, 2, 2);
+      g.restore();
+    }
+    g.globalCompositeOperation = 'source-over';
+    c.refresh();
   }
 
   /** How far the tree has blushed (0 to 1): from the foot of its roots up, with a soft front. */

@@ -2,7 +2,7 @@ import { describe, expect, it, vi } from 'vitest';
 
 vi.mock('phaser', () => ({ default: { BlendModes: { MULTIPLY: 1, SCREEN: 2, ADD: 3 } } }));
 
-const { GLOW, SHADE, blushAt, fallsOn, poolAt } = await import('./lobbyShade');
+const { CLEAR, GLOW, SHADE, behindLeaves, thinAt, blushAt, fallsOn, poolAt } = await import('./lobbyShade');
 import { LOBBY3_BLUSH, LOBBY3_FOOT_LEAVES, LOBBY3_H, LOBBY3_W, lobbyPiece, rectCenter } from '@owl-park/shared';
 
 const bright = (c: readonly number[]) => 0.3 * c[0]! + 0.59 * c[1]! + 0.11 * c[2]!;
@@ -49,6 +49,18 @@ describe('the new lobby’s one light (lobbyShade.ts)', () => {
       const mid = poolAt(p, (a[0] + b[0]) / 2);
       mid.forEach((c, i) => expect(c).toBeCloseTo((a[1][i]! + b[1][i]!) / 2, 6));
     }
+  });
+
+  it('never hides the visitor’s own owl behind the foot leaves: they thin out round it', () => {
+    const r = LOBBY3_FOOT_LEAVES;
+    expect(behindLeaves({ x: r.x + 900, y: r.y + 200 })).toBe(true);
+    expect(behindLeaves({ x: r.x + 900, y: r.y - 5 })).toBe(false);
+    expect(behindLeaves({ x: r.x - 200, y: r.y + 200 })).toBe(false);
+    // All of an owl (some 110 by 165 px, its feet at its place) is in the thin of it.
+    for (const [dx, dy] of [[0, 0], [55, -20], [-55, -20], [50, -150], [-50, -150]] as const) expect(thinAt(Math.hypot(dx / CLEAR.rx, (dy + CLEAR.up) / CLEAR.ry), 1)).toBeLessThan(0.36);
+    expect(thinAt(1, 1)).toBe(1);
+    expect(thinAt(0, 0)).toBe(1);
+    expect(CLEAR.ms).toBeLessThanOrEqual(250);
   });
 
   it('blushes from the foot of the tree up, all of it by the end', () => {
