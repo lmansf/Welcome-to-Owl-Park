@@ -1477,7 +1477,9 @@ export class Owl extends Phaser.GameObjects.Container implements FxHost, EmoteHo
     const want = this.glow?.strength ?? 0;
     this.glowAt += (want - this.glowAt) * Math.min(1, dt * 4);
     const own = this.glowAt * (calm ? 1 : 1 + 0.05 * Math.sin(now / 430));
-    this.layLight(low[0]!, head[0]!, fromEast(this.pos.x), reach, (this.standsOut ? 0.36 : 0.12) * reach + 0.3 * own, this.glow?.tint ?? 0xffe2a0);
+    // In the gate itself there is light enough: any more and its own colours would go.
+    const ease = 1 - 0.7 * Math.max(0, Math.min(1, (1250 - this.pos.y) / 450));
+    this.layLight(low[0]!, head[0]!, fromEast(this.pos.x), reach, ((this.standsOut ? 0.36 : 0.12) * reach + 0.3 * own) * ease, this.glow?.tint ?? 0xffe2a0);
 
     // Its shadow: dark and small right under it, and a long soft one away from the gate; both leave it as it goes up.
     const ground = this.groundUnder(this.pos, air.z);

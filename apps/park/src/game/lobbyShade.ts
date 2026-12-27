@@ -201,7 +201,9 @@ export class LobbyShade {
     if (!c || k <= 0.004) return;
     const { width, height, context: g } = c;
     g.globalCompositeOperation = 'source-over';
-    g.clearRect(0, 0, width, height);
+    // On black, which adds nothing: the picture is clear where the tree is not.
+    g.fillStyle = '#000000';
+    g.fillRect(0, 0, width, height);
     const src = this.scene.textures.get(LOBBY3_LAYERS.blush).getSourceImage() as CanvasImageSource;
     g.drawImage(src, 0, 0, width, height);
     // Once more over itself, and rosier for it: the ridges glow, the cracks keep their dark.

@@ -15,7 +15,7 @@ const DOWN = { shadow: 100, light: 122, bell: 104 } as const;
 const HOOK = { x: 160, y: 16 } as const;
 const WARM = 0xfff4d8;
 /** How far its colour falls round it, and its light within it (room px at size 1). */
-const GLOWS = { halo: 440, core: 142 } as const;
+const GLOWS = { halo: 380, core: 142 } as const;
 
 /** Whether the lamps' picture has loaded. */
 export function ready(scene: Phaser.Scene): boolean {
