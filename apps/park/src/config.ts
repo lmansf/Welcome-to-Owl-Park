@@ -2,7 +2,7 @@
  * Runtime configuration. Everything here is public: it ships in the browser bundle.
  * Query-string overrides exist for tests and demos (e.g. ?transport=local&room=grove).
  */
-import { roomForLink } from '@owl-park/shared';
+import { LANTERN_BURN_MAX_MS, LANTERN_BURN_MS, roomForLink } from '@owl-park/shared';
 import { PHONE_ROOM_BUDGET } from './game/artFiles';
 import { sizeBoxesWanted } from './game/sizeBoxes';
 import { skinTrialWanted } from './game/skinTrial';
@@ -62,6 +62,12 @@ export interface ParkConfig {
   sleepAfterMs: number;
   awayAskMs: number;
   awayAnswerMs: number;
+  /**
+   * How long a lantern burns on a park with no room server (`?burn=`, seconds), for the browser tests on a
+   * slow runner: one owl alone has to light the whole beam before the first lantern goes out. At most
+   * LANTERN_BURN_MAX_MS; the room server's beams, the live park's, always burn LANTERN_BURN_MS.
+   */
+  lanternBurnMs: number;
   /**
    * The fit overlay (OP-127, `?boxes=1`): every interactable's trigger box, what each sprite draws,
    * its centre and its marker's place, for checking the fit by eye. Development builds, and a build
@@ -150,6 +156,7 @@ export function readConfig(): ParkConfig {
     sleepAfterMs: seconds(q.get('sleep'), 45) * 1000,
     awayAskMs: seconds(q.get('away'), 10 * 60) * 1000,
     awayAnswerMs: seconds(q.get('answer'), 60) * 1000,
+    lanternBurnMs: Math.min(seconds(q.get('burn'), LANTERN_BURN_MS / 1000) * 1000, LANTERN_BURN_MAX_MS),
     boxes: q.get('boxes') === '1' && (env.DEV || ((env.VITE_BOXES as string | undefined) ?? '').trim() === 'on'),
     pos: q.get('pos') === '1',
     keeper: q.get('keeper') === '1',
