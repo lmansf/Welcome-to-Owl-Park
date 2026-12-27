@@ -21,7 +21,7 @@
  * In calm motion the light only comes up, the lamps only open and shut, and what drifts in the air is left out.
  */
 import Phaser from 'phaser';
-import { LOBBY3_ACORN, LOBBY3_BLOSSOMS, LOBBY3_DARK, LOBBY3_GROUND, LOBBY3_H, LOBBY3_ID, LOBBY3_LAMPS, LOBBY3_LAMP_FRAMES, LOBBY3_LAMP_SHEET, LOBBY3_LAYERS, LOBBY3_NEST_BUDS, LOBBY3_OWN_LAMP, LOBBY3_PAST, LOBBY3_PIECES, LOBBY3_POOL, LOBBY3_VIEWS, LOBBY3_VIEW_MARGIN, LOBBY3_W, ROOM_H, ROOM_W, lobbyArt, lobbyPiece, rectCenter, speciesOf, type LampFrameName, type OwlLook, type SpeciesId, type Vec2 } from '@owl-park/shared';
+import { LOBBY3_ACORN, LOBBY3_BLOSSOMS, LOBBY3_COMERS, LOBBY3_COMER_FEET, LOBBY3_DARK, LOBBY3_GROUND, LOBBY3_H, LOBBY3_ID, LOBBY3_LAMPS, LOBBY3_LAMP_FRAMES, LOBBY3_LAMP_SHEET, LOBBY3_LAYERS, LOBBY3_NEST_BUDS, LOBBY3_OWN_LAMP, LOBBY3_PAST, LOBBY3_PIECES, LOBBY3_POOL, LOBBY3_VIEWS, LOBBY3_VIEW_MARGIN, LOBBY3_W, ROOM_H, ROOM_W, lobbyArt, lobbyPiece, rectCenter, speciesOf, type LampFrameName, type LobbyComer, type OwlLook, type SpeciesId, type Vec2 } from '@owl-park/shared';
 import { FLAT_PIECE_DEPTH } from './ambience';
 import { FAR_RATE, GroundColours, NEAR_RATE, allLit, farSize, fernBack, fernHalf, layerCentre, lightOn, lightTint, litAt } from './lobbyLight';
 import { hexOf, onCanvas, tintedTexture } from './canvasTint';
@@ -62,6 +62,8 @@ const BRUSH = { rate: 1.25, out: 170, in: 34, rest: 0.9 } as const;
 const LINE = 15;
 /** Its light as the owl has it: over its shoulder (room px from its feet). */
 const HELD = { x: 0, y: -84 } as const;
+/** Into how many bands the pool's ripples break what it shows of an owl. */
+const RIPPLES = 9;
 /** How near the pool or the acorn an owl has to be (room px). */
 const NEAR_BY = { pool: 760, acorn: 430 } as const;
 
@@ -158,6 +160,8 @@ export class LobbyView {
   /** The painted leaf pile, for the room's own pile to throw up and gather again (LeafPile.ts). */
   leaves: Phaser.GameObjects.Image | null = null;
   private readonly views: Array<{ img: Phaser.GameObjects.Image; x: number; y: number }> = [];
+  /** The owls on their way here, seen through the windows, with the lights that twinkle there. */
+  private readonly comers: Array<{ of: LobbyComer; img: Phaser.GameObjects.Image; carried: Phaser.GameObjects.Image; far: Phaser.GameObjects.Image[] }> = [];
   /** The one light over the painting, and the room's sounds: set here by whoever builds the room (RoomScene), where it has them. */
   shade: ShadeLike | null = null;
   sound: SoundLike | null = null;
@@ -196,7 +200,7 @@ export class LobbyView {
   private pool: Phaser.GameObjects.Image | null = null;
   private poolIn = 0;
   /** The owl the pool shows, in its crown of flowers, and whose kind it was drawn for. */
-  private mirror: { box: Phaser.GameObjects.Container; face: Phaser.GameObjects.Image; kind: SpeciesId | null } | null = null;
+  private mirror: { box: Phaser.GameObjects.Container; face: Phaser.GameObjects.Image[]; kind: SpeciesId | null } | null = null;
   private acorn: { img: Phaser.GameObjects.Image; x: number; from: number; to: number; at: number } | null = null;
   private breathGlow: Phaser.GameObjects.Image | null = null;
   private breathOut: Phaser.GameObjects.Particles.ParticleEmitter[] = [];
@@ -408,6 +412,14 @@ export class LobbyView {
       if (x > LOBBY3_W / 2) img.setFlipX(true).setOrigin(1 - img.originX, img.originY);
       this.blossoms.push(img.setData('size', img.scaleX * size * 1.2).setVisible(false));
     });
+    LOBBY3_COMERS.forEach((of, i) => {
+      if (!this.views[i]) return;
+      const far = of.lamps.map((l) => this.glow(l.x, l.y, 34, 34, 0xffd488, DEPTH.view + 0.01).setVisible(true));
+      const img = add(of.frame, LOBBY3_COMER_FEET, of.from.x, of.from.y, DEPTH.view + 0.02);
+      // Painted with its lamp on its right: turned to the way it goes.
+      if (of.to.x < of.from.x) img.setFlipX(true).setOrigin(1 - img.originX, img.originY);
+      this.comers.push({ of, img: img.setData('unit', img.scaleX), carried: this.glow(0, 0, 90, 90, 0xffd488, DEPTH.view + 0.03).setVisible(true), far });
+    });
     // Round the gate a lamp hangs in the tunnel's mouth: over an owl further in, and behind one still on the path.
     const deep = (y: number) => (y < 700 ? 900 : y + 280);
     LOBBY3_LAMPS.forEach((p, i) => {
@@ -430,12 +442,12 @@ export class LobbyView {
     const pool = scene.add.image(0, 0, petalsTexture(scene, 'light')).setDepth(DEPTH.line + 0.01).setDisplaySize(420, 160).setVisible(false);
     if (this.pool) {
       // It leans over the pool and sees itself, with flowers on its head that it isn't wearing.
-      const face = add('mark-great-horned', { x: 60, y: 72 }, 0, 0, 0);
+      const face = Array.from({ length: RIPPLES }, () => add('mark-great-horned', { x: 60, y: 72 }, 0, 0, 0));
       const crown = ([[-17, -29, 0.3, -30, 0], [0, -36, 0.38, 12, 2], [18, -29, 0.3, 40, 1]] as const).map(([x, y, size, turn, kind]) => {
         const img = add(`blossom-${kind}`, { x: 60, y: 60 }, x, y, 0).setAngle(turn);
         return img.setScale(img.scaleX * size * 1.9);
       });
-      this.mirror = { box: scene.add.container(0, 0, [face, ...crown]).setDepth(DEPTH.pool + 0.005).setVisible(false), face, kind: null };
+      this.mirror = { box: scene.add.container(0, 0, [...face, ...crown]).setDepth(DEPTH.pool + 0.005).setVisible(false), face, kind: null };
     }
     const stem = add('stem', GRASS_LAMP.root, 0, 0, 0);
     // Grass at its root, and more of it for its head to go down behind.
@@ -835,6 +847,27 @@ export class LobbyView {
     return this.lamp.caughtFor(now);
   }
 
+  /** Owls on their way here: each comes nearer across its window with its lamp, is gone behind the bark, and after a while another does. */
+  private showComers(now: number, calm: boolean): void {
+    this.comers.forEach(({ of, img, carried, far }, i) => {
+      const v = this.views[i]!;
+      const dx = v.img.x - v.x;
+      const dy = v.img.y - v.y;
+      const flies = of.frame === 'way-fly' || of.frame === 'way-glide';
+      // Part of the way there already, each its own, as the room opens; calm, it stays there.
+      const t = calm ? 0.62 : (now / of.ms + 0.42 + i * 0.13) % 1;
+      const size = of.from.size + (of.to.size - of.from.size) * t;
+      const bob = calm ? 0 : flies ? 7 * Math.sin(now / 760 + i) : -Math.abs(3 * Math.sin(now / 260 + i));
+      const x = of.from.x + (of.to.x - of.from.x) * t + dx;
+      const y = of.from.y + (of.to.y - of.from.y) * t + dy + bob * size;
+      const seen = Math.min(1, t * 9, (1 - t) * 9);
+      img.setPosition(x, y).setScale(img.getData('unit') * size * 2).setAngle(calm ? 0 : flies ? 2.5 * Math.sin(now / 1100 + i) : 2.2 * Math.sin(now / 260 + i)).setAlpha(seen);
+      const side = img.flipX ? -1 : 1;
+      carried.setPosition(x + side * (flies ? 4 : 27) * size, y - (flies ? 32 : 34) * size).setDisplaySize(120 * size, 120 * size).setAlpha(seen * (0.62 + (calm ? 0 : 0.14 * Math.sin(now / 540 + i * 2))));
+      far.forEach((g, j) => g.setPosition(of.lamps[j]!.x + dx, of.lamps[j]!.y + dy).setAlpha(calm ? 0.4 : 0.42 + 0.26 * Math.sin(now / (620 + 130 * j) + i * 2 + j * 1.9)));
+    });
+  }
+
   /** What the pool shows: the gate's gold and the lamps in its ripples, plainer as the owl comes near, and then the owl itself. */
   private showPool(now: number, owl: Vec2, lit: number, step: number, kind: SpeciesId): void {
     if (!this.pool) return;
@@ -845,16 +878,19 @@ export class LobbyView {
     if (!calm) this.pool.setPosition(LOBBY3_POOL.pos.x + 4 * Math.sin(now / 900), LOBBY3_POOL.pos.y + 3 * Math.sin(now / 640)).setDisplaySize(LOBBY3_POOL.w * (1 + 0.012 * Math.sin(now / 520)), LOBBY3_POOL.h * (1 + 0.02 * Math.sin(now / 410)));
     const m = this.mirror;
     if (!m) return;
-    const seen = lit * Math.max(0, this.poolIn - 0.15) * 0.92;
+    const seen = lit * Math.max(0, this.poolIn - 0.15) * 0.8;
     m.box.setVisible(seen > 0.01);
     if (seen <= 0.01) return;
     if (m.kind !== kind) {
       m.kind = kind;
       const f = LOBBY3_LAMP_FRAMES[`mark-${kind}`];
       const fresh = lampImage(this.scene, `mark-${kind}`, { x: 60, y: 72 });
-      m.face.setFrame(fresh.frame.name).setOrigin((60 - f.left) / f.w, (72 - f.top) / f.h);
+      const band = f.h / RIPPLES;
+      m.face.forEach((img, i) => img.setFrame(fresh.frame.name).setOrigin((60 - f.left) / f.w, (72 - f.top) / f.h).setCrop(0, i * band, f.w, band + 0.5));
       fresh.destroy();
     }
+    // Broken by the ripples: each band of it is pushed its own way, more toward its foot.
+    m.face.forEach((img, i) => img.setX((0.8 + 0.22 * i) * Math.sin((calm ? 0 : now / 430) + i * 1.7)));
     // On its own side of the pool, and moved by the water as the rest of it is.
     const w = calm ? 0 : 1;
     const x = LOBBY3_POOL.pos.x + Math.max(-170, Math.min(170, (owl.x - LOBBY3_POOL.pos.x) * 0.4));
@@ -1018,6 +1054,7 @@ export class LobbyView {
     const slide = (d: number) => Math.max(-LOBBY3_VIEW_MARGIN + 2, Math.min(LOBBY3_VIEW_MARGIN - 2, d * VIEW_SLIDE));
     const mid = { x: cam.scrollX + cam.width / 2, y: cam.scrollY + cam.height / 2 };
     for (const v of this.views) v.img.setPosition(v.x + slide(mid.x - v.x), v.y + slide(mid.y - v.y) * 0.4);
+    this.showComers(now, calm);
     const since = this.since(now);
     if (this.strips.length) {
       if (allLit(LOBBY3_DARK.y + LOBBY3_DARK.h, since, calm)) {

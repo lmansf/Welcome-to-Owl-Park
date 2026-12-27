@@ -50,7 +50,7 @@ export const LOBBY3_BLOSSOMS: ReadonlyArray<readonly [x: number, y: number, size
 export const LOBBY3_NEST_BUDS: Vec2 = { x: 1922, y: 2492 };
 
 /** The lamps' one picture: its size, and how many of its px a room px is. */
-export const LOBBY3_LAMP_SHEET = { key: lobbyArt('lamps'), w: 1260, h: 926, scale: 2 } as const;
+export const LOBBY3_LAMP_SHEET = { key: lobbyArt('lamps'), w: 1260, h: 1127, scale: 2 } as const;
 
 /** A frame of it: where it is cut from, and where that lay in the box it was painted in (a bell and its stem hang from the top middle of theirs). */
 export interface LampFrame {
@@ -64,40 +64,66 @@ export interface LampFrame {
   boxH: number;
 }
 export const LOBBY3_LAMP_FRAMES = {
-  'bud': { x: 201, y: 0, w: 209, h: 322, left: 56, top: 0, boxW: 320, boxH: 400 },
-  'bud-far': { x: 903, y: 0, w: 182, h: 312, left: 70, top: 0, boxW: 320, boxH: 400 },
-  'bud-old': { x: 460, y: 0, w: 228, h: 319, left: 44, top: 1, boxW: 320, boxH: 400 },
-  'bud-small': { x: 1089, y: 0, w: 167, h: 300, left: 77, top: 0, boxW: 320, boxH: 400 },
-  'bud-dusk': { x: 692, y: 0, w: 207, h: 316, left: 57, top: 0, boxW: 320, boxH: 400 },
-  'ajar': { x: 275, y: 411, w: 195, h: 241, left: 63, top: 79, boxW: 320, boxH: 400 },
-  'open': { x: 0, y: 411, w: 271, h: 249, left: 25, top: 76, boxW: 320, boxH: 400 },
-  'cap-ajar': { x: 131, y: 664, w: 110, h: 151, left: 106, top: 2, boxW: 320, boxH: 400 },
-  'cap': { x: 0, y: 664, w: 127, h: 152, left: 97, top: 2, boxW: 320, boxH: 400 },
+  'bud': { x: 746, y: 0, w: 209, h: 322, left: 56, top: 0, boxW: 320, boxH: 400 },
+  'bud-far': { x: 211, y: 411, w: 182, h: 312, left: 70, top: 0, boxW: 320, boxH: 400 },
+  'bud-old': { x: 1005, y: 0, w: 228, h: 319, left: 44, top: 1, boxW: 320, boxH: 400 },
+  'bud-small': { x: 397, y: 411, w: 167, h: 300, left: 77, top: 0, boxW: 320, boxH: 400 },
+  'bud-dusk': { x: 0, y: 411, w: 207, h: 316, left: 57, top: 0, boxW: 320, boxH: 400 },
+  'ajar': { x: 506, y: 0, w: 236, h: 331, left: 41, top: 0, boxW: 320, boxH: 400 },
+  'open': { x: 201, y: 0, w: 301, h: 341, left: 11, top: 1, boxW: 320, boxH: 400 },
+  'cap-ajar': { x: 732, y: 411, w: 130, h: 164, left: 96, top: 0, boxW: 320, boxH: 400 },
+  'cap': { x: 866, y: 411, w: 143, h: 164, left: 89, top: 0, boxW: 320, boxH: 400 },
   'stem': { x: 0, y: 0, w: 197, h: 407, left: 43, top: 13, boxW: 240, boxH: 420 },
-  'nest': { x: 727, y: 664, w: 270, h: 124, left: 34, top: 43, boxW: 360, boxH: 200 },
-  'blades': { x: 778, y: 411, w: 384, h: 153, left: 36, top: 23, boxW: 420, boxH: 190 },
-  'strand': { x: 414, y: 0, w: 42, h: 320, left: 12, top: 0, boxW: 60, boxH: 320 },
-  'clover-0': { x: 314, y: 820, w: 90, h: 89, left: 12, top: 21, boxW: 120, boxH: 120 },
-  'clover-1': { x: 408, y: 820, w: 82, h: 69, left: 18, top: 26, boxW: 120, boxH: 120 },
-  'blossom-0': { x: 126, y: 820, w: 90, h: 105, left: 12, top: 4, boxW: 120, boxH: 120 },
-  'blossom-1': { x: 692, y: 820, w: 94, h: 65, left: 12, top: 28, boxW: 120, boxH: 120 },
-  'blossom-2': { x: 494, y: 820, w: 95, h: 67, left: 11, top: 42, boxW: 120, boxH: 120 },
-  'blossom-3': { x: 888, y: 820, w: 89, h: 56, left: 14, top: 36, boxW: 120, boxH: 120 },
-  'blossom-4': { x: 220, y: 820, w: 90, h: 105, left: 12, top: 4, boxW: 120, boxH: 120 },
-  'blossom-5': { x: 790, y: 820, w: 94, h: 65, left: 12, top: 28, boxW: 120, boxH: 120 },
-  'blossom-6': { x: 593, y: 820, w: 95, h: 67, left: 11, top: 42, boxW: 120, boxH: 120 },
-  'blossom-7': { x: 981, y: 820, w: 89, h: 56, left: 14, top: 36, boxW: 120, boxH: 120 },
-  'mark-great-horned': { x: 245, y: 664, w: 96, h: 144, left: 12, top: 0, boxW: 120, boxH: 144 },
-  'mark-barn': { x: 445, y: 664, w: 85, h: 138, left: 18, top: 6, boxW: 120, boxH: 144 },
-  'mark-burrowing': { x: 534, y: 664, w: 85, h: 138, left: 18, top: 6, boxW: 120, boxH: 144 },
-  'mark-snowy': { x: 623, y: 664, w: 100, h: 138, left: 10, top: 6, boxW: 120, boxH: 144 },
-  'mark-screech': { x: 345, y: 664, w: 96, h: 144, left: 12, top: 0, boxW: 120, boxH: 144 },
-  'feather-0': { x: 1001, y: 664, w: 59, h: 106, left: 2, top: 4, boxW: 80, boxH: 110 },
-  'feather-1': { x: 1064, y: 664, w: 59, h: 106, left: 2, top: 4, boxW: 80, boxH: 110 },
-  'feather-2': { x: 1127, y: 664, w: 59, h: 106, left: 2, top: 4, boxW: 80, boxH: 110 },
-  'feather-3': { x: 1190, y: 664, w: 59, h: 106, left: 2, top: 4, boxW: 80, boxH: 110 },
-  'feather-4': { x: 0, y: 820, w: 59, h: 106, left: 2, top: 4, boxW: 80, boxH: 110 },
-  'feather-5': { x: 63, y: 820, w: 59, h: 106, left: 2, top: 4, boxW: 80, boxH: 110 },
-  'light': { x: 474, y: 411, w: 300, h: 150, left: 0, top: 0, boxW: 300, boxH: 150 },
+  'nest': { x: 289, y: 888, w: 270, h: 124, left: 34, top: 43, boxW: 360, boxH: 200 },
+  'blades': { x: 304, y: 731, w: 384, h: 153, left: 36, top: 23, boxW: 420, boxH: 190 },
+  'strand': { x: 959, y: 0, w: 42, h: 320, left: 12, top: 0, boxW: 60, boxH: 320 },
+  'clover-0': { x: 728, y: 1030, w: 90, h: 89, left: 12, top: 21, boxW: 120, boxH: 120 },
+  'clover-1': { x: 822, y: 1030, w: 82, h: 69, left: 18, top: 26, boxW: 120, boxH: 120 },
+  'blossom-0': { x: 941, y: 888, w: 109, h: 101, left: 9, top: 10, boxW: 120, boxH: 120 },
+  'blossom-1': { x: 0, y: 1030, w: 112, h: 97, left: 8, top: 23, boxW: 120, boxH: 120 },
+  'blossom-2': { x: 318, y: 1030, w: 97, h: 91, left: 15, top: 25, boxW: 120, boxH: 120 },
+  'blossom-3': { x: 419, y: 1030, w: 100, h: 91, left: 11, top: 20, boxW: 120, boxH: 120 },
+  'blossom-4': { x: 1054, y: 888, w: 109, h: 101, left: 9, top: 10, boxW: 120, boxH: 120 },
+  'blossom-5': { x: 116, y: 1030, w: 112, h: 97, left: 8, top: 23, boxW: 120, boxH: 120 },
+  'blossom-6': { x: 523, y: 1030, w: 97, h: 91, left: 15, top: 25, boxW: 120, boxH: 120 },
+  'blossom-7': { x: 624, y: 1030, w: 100, h: 91, left: 11, top: 20, boxW: 120, boxH: 120 },
+  'wreath': { x: 568, y: 411, w: 160, h: 176, left: 0, top: 0, boxW: 160, boxH: 176 },
+  'mark-great-horned': { x: 692, y: 731, w: 94, h: 140, left: 13, top: 2, boxW: 120, boxH: 144 },
+  'mark-barn': { x: 790, y: 731, w: 92, h: 140, left: 14, top: 2, boxW: 120, boxH: 144 },
+  'mark-burrowing': { x: 886, y: 731, w: 94, h: 140, left: 13, top: 2, boxW: 120, boxH: 144 },
+  'mark-snowy': { x: 984, y: 731, w: 100, h: 140, left: 10, top: 2, boxW: 120, boxH: 144 },
+  'mark-screech': { x: 1088, y: 731, w: 104, h: 140, left: 8, top: 2, boxW: 120, boxH: 144 },
+  'feather-0': { x: 563, y: 888, w: 59, h: 106, left: 2, top: 4, boxW: 80, boxH: 110 },
+  'feather-1': { x: 626, y: 888, w: 59, h: 106, left: 2, top: 4, boxW: 80, boxH: 110 },
+  'feather-2': { x: 689, y: 888, w: 59, h: 106, left: 2, top: 4, boxW: 80, boxH: 110 },
+  'feather-3': { x: 752, y: 888, w: 59, h: 106, left: 2, top: 4, boxW: 80, boxH: 110 },
+  'feather-4': { x: 815, y: 888, w: 59, h: 106, left: 2, top: 4, boxW: 80, boxH: 110 },
+  'feather-5': { x: 878, y: 888, w: 59, h: 106, left: 2, top: 4, boxW: 80, boxH: 110 },
+  'way-walk': { x: 232, y: 1030, w: 82, h: 96, left: 44, top: 58, boxW: 160, boxH: 170 },
+  'way-fly': { x: 0, y: 888, w: 138, h: 138, left: 7, top: 6, boxW: 160, boxH: 170 },
+  'way-stroll': { x: 1167, y: 888, w: 80, h: 98, left: 43, top: 58, boxW: 160, boxH: 170 },
+  'way-glide': { x: 142, y: 888, w: 143, h: 138, left: 5, top: 6, boxW: 160, boxH: 170 },
+  'light': { x: 0, y: 731, w: 300, h: 150, left: 0, top: 0, boxW: 300, boxH: 150 },
 } as const satisfies Record<string, LampFrame>;
 export type LampFrameName = keyof typeof LOBBY3_LAMP_FRAMES;
+
+/**
+ * The owls on their way here, one to a window (in LOBBY3_VIEWS' order), each carrying its own small lamp: where its
+ * feet are as it comes into sight and as it goes behind the bark again (room px), how big it is then, how long that takes
+ * it (ms), and the lamps far off behind it (room px), which twinkle.
+ */
+export interface LobbyComer {
+  frame: 'way-walk' | 'way-stroll' | 'way-fly' | 'way-glide';
+  from: Vec2 & { size: number };
+  to: Vec2 & { size: number };
+  ms: number;
+  lamps: readonly Vec2[];
+}
+export const LOBBY3_COMERS: readonly LobbyComer[] = [
+  { frame: 'way-stroll', from: { x: 1010, y: 770, size: 0.3 }, to: { x: 832, y: 862, size: 0.86 }, ms: 52000, lamps: [{ x: 900, y: 740 }, { x: 948, y: 750 }] },
+  { frame: 'way-walk', from: { x: 1470, y: 412, size: 0.3 }, to: { x: 1392, y: 496, size: 0.92 }, ms: 47000, lamps: [{ x: 1445, y: 385 }, { x: 1495, y: 372 }, { x: 1409, y: 367 }] },
+  { frame: 'way-fly', from: { x: 1712, y: 640, size: 0.26 }, to: { x: 1520, y: 690, size: 0.66 }, ms: 39000, lamps: [{ x: 1549, y: 695 }, { x: 1649, y: 721 }] },
+  { frame: 'way-glide', from: { x: 4128, y: 966, size: 0.26 }, to: { x: 3842, y: 1060, size: 0.86 }, ms: 43000, lamps: [{ x: 3925, y: 989 }, { x: 4037, y: 983 }] },
+];
+/** Where an owl on its way stands in the box it was painted in (its px): its feet. Its lamp hangs this far from them. */
+export const LOBBY3_COMER_FEET = { x: 76, y: 152 } as const;

@@ -137,7 +137,9 @@ export const LOBBY3_BLUSH: Rect = { x: 600, y: 0, w: 3600, h: 1410 };
 
 /**
  * The windows' views: each a picture of its own behind its opening in the ground (`x`, `y`, `w`, `h`, room px),
- * bigger than it by LOBBY3_VIEW_MARGIN on every side, so it can slide a little as an owl walks past.
+ * bigger than it by LOBBY3_VIEW_MARGIN on every side, so it can slide a little as an owl walks past. It is evening
+ * in each, in the four places the map has signs for, with lamps lit a long way off: owls are on their way here from
+ * all of them (lobbyLamps.ts LOBBY3_COMERS).
  */
 export const LOBBY3_VIEW_MARGIN = 26;
 export const LOBBY3_VIEWS: ReadonlyArray<{ key: string; rect: Rect }> = [

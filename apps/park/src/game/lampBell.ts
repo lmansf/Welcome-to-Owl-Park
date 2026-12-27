@@ -4,7 +4,7 @@ import { hexOf, onCanvas, tintedTexture } from './canvasTint';
 
 /**
  * One lamp flower of the new lobby (lobbyLamps.ts): a bud, or a bell of petals in its owl's colour, lit from
- * inside, with that owl's kind showing softly through its petals. Shut, it is one of five painted
+ * inside, with that owl painted on its front petal in a ring of little leaves, as on a festival lantern. Shut, it is one of five painted
  * paper lanterns, a small warm light always low in it and brighter now and then, with a feather tied to its stem. Hung by its stem, so it sways about it. Its
  * petals are pale and take their colour as an owl's layers do (canvasTint.ts); its stem and leaves keep their own.
  */
@@ -19,11 +19,17 @@ const BUDS = ['bud', 'bud-far', 'bud-old', 'bud-small', 'bud-dusk'] as const;
 const VINE = { x: 30, y: 312 } as const;
 /** The middle of the box a print was painted in. */
 const MARK_AT = { x: 60, y: 72 } as const;
+/** The middle of the box the ring of leaves round a print was painted in. */
+const WREATH_AT = { x: 80, y: 88 } as const;
+/** What each shut lantern lays on the bark, the bough and the grass by it: its own paper's colour. */
+const SPILLS = [0xc4a2f2, 0x8fb8f6, 0xf2a4b4, 0xffc470, 0xd6a4e6] as const;
 const WARM = 0xfff4d8;
 /** How far its colour falls round it, and its light within it (room px at size 1). */
 const GLOWS = { halo: 300, core: 132, waits: 104 } as const;
 /** What its light paints on the bark or the grass behind it: how wide and high (room px at size 1), how strong. */
 const FALLS = { w: 250, h: 150, down: 132, alpha: 0.5 } as const;
+/** The same of a shut one, which has only a small light in it: at rest, and as much more when it brightens. */
+const SPILL = { rest: 0.16, more: 0.14, halo: 0.09 } as const;
 /** How strong the light round a lamp is, alone. */
 const HALO = 0.34;
 
@@ -108,11 +114,13 @@ export class LampBell {
   private readonly petals: Phaser.GameObjects.Image;
   private readonly core: Phaser.GameObjects.Image;
   private readonly mark: Phaser.GameObjects.Image;
+  private readonly wreath: Phaser.GameObjects.Image;
   private readonly feather: Phaser.GameObjects.Image | null = null;
   private readonly caps: Record<'ajar' | 'open', Phaser.GameObjects.Image>;
   private shown = '';
   private low = false;
   private haloOf = WARM;
+  private fallsOf = -1;
 
   constructor(
     private readonly scene: Phaser.Scene,
@@ -135,6 +143,7 @@ export class LampBell {
     if (make.flip) this.bud.setFlipX(true).setOrigin(1 - this.bud.originX, this.bud.originY);
     this.petals = scene.add.image(0, 0, petalsTexture(scene, 'open'));
     this.core = glow(GLOWS.core, WARM, DOWN.light, Phaser.BlendModes.ADD);
+    this.wreath = lampImage(scene, 'wreath', WREATH_AT).setVisible(false);
     this.mark = lampImage(scene, 'mark-great-horned', MARK_AT).setVisible(false);
     if (make.feather !== undefined) {
       this.feather = lampImage(scene, `feather-${make.feather}`, { x: 14, y: 12 }).setPosition(0, DOWN.tie);
@@ -146,7 +155,7 @@ export class LampBell {
       const img = lampImage(scene, 'strand', VINE);
       vine = [img.setScale(img.scaleX * 1.6, make.vine / img.frame.height)];
     }
-    this.box = scene.add.container(x, y, [...vine, this.halo, this.falls, this.bud, this.petals, this.core, this.mark, this.caps.ajar, this.caps.open, ...(this.feather ? [this.feather] : [])]).setScale(size).setDepth(depth);
+    this.box = scene.add.container(x, y, [...vine, this.halo, this.falls, this.bud, this.petals, this.core, this.wreath, this.mark, this.caps.ajar, this.caps.open, ...(this.feather ? [this.feather] : [])]).setScale(size).setDepth(depth);
   }
 
   private colouredGlow(tint: number): string {
@@ -166,12 +175,16 @@ export class LampBell {
     else if (as !== 'bud' && !this.low) this.core.setDisplaySize(GLOWS.core, GLOWS.core);
     this.halo.setVisible(lit > 0.01).setAlpha(Math.min(1, HALO * lit * (look.share ?? 1))).setY(DOWN.bell + 8);
     this.falls.setVisible(lit > 0.01 && !look.low).setAlpha(Math.min(1, FALLS.alpha * lit * (look.share ?? 1)));
-    this.core.setVisible(lit > 0.01).setAlpha(Math.min(1, 0.26 * lit)).setY(DOWN.light);
+    this.core.setVisible(lit > 0.01).setAlpha(Math.min(1, 0.36 * lit)).setY(DOWN.light);
     // Its feather is its owl's own to take back: tied while the owl is away, and stirring a little.
     this.feather?.setVisible(as === 'bud').setAngle(-look.turn * 1.6);
     const kind = as === 'open' && lit > 0.3 ? look.species : null;
     this.mark.setVisible(kind !== null);
-    if (kind) this.print(kind).setAlpha(0.94).setY(DOWN.mark - look.hop).setScale(PRINT / SHEET.scale);
+    this.wreath.setVisible(kind !== null);
+    if (kind) {
+      this.wreath.setY(DOWN.mark - 2 - look.hop * 0.3).setScale(PRINT / SHEET.scale);
+      this.print(kind).setAlpha(0.96).setY(DOWN.mark - look.hop).setScale(PRINT / SHEET.scale);
+    }
     if (as === 'bud' && look.ember !== undefined) this.waits(look.ember);
     if (look.ground !== undefined) this.sink(look.ground);
     if (look.low) this.showsThrough(look.light, look.colour, look.ground === undefined ? 58 : Math.min(58, (look.ground - this.box.y) / this.box.scaleY - 26));
@@ -200,24 +213,41 @@ export class LampBell {
     if (key === this.shown) return;
     this.shown = key;
     this.haloOf = colour;
+    this.spill(colour);
     const f = LOBBY3_LAMP_FRAMES[as];
     const white = petalsTexture(this.scene, as);
     if (onCanvas(this.scene)) {
       this.petals.setTexture(tintedTexture(this.scene, white, hexOf(paler(colour))));
       this.halo.setTexture(this.colouredGlow(colour));
-      this.falls.setTexture(tintedTexture(this.scene, petalsTexture(this.scene, 'light'), hexOf(colour))).setDisplaySize(FALLS.w, FALLS.h);
       this.lie(this.low);
     } else {
-      this.falls.setTint(colour);
       this.petals.setTexture(white).setTint(paler(colour));
       this.halo.setTint(colour);
     }
     this.petals.setOrigin((HOOK.x - f.left) / f.w, (HOOK.y - f.top) / f.h).setScale(1 / SHEET.scale);
   }
 
-  /** A lantern on the tree, its light still to come: a little of it, warm, always low in it, and now and then more. */
+  /** The colour it lays on what is behind it. */
+  private spill(colour: number): void {
+    if (this.fallsOf === colour) return;
+    this.fallsOf = colour;
+    if (onCanvas(this.scene)) this.falls.setTexture(tintedTexture(this.scene, petalsTexture(this.scene, 'light'), hexOf(colour))).setDisplaySize(FALLS.w, FALLS.h);
+    else this.falls.setTint(colour);
+  }
+
+  /** A lantern on the tree, its light still to come: a little of it, warm, always low in it, and now and then more; and its paper's colour soft on the bark beside it. */
   private waits(k: number): void {
-    this.halo.setVisible(false);
+    const colour = SPILLS[this.make.bud ?? 0]!;
+    this.spill(colour);
+    this.falls.setVisible(true).setAlpha(SPILL.rest + SPILL.more * k);
+    if (this.haloOf !== colour) {
+      this.haloOf = colour;
+      this.shown = '';
+      if (onCanvas(this.scene)) this.halo.setTexture(this.colouredGlow(colour));
+      else this.halo.setTint(colour);
+      this.lie(false);
+    }
+    this.halo.setVisible(true).setAlpha(SPILL.halo * (0.7 + 0.6 * k)).setY(DOWN.bell + 18);
     this.core.setVisible(true).setDisplaySize(GLOWS.waits * 0.8, GLOWS.waits * 1.2).setAlpha(0.05 + 0.3 * k).setY(DOWN.bell + 10);
   }
 
@@ -237,7 +267,7 @@ export class LampBell {
   /** Leaves out what of it is under the ground (its sway is small enough here to take it as upright). */
   private sink(ground: number): void {
     const left = (ground - this.box.y) / Math.abs(this.box.scaleY);
-    for (const img of [this.bud, this.petals, this.mark, this.caps.ajar, this.caps.open]) cropAt(img, left);
+    for (const img of [this.bud, this.petals, this.wreath, this.mark, this.caps.ajar, this.caps.open]) cropAt(img, left);
     const over = Math.max(0, Math.min(1, (left - 40) / 80));
     if (this.low) return;
     this.halo.setAlpha(this.halo.alpha * (0.35 + 0.65 * over));
