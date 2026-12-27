@@ -1,7 +1,7 @@
 import { createHmac } from 'node:crypto';
 import { devices, type APIRequestContext, type Browser, type BrowserContextOptions, type Page } from '@playwright/test';
 import { expect, test } from './fixtures';
-import { E2E_ADMIN_KEY, E2E_STORE, GATE_ASK, GATE_ASK_LINE, STORE_CARD, expectStoreCard, state, storeContinue, walkToDoor } from './helpers';
+import { E2E_ADMIN_KEY, E2E_STORE, GATE_ASK, GATE_ASK_LINE, STORE_CARD, expectStoreCard, state, storeContinue, walkToDoor, THROUGH_GATE_MS } from './helpers';
 
 /**
  * Opening night (C42) through the room server and the stand-in store (e2e/standInStore.mjs): the
@@ -183,7 +183,7 @@ test.describe('opening night (C42)', () => {
       await putOrder(request, order, [{ ...ticketLine(1, 'annual'), originalTotalSet: { shopMoney: { amount: '14.99' } } }], { totalPriceSet: { shopMoney: { amount: '14.99' } }, ...LOW, customAttributes: [{ key: 'owl_checkout', value: token }] });
       expect(await webhook(request, 'orders/paid', order)).toEqual({ tickets: 1, sent: true });
       if (!popup.isClosed()) await popup.close();
-      await expect.poll(async () => (await state(a)).room, { timeout: 25_000 }).toBe('hub');
+      await expect.poll(async () => (await state(a)).room, { timeout: THROUGH_GATE_MS }).toBe('hub');
       expect((await state(a)).spectator).toBe(false);
       expect((await a.evaluate(() => window.owlPark.wallet())).map((t) => [t.kind, t.status])).toEqual([['annual', 'active']]);
       // One pitch: no half-price pass offer after.
@@ -250,7 +250,7 @@ test.describe('opening night (C42)', () => {
     // The first pass lets the owl in, and it votes at a realm's idol.
     expect(await a.evaluate((id) => window.owlPark.scan(id), first!.id)).toMatchObject({ ok: true });
     await walkToDoor(a, 'gate');
-    await expect.poll(async () => (await state(a)).room, { timeout: 20_000 }).toBe('hub');
+    await expect.poll(async () => (await state(a)).room, { timeout: THROUGH_GATE_MS }).toBe('hub');
     await walkToDoor(a, 'to-market');
     await expect.poll(async () => (await state(a)).room, { timeout: 20_000 }).toBe('market');
     await walkToDoor(a, 'idol');
