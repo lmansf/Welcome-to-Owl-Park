@@ -808,6 +808,7 @@
     "m3-lobby-leaves": {"size": [640, 330], "drawn": [16, 5, 612, 300], "centre": [322, 155], "solid": [20, 6, 605, 298]},
     "m3-lobby-near": {"size": [1600, 900], "drawn": [0, 0, 1600, 900], "centre": [800, 450], "solid": [0, 0, 1600, 900]},
     "m3-lobby-pool-tells": {"size": [720, 330], "drawn": [66, 24, 614, 281], "centre": [373, 164.5], "solid": [81, 42, 556, 250]},
+    "m3-lobby-sprig": {"size": [1000, 590], "drawn": [2, 6, 980, 573], "centre": [492, 292.5], "solid": [17, 7, 964, 544]},
     "m3-lobby-tufts": {"size": [1050, 480], "drawn": [0, 0, 1023, 429], "centre": [511.5, 214.5], "solid": [0, 0, 1017, 429]},
     "m3-lobby-view-autumn": {"size": [507, 325], "drawn": [46, 0, 429, 325], "centre": [260.5, 162.5], "solid": [49, 0, 424, 325]},
     "m3-lobby-view-hills": {"size": [299, 284], "drawn": [46, 1, 253, 283], "centre": [172.5, 142.5], "solid": [49, 4, 250, 280]},

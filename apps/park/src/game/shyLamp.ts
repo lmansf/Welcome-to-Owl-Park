@@ -1,24 +1,28 @@
 /**
- * The visitor's own lamp in the new lobby (lobbyLamps.ts; lobbyView.ts draws it). The tree has a light for every
- * owl, and is too shy to hand this one its own: so it tries when it thinks nobody is looking.
+ * The visitor's own lamp in the new lobby (lobbyLamps.ts; lobbyView.ts draws it), and the sprig of the tree's root
+ * that holds it (`hand`; sprig.ts). The tree has a light for every owl, and is too shy to hand this one its own: so it
+ * tries when it thinks nobody is looking.
  *
- * - Once the light has run down to the ring, a lamp flower comes up out of the grass behind the owl's back, on the
- *   side it is not facing, with a line of small lights running under the grass from the tree to it.
+ * - Once the light has run down to the ring, a root humps the grass from the tree's foot, and its sprig comes up behind
+ *   the owl's back, on the side it is not facing, holding the lamp out in its curled tip.
  * - While the owl keeps still it dares a little nearer, a step at a time.
- * - The owl turns to face it, or comes at it, and it shuts, trembles and ducks, all but its tip; its light runs back
- *   a way toward the tree; and a little later it comes up on the other side.
- * - Only an owl can catch it: by turning its head right round without turning its body. It freezes, jumps, and bolts
- *   through the grass to the leaf pile, where it hides with a leaf on its head, as badly as can be (hideSpots.ts).
- * - Found there, it is glad: its hat flies off, the tree blushes, and the lamp leans down and gives the owl its light.
+ * - The owl turns to face it, or comes at it, and it whips the lamp behind itself, trembling; and a little later it
+ *   comes up on the other side.
+ * - Only an owl can catch it: by turning its head right round without turning its body. It starts up straight, and pulls
+ *   the lamp off through the grass to the leaf pile, stuffs it in, and pats a leaf on top (hideSpots.ts). Then it is
+ *   only a twig that happens to stand there; and every time the lamp pops up it pats it down again.
+ * - Found there, the sprig droops and blushes, from its tip down and home along the root into the tree; its blossoms
+ *   open, and it takes the lamp up and gives the owl its light.
  * - An owl that never looks for it, and goes to the gate, gets its light all the same: it comes flying after.
- * - The owl carries the light. Up the path, at the gate, it flies to the place kept for it over the gate and hangs
- *   there with everyone else's, in the owl's own colour.
- * - An owl it has met before (kept on this device) finds its lamp already lit; the one in the grass only comes up to wave.
+ * - The owl carries the light. Up the path a twig lets itself down out of the bough over the gate (`bough`), takes the
+ *   light in and hangs it in the place kept for it, with everyone else's, in the owl's own colour.
+ * - An owl it has met before (kept on this device) finds its lamp already lit; the sprig in the grass only comes up to wave it.
  *
  * The sums of it, apart from Phaser. Times are ms, places room px.
  */
 import type { Vec2 } from '@owl-park/shared';
-import { HIDE, PILE, Peek, hideFlag } from './hideSpots';
+import { HIDE, PILE, Peek, hideFlag, hidingAct } from './hideSpots';
+import type { SprigAct } from './sprig';
 
 export const LAMP = {
   /** The light has reached the ring: how long until it first dares. */
@@ -55,21 +59,25 @@ export const LAMP = {
  * ring; it bobs up this often on the way), and it dives in. In calm motion it is there at once.
  */
 export const BOLT = { freezeMs: 520, leapMs: 380, leap: 58, runMs: 2100, bobs: 6, diveMs: 420, trailBack: 0.5 } as const;
+/** In the leaves: the sprig is at it for so long, and the hat is on by then. */
+export const STUFFS = { ms: 1250, hatAt: 620 } as const;
 /** Found in the leaves: its hat flies off, for this long. */
 export const HAT_OFF_MS = 1500;
 
-/** Found out, from that moment (ms): it freezes; the blush climbs; it leans down; its light hops over; and then the owl has it. */
-export const FOUND = { freezeMs: 650, climbMs: 1400, leansAt: 1500, leanMs: 650, hopsAt: 2150, hopMs: 800, blushHoldMs: 4300, blushFadeMs: 6000, blushRest: 0.1, sinksAt: 3600 } as const;
+/** Found out, from that moment (ms): it freezes; the sprig blushes from its tip, and the blush runs home along the root; the tree's own climbs; it takes the lamp and leans down; its light hops over; and then the owl has it. */
+export const FOUND = { freezeMs: 420, tipAt: 300, tipMs: 800, runsAt: 900, runMs: 650, treeAt: 1350, climbMs: 1400, takesAt: 1250, leansAt: 1500, leanMs: 650, hopsAt: 2150, hopMs: 800, blushHoldMs: 4300, blushFadeMs: 6000, blushRest: 0.1, sinksAt: 3600 } as const;
 /** How long the camera and the breath mind its being caught. */
 export const CAUGHT_MS = FOUND.sinksAt + 500;
 
 /** The light's flight from the owl up to its place over the gate, and the lamp opening round it; how long the others ring. */
-export const HANG = { flyMs: 1100, openMs: 520, ringMs: 2600 } as const;
+export const HANG = { flyMs: 1500, takesAt: 0.45, letsGoMs: 700, openMs: 520, ringMs: 2600 } as const;
 /** An owl it knows: how long after the light its lamp opens wide, and when the one in the grass waves and for how long. */
 export const KNOWN = { opensMs: 250, wavesAt: 1400, waveMs: 3400 } as const;
 
 /** Where on the grass a lamp may come up. */
 export const LAMP_GROUND = { left: 1700, right: 3260, top: 1430, bottom: 2380 } as const;
+/** An owl with its light, this far up the room, is beckoned from the bough. */
+export const BECKONS_FROM = 1560;
 /** Near enough to the gate for the light to fly home. */
 export const GATE_MOUTH = { x: 2400, half: 330, y: 1240 } as const;
 
@@ -125,6 +133,10 @@ export interface LampFrame {
   beckons: number;
   /** The others ring for it, 1 fading to 0. */
   ring: number;
+  /** The sprig: what it is about, how far down from its tip it has blushed, and how far home along the root that has run (0 to 1). */
+  hand: { act: SprigAct; pink: number; runs: number };
+  /** The twig of the bough over the gate. */
+  bough: SprigAct;
 }
 
 export type LampEvent = 'pop' | 'duck' | 'spotted' | 'dive' | 'giggle' | 'caught' | 'given' | 'hung';
@@ -323,10 +335,11 @@ export class ShyLamp {
   private drawn(now: number, dt: number, calm: boolean, owl: Watched): LampFrame {
     const t = now - this.at;
     const g: GroundLamp = { x: this.x, y: this.y, side: this.side, up: 0, open: 0, lean: 0, tremble: 0, waving: false, light: 0, line: 0, jump: 0, leaves: false, hat: null, trail: null };
-    const f: LampFrame = { ground: g, blush: 0, hop: null, carried: false, own: 0, beckons: 0, ring: 0 };
+    const f: LampFrame = { ground: g, blush: 0, hop: null, carried: false, own: 0, beckons: 0, ring: 0, hand: { act: 'gone', pink: 0, runs: 0 }, bough: 'gone' };
     let line = 0;
     if (this.mood === 'shy') {
       f.beckons = 0.35;
+      f.hand.act = this.upAt === null ? (this.litAt !== null && this.hidAt < this.litAt ? 'gone' : 'hides') : 'holds';
       if (this.upAt === null) {
         const h = now - this.hidAt;
         const first = this.litAt !== null && this.hidAt < this.litAt;
@@ -348,6 +361,7 @@ export class ShyLamp {
       const leap = clamp01((t - BOLT.freezeMs) / BOLT.leapMs);
       const run = clamp01((t - BOLT.freezeMs - BOLT.leapMs) / BOLT.runMs);
       f.beckons = 0.35;
+      f.hand.act = run <= 0 ? 'startles' : 'pulls';
       g.open = 1 - 0.8 * smooth(leap * 1.4 - 0.4);
       g.light = 1 + 0.9 * Math.exp(-(((t - 120) / 150) ** 2));
       g.tremble = t < BOLT.freezeMs ? 0.5 : 0;
@@ -373,8 +387,11 @@ export class ShyLamp {
       const inIt = smooth(t / 500);
       this.wasUp = p.up;
       g.leaves = true;
-      g.hat = 0;
-      g.up = HIDE.shows * 0.4 + (p.up - HIDE.shows * 0.4) * inIt;
+      // From the start in there (for looking at it), nobody has just put it there.
+      const put = this.hidden || calm ? STUFFS.ms : t;
+      g.hat = put < STUFFS.hatAt ? null : 0;
+      f.hand.act = put < STUFFS.ms ? 'stuffs' : hidingAct(p, now, owl, PILE.from);
+      g.up = HIDE.shows * 0.4 + (Math.min(p.up, put < STUFFS.ms ? HIDE.shows : 1) - HIDE.shows * 0.4) * inIt;
       g.open = 0.2 + 0.65 * smooth((p.up - 0.5) / 0.3);
       g.light = 0.55 + 0.45 * smooth((p.up - 0.4) / 0.4);
       g.lean = calm ? 0.2 : 0.35 + 0.5 * Math.sin(now / 620) * smooth((p.up - 0.6) / 0.3);
@@ -399,12 +416,18 @@ export class ShyLamp {
       if (t >= FOUND.hopsAt && t < FOUND.hopsAt + FOUND.hopMs) f.hop = { to: 'owl', t: (t - FOUND.hopsAt) / FOUND.hopMs };
       f.carried = t >= FOUND.hopsAt + FOUND.hopMs;
       f.beckons = 0.35 + 0.65 * smooth((t - FOUND.hopsAt) / 900);
+      f.hand = {
+        act: t < FOUND.freezeMs ? 'startles' : t < FOUND.takesAt ? 'droops' : t < FOUND.sinksAt ? 'gives' : t < FOUND.sinksAt + 900 ? 'waves' : 'gone',
+        pink: smooth((t - FOUND.tipAt) / FOUND.tipMs),
+        runs: smooth((t - FOUND.runsAt) / FOUND.runMs),
+      };
     } else if (this.mood === 'carried') {
       f.carried = true;
       f.beckons = 1;
     } else if (this.mood === 'hanging') {
       f.hop = { to: 'gate', t: clamp01(t / HANG.flyMs), ...(this.alone ? { lamp: true } : {}) };
       f.beckons = 1 - f.hop.t;
+      f.bough = 'takes';
     } else if (this.mood === 'hung') {
       if (this.knows) {
         f.own = 0.3 + 0.7 * (calm ? smooth(t / HANG.openMs) : spring((t - KNOWN.opensMs) / HANG.openMs));
@@ -414,13 +437,16 @@ export class ShyLamp {
           g.open = smooth((w - 250) / 400);
           g.light = g.open;
           g.waving = true;
+          f.hand.act = 'holds';
           line = 1;
         }
       } else {
         f.own = calm ? smooth(t / HANG.openMs) : Math.max(0, spring(t / HANG.openMs));
         f.ring = 1 - smooth(t / HANG.ringMs);
+        if (t < HANG.letsGoMs) f.bough = 'takes';
       }
     }
+    if (f.carried && owl.pos.y < BECKONS_FROM) f.bough = 'beckons';
     f.blush = this.blushAt(now);
     this.line += within(line - this.line, -LAMP.lineBack * dt, LAMP.lineOut * dt);
     g.line = this.line;
@@ -431,7 +457,7 @@ export class ShyLamp {
   private blushAt(now: number): number {
     if (this.mood === 'caught') this.foundAt ??= this.at;
     if (this.foundAt === null) return 0;
-    const t = now - this.foundAt - FOUND.freezeMs;
+    const t = now - this.foundAt - FOUND.treeAt;
     if (t <= 0) return 0;
     const up = smooth(t / FOUND.climbMs);
     return up * (1 - (1 - FOUND.blushRest) * smooth((t - FOUND.blushHoldMs) / FOUND.blushFadeMs));
@@ -450,25 +476,12 @@ const BY_THE_TUNNEL = 880;
 /** An owl this near to where it stands in the leaves has walked right into it. */
 const WALKS_IN = 176;
 
-/** The way it bolts from `from` to the leaves, `k` of the way along: up behind the owl and over the log, through the grass. */
+/** The way it is pulled from `from` to the leaves, `k` of the way along: round behind the ring from its far side, and over the log, through the grass. */
 export function boltAt(k: number, from: Vec2): Vec2 {
-  const mid = { x: 3080, y: 1400 };
+  const mid = from.x < 2400 ? { x: 2900, y: 1130 } : { x: 3080, y: 1400 };
   const a = (1 - k) ** 2;
   const b = 2 * (1 - k) * k;
   return { x: a * from.x + b * mid.x + k * k * PILE.x, y: a * from.y + b * mid.y + k * k * PILE.y };
-}
-
-/** Where the line of lights comes out of the tree's foot, either side of the gate (how far from its middle, and how far down). */
-const ROOT_FOOT = { out: 318, y: 1236 } as const;
-/** The line of lights from the tree to a lamp at `x`, `y`: the place `k` of the way along (0 at the tree). It keeps to the grass along the path's edge, on the lamp's side. */
-export function lineAt(k: number, x: number, y: number): Vec2 {
-  const side = x < 2400 ? -1 : 1;
-  const from = { x: 2400 + side * ROOT_FOOT.out, y: ROOT_FOOT.y };
-  const bend = { x: Math.max(2400 - 420, Math.min(2400 + 420, from.x + (x - from.x) * 0.2)) + side * 40, y: from.y + (y - from.y) * 0.62 };
-  const a = (1 - k) ** 2;
-  const b = 2 * (1 - k) * k;
-  const wag = 26 * Math.sin(k * 9) * Math.sin(k * Math.PI);
-  return { x: a * from.x + b * bend.x + k * k * x + wag, y: a * from.y + b * bend.y + k * k * y };
 }
 
 /** This device has a friend in the tree (localStorage): the key is as old as the friendship. */

@@ -61,6 +61,7 @@ export * from './newMap';
 export * from './lobbyPlan';
 export * from './lobbyLamps';
 export * from './lobbyHiding';
+export * from './lobbySprig';
 export * from './routes';
 export * from './sprites';
 export * from './owlFacts';
