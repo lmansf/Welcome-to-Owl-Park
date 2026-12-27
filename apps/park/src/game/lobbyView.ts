@@ -26,6 +26,7 @@ import { FLAT_PIECE_DEPTH } from './ambience';
 import { FAR_RATE, GroundColours, NEAR_RATE, allLit, farSize, fernBack, fernHalf, layerCentre, lightOn, lightTint, litAt } from './lobbyLight';
 import { hexOf, onCanvas, tintedTexture } from './canvasTint';
 import { LampBell, cropAt, lampImage, petalsTexture, ready as lampsReady } from './lampBell';
+import { LobbyMist } from './lobbyMist';
 import { LampRow, OFFSETS, glowOf, haloShare, type LampAt } from './lampRow';
 import { DaySurprise, bloomKept, dayOf, dayPlace, finds, givesAway, hideFlag, keepFind, type DayPlace } from './hideSpots';
 import { HideView } from './hideView';
@@ -204,6 +205,7 @@ export class LobbyView {
   /** Where the visitor's own owl was, for how fast it goes. */
   private last: { at: number; x: number; y: number; vx: number; vy: number } | null = null;
   private lastX = 0;
+  private readonly mist: LobbyMist;
   /** The visitor's own lamp has opened, and its owl has looked up at it. */
   private admired = false;
   private lastFeather: Phaser.GameObjects.Image | null = null;
@@ -293,6 +295,7 @@ export class LobbyView {
     const cells = (key: string, rect: { x: number; y: number; w: number; h: number }) => this.colours(key, rect);
     this.lit = LOBBY3_GROUND.flatMap((t) => cells(t.key, { x: t.x, y: t.y, w: ROOM_W, h: ROOM_H }));
     this.unlit = this.wasOn ? [] : cells(LOBBY3_LAYERS.dark, LOBBY3_DARK);
+    this.mist = new LobbyMist(scene, DEPTH.near + 1);
     this.drift();
     this.breathe();
     if (has(LOBBY3_LAMP_SHEET.key)) this.hangLamps();
@@ -934,6 +937,12 @@ export class LobbyView {
     this.placeFerns();
   }
 
+  /** Where the visitor's own owl stands, and its lamp in the grass while it is up: nothing near the eye lies over them. */
+  private mine(): Vec2[] {
+    const g = this.grass;
+    return [...(this.last ? [{ x: this.lastX, y: this.last.y }] : []), ...(g?.bell.box.visible ? [{ x: g.bell.box.x, y: g.bell.box.y + 170 }] : [])];
+  }
+
   /**
    * The ferns at the screen's corners: each hangs in from its corner as far as it may without lying over a
    * place to use, or the visitor's owl, and draws back up or down out of the way as one comes under it.
@@ -944,7 +953,9 @@ export class LobbyView {
     const seen = { x: cam.scrollX + cam.width / 2 - view.w / 2, y: cam.scrollY + cam.height / 2 - view.h / 2 };
     const half = fernHalf(view);
     const mid = { x: LOBBY3_W / 2, y: LOBBY3_H / 2 };
-    const own = this.last ? [{ x: this.lastX - 120, y: this.last.y - 210, w: 240, h: 250 }] : [];
+    // Wide of them: the longest leaves reach a good way past the rest.
+    const wide = 120 + half.w * 0.22;
+    const own = this.mine().map((p) => ({ x: p.x - wide, y: p.y - 210, w: 2 * wide, h: 250 }));
     const clear = [...LOBBY3_USED, ...LANDMARKS, ...own].map((r) => ({ x: r.x - seen.x, y: r.y - seen.y, w: r.w, h: r.h }));
     // Out of the screen as far as they like, and only a little into it.
     const off = (v: number, out: 1 | -1) => (v * out > 0 ? v : Math.sign(v) * Math.min(BRUSH.in, Math.abs(v)));
@@ -1033,6 +1044,7 @@ export class LobbyView {
       }
     }
     this.placeFerns();
+    this.mist.frame(now, litAt(1300, since, calm), calm, LOBBY3_USED, this.mine());
     for (const o of owls) {
       o.setLight(this.byLamp(o.pos, this.lightAt(o.pos, since, calm)));
       o.offGrass?.(onLeaves(o.pos));

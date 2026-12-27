@@ -137,6 +137,13 @@ function headEnd(kind: SpeciesId, body: string): number {
 }
 const NAPE = 20;
 
+/** A grown owl's own size against its kind's (0.96 to 1.04), the same on every visit: so a crowd is no row of copies. */
+export function buildOf(id: string): number {
+  let h = 7;
+  for (let i = 0; i < id.length; i++) h = (h * 31 + id.charCodeAt(i)) % 9973;
+  return 0.96 + 0.08 * (h / 9972);
+}
+
 const AT_REST: BodyPose = { z: 0, sx: 1, sy: 1, lean: 0, dir: 1, way: 0, head: { x: 0, y: 0, rot: 0 }, late: { x: 0, y: 0, rot: 0 }, wings: null, rise: 0, feet: null, shut: false };
 
 /** Turn a layer (its canvas's corner at the feet's) about a point of the owl, `k` of what `by` says. */
@@ -1491,7 +1498,7 @@ export class Owl extends Phaser.GameObjects.Container implements FxHost, EmoteHo
     } else if (calm || this.asleep) {
       body.reset();
       const breath = this.asleep && !this.calmSleep ? Math.sin((now / SLEEP.breathMs) * Math.PI) * 0.03 : Math.sin(now / 900) * 0.012;
-      pose = { ...AT_REST, dir: this.dir, sy: 1 + breath, rise: this.walk ? Math.abs(Math.sin(now / 140)) * 6 : 0 };
+      pose = { ...AT_REST, ...(calm && !this.asleep && !this.walk ? body.still : {}), dir: this.dir, sy: 1 + breath, rise: this.walk ? Math.abs(Math.sin(now / 140)) * 6 : 0 };
     } else {
       const left = this.walk ? Math.hypot(this.walk.to.x - this.pos.x, this.walk.to.y - this.pos.y) + (this.nextWalk ? 1000 : 0) : 0;
       pose = body.tick({ now, dt: dt * 1000, moving: this.walk !== null, left, gone, dir: this.dir, across: this.across, x: this.pos.x, roams: !this.standsOut });
@@ -1528,7 +1535,8 @@ export class Owl extends Phaser.GameObjects.Container implements FxHost, EmoteHo
 
     // The body about its feet; a real landing's own squash with it.
     this.lift = (air.z + pose.z) / unit;
-    this.art.setScale(mirror * pose.sx, pose.sy);
+    const build = this.standsOut ? 1 : buildOf(this.id);
+    this.art.setScale(mirror * pose.sx * build, pose.sy * build);
     this.art.y = -this.lift - pose.rise;
     this.art.rotation = pose.lean + (slope ? -Math.atan(slope.grade) * SLOPE_LEAN : 0);
 

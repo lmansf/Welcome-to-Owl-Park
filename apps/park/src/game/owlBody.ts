@@ -64,6 +64,12 @@ export const BODY = {
   headUp: 4,
   headTip: 0.13,
   contentMs: 420,
+  /** At rest: how far it leans over the foot it stands on (radians), its head tipped back past level the other way (a share of that), how long it stays on each foot (ms: from, and as much again by chance), and how deep it breathes. */
+  rest: 0.058,
+  counter: 1.2,
+  restMs: 2000,
+  restMore: 1500,
+  breath: 0.02,
 } as const;
 
 /** Which way its head is painted: ahead of it, or three quarters to a side (1 the room's right, -1 its left). */
@@ -173,6 +179,8 @@ export class OwlBody {
   /** Its own clock's lead (ms) and pace, so no two breathe or shift together. */
   private readonly lead: number;
   private readonly pace: number;
+  /** How it stands: the foot it likes best, how far it leans on it, how long, and how it holds its head. No two alike. */
+  private readonly habit: { foot: 1 | -1; lean: number; ms: number; tilt: number };
   /** A happy jump still to come, for this much longer (ms). */
   private owed = 0;
   private away: 1 | -1 = 1;
@@ -193,6 +201,14 @@ export class OwlBody {
     this.pace = 0.86 + 0.28 * rand();
     this.nextAct = 1500 + BODY.actMore * rand();
     this.nextRuffle = 5000 + 9000 * rand();
+    this.habit = { foot: rand() < 0.5 ? -1 : 1, lean: 0.7 + 0.6 * rand(), ms: BODY.restMs + BODY.restMore * rand(), tilt: 0.05 * (rand() - 0.5) };
+  }
+
+  /** How it stands when nothing about it may move (calm motion): its weight on the foot it likes, its head level over it. */
+  get still(): { lean: number; head: BodyPose['head'] } {
+    const lean = BODY.rest * this.habit.lean * this.habit.foot;
+    const rot = -lean * BODY.counter + this.habit.tilt;
+    return { lean, head: { x: 0, y: Math.abs(rot) * 46, rot } };
   }
 
   /** Down at once and still, as when its own flight takes over. */
@@ -477,7 +493,7 @@ export class OwlBody {
       breath = Math.sin(clock / 780);
       if (idle) {
         // Its weight from one foot to the other, and a while on each.
-        shift = 0.036 * Math.tanh(2.6 * Math.sin(clock / 2300)) + 0.006 * Math.sin(clock / 900);
+        if (!up) shift = BODY.rest * this.habit.lean * Math.tanh(2.6 * Math.sin(clock / this.habit.ms) + 0.9 * this.habit.foot) + 0.006 * Math.sin(clock / 900);
         this.nextGlance -= ms;
         this.nextRuffle -= ms;
         if (this.nextGlance <= 0) {
@@ -498,8 +514,8 @@ export class OwlBody {
 
     const s = this.squash.to(-crouch, ms);
     const toes = this.toes.to(up, ms);
-    const sy = 1 + s + 0.013 * breath + BODY.toes * toes;
-    const sx = 1 - s * 0.72 - 0.4 * BODY.toes * toes - 0.004 * breath + 0.045 * shake + 0.018 * wag;
+    const sy = 1 + s + BODY.breath * breath + BODY.toes * toes;
+    const sx = 1 - s * 0.72 - 0.4 * BODY.toes * toes - 0.55 * BODY.breath * breath + 0.045 * shake + 0.018 * wag;
     const leanAt = this.lean.to(lean + shift, ms);
     const tip = leanAt + roll + 0.018 * wag;
 
@@ -508,15 +524,15 @@ export class OwlBody {
     const way = feetLook > 0.3 && !turning ? 0 : this.wayNow(p, turning, dir);
     // Head back to look up: the way it looks goes up, its nape down.
     const back = way || this.drawn;
-    const headTurn = way * (this.mode === 'stand' ? 0.05 : 0.02);
-    const rot = this.headRot.to(-leanAt * 0.75 + headTurn + (this.mode === 'delighted' ? 0.09 * Math.sin(this.t / 60) : 0) - (this.marvel ? BODY.headTip * back : 0) + 0.07 * feetLook * this.drawn, ms) - roll * 0.9 + 0.055 * wag;
+    const headTurn = way * (this.mode === 'stand' ? 0.075 : 0.02) + (idle && !up ? this.habit.tilt : 0);
+    const rot = this.headRot.to(-leanAt * (idle && !up ? BODY.counter : 0.75) + headTurn + (this.mode === 'delighted' ? 0.09 * Math.sin(this.t / 60) : 0) - (this.marvel ? BODY.headTip * back : 0) + 0.07 * feetLook * this.drawn, ms) - roll * 0.9 + 0.055 * wag;
     const hx = this.headX.to(goes * 4 * forward + (this.mode === 'down' ? -3 * forward : 0) + way * 2.5, ms);
     const hy = this.headY.to((crouch ? 5 : 0) + 7 * feetLook - (this.marvel ? BODY.headUp : 0), ms) + bob * 0.55 - 0.9 * breath;
 
     const tipped = clamp(rot, -0.13, 0.13);
 
     // What hangs loose follows the body late and swings past it.
-    const swing = this.lateRot.to(-(leanAt + roll) * 0.9 - (turning ? 0.12 * dir : 0), ms);
+    const swing = this.lateRot.to(-(leanAt + roll) * 0.9 - (turning ? 0.12 * dir : 0) + (idle ? 0.03 * Math.sin(clock / 1270) : 0), ms);
     const lateY = this.lateY.to(clamp(-this.lean.v * 0.4, -3, 3) + (this.mode === 'down' ? -2.5 : 0), ms);
 
     return {
