@@ -96,6 +96,9 @@ export class LobbyAir {
   }
 }
 
+/** How much of the column's height its foot fades in over. */
+const FOOT = 0.16;
+
 /** A column of light: strongest low down, soft at its sides, wider and gone at its top, with a few finer streams in it. */
 function columnTexture(scene: Phaser.Scene): string {
   const key = 'lobby-column';
@@ -106,8 +109,11 @@ function columnTexture(scene: Phaser.Scene): string {
   const g = c.getContext('2d')!;
   for (let y = 0; y < c.height; y++) {
     const up = 1 - y / c.height;
-    const half = 12 + 34 * up ** 0.7;
-    const a = Math.min(1, (1 - up) * 30) * (1 - up) ** 0.9;
+    // Its foot goes out into the pool of light on the ground, round and soft, never along a line.
+    const foot = Math.min(1, up / FOOT);
+    const half = (12 + 34 * up ** 0.7) * Math.sqrt(foot * (2 - foot));
+    const a = foot * foot * (3 - 2 * foot) * (1 - up) ** 0.9;
+    if (half < 0.5) continue;
     const f = g.createLinearGradient(48 - half, 0, 48 + half, 0);
     for (const [t, k] of [[0, 0], [0.18, 0.5], [0.3, 0.32], [0.5, 0.6], [0.68, 0.3], [0.84, 0.46], [1, 0]] as const) f.addColorStop(t, `rgba(255, 255, 255, ${(k * a).toFixed(3)})`);
     g.fillStyle = f;

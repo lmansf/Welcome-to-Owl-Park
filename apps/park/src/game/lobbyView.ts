@@ -155,7 +155,9 @@ export function isPaintedLobby(room: { id: string }): boolean {
 const LANDMARKS = [
   { x: 640, y: 2060, w: 380, h: 420 },
   { x: 3890, y: 2110, w: 400, h: 240 },
-] as const;
+  // And what each window looks out on.
+  ...LOBBY3_VIEWS.map((v) => v.rect),
+];
 export class LobbyView {
   private readonly far: Phaser.GameObjects.Image | null;
   private readonly ferns: Array<{ img: Phaser.GameObjects.Image; side: 1 | -1; end: 1 | -1 }> = [];

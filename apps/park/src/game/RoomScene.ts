@@ -1394,7 +1394,8 @@ export class RoomScene extends Phaser.Scene {
       this,
       room.size.h + 135,
       () => this.cfg.pixelRatio / this.cameras.main.zoom,
-      () => this.byTheRing() ?? promptPlace({ x: this.me.x, y: this.me.y - this.me.flightHeight() }, this.doorSigns?.shownBox() ?? null, this.cfg.pixelRatio / this.cameras.main.zoom),
+      // What it says of a find is about what lies beside the owl, not about the ring: that stays with the owl.
+      () => (this.actions[0]?.id === FOUND_YOU ? null : this.byTheRing()) ?? promptPlace({ x: this.me.x, y: this.me.y - this.me.flightHeight() }, this.doorSigns?.shownBox() ?? null, this.cfg.pixelRatio / this.cameras.main.zoom),
       () => this.rowFloor(),
     );
     // The Great Hollow's own tips (OP-347): how to hop up its roots and glide off them, until this device's owl has done it once.
