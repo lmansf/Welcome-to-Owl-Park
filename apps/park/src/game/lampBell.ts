@@ -64,20 +64,20 @@ function shadowTexture(scene: Phaser.Scene, species: SpeciesId): string | null {
     return { c, g: c.getContext('2d')! };
   };
   // Drawn small first and brought up again: its edge goes soft (a canvas's own blur is not in every browser).
-  const { c: small, g: s } = make(62, 74);
+  const { c: small, g: s } = make(42, 50);
   s.imageSmoothingQuality = 'high';
-  for (const k of layers) s.drawImage(scene.textures.get(k).getSourceImage() as CanvasImageSource, 1, 1, 60, 72);
+  for (const k of layers) s.drawImage(scene.textures.get(k).getSourceImage() as CanvasImageSource, 1, 1, 40, 48);
   s.globalCompositeOperation = 'source-in';
-  s.fillStyle = '#7a462c';
-  s.fillRect(0, 0, 62, 74);
+  s.fillStyle = '#6b3f58';
+  s.fillRect(0, 0, 42, 50);
   const tex = scene.textures.createCanvas(key, 120, 150);
   if (!tex) return null;
   const g = tex.context;
   g.imageSmoothingQuality = 'high';
-  g.globalAlpha = 0.8;
+  g.globalAlpha = 0.6;
   g.drawImage(small, 10, 12, 100, 120);
-  g.strokeStyle = '#7a462c';
-  g.lineWidth = 5;
+  g.strokeStyle = '#6b3f58';
+  g.lineWidth = 4;
   g.lineCap = 'round';
   g.beginPath();
   g.moveTo(14, 135);
@@ -186,8 +186,8 @@ export class LampBell {
 
   /** A bud on the tree, its light still to come: a little of it at the tip. */
   private waits(k: number): void {
-    this.halo.setVisible(true).setAlpha(0.34 * k).setY(DOWN.bell + 44);
-    this.core.setVisible(true).setAlpha(0.62 * k).setY(DOWN.bell + 44);
+    this.halo.setVisible(false);
+    this.core.setVisible(true).setAlpha(0.5 * k).setY(DOWN.bell + 22);
   }
 
   /** Shut and down in the grass, its light still gives it away: round its head, which is all there is to see. */

@@ -5647,7 +5647,7 @@ export class RoomScene extends Phaser.Scene {
    * the first time the owl stands in a thermal here, a line says what it is for.
    */
   private frameRise(): void {
-    if (!this.thermalTold && this.flier.air.s === GROUNDED && thermalAt(this.room.thermals, this.me.pos, 0)) {
+    if (!this.thermalTold && !this.lobbyView?.busy && this.flier.air.s === GROUNDED && thermalAt(this.room.thermals, this.me.pos, 0)) {
       this.thermalTold = true;
       this.hud.toast(THERMAL_WORDS, 4200, '#FFD36A');
     }

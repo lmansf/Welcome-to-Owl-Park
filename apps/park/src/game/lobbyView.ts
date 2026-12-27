@@ -103,6 +103,7 @@ export interface OwnOwl extends LampOwl {
 /** One light over the whole painting (LobbyShade): told how far the tree blushes, 0 to 1. */
 export interface ShadeLike {
   setBlush(k: number): void;
+  setHome?(k: number): void;
 }
 /** The room's own sounds (LobbySound): the music's mood, and one sound, `pan` from -1 (left) to 1. */
 export interface SoundLike {
@@ -157,6 +158,8 @@ export class LobbyView {
   /** Where the visitor's own owl was, for how fast it goes. */
   private last: { at: number; x: number; y: number; vx: number; vy: number } | null = null;
   private lastX = 0;
+  /** How long the visitor's own lamp has hung lit over the gate (s). */
+  private settled = 0;
   private fittedFor = '';
   /** No WebGL on this device: no tints, and no picture fading down its height. */
   private readonly canvas: boolean;
@@ -354,9 +357,10 @@ export class LobbyView {
     this.beckon = beckon;
     add('nest', { x: 180, y: 100 }, LOBBY3_NEST_BUDS.x, LOBBY3_NEST_BUDS.y, lobbyPiece('crate').rect.y + (lobbyPiece('crate').cutOut?.foot ?? 0) + 0.1);
     for (let i = 0; i < LINE; i++) {
-      const light = this.glow(0, 0, 112, 66, 0xa8ffcf, DEPTH.line);
+      // Each its own size, so they read as what grows there and not as marks on the path.
+      const light = this.glow(0, 0, 120 + 46 * (i % 3), 58 + 16 * ((i * 2) % 3), 0xbfe8a8, DEPTH.line);
       const leaf = add(i % 2 ? 'clover-1' : 'clover-0', { x: 60, y: 60 }, 0, 0, DEPTH.line).setAngle(i * 47);
-      this.line.push({ light, leaf: leaf.setData('size', leaf.scaleX * (0.44 + 0.12 * (i % 3))) });
+      this.line.push({ light, leaf: leaf.setData('size', leaf.scaleX * (0.36 + 0.13 * ((i * 2) % 3))) });
     }
     const pool = this.glow(0, 0, 460, 170, 0xffce6e, DEPTH.line + 0.01).setBlendMode(Phaser.BlendModes.NORMAL);
     const stem = add('stem', GRASS_LAMP.root, 0, 0, 0);
@@ -367,7 +371,7 @@ export class LobbyView {
     };
     stem.setScale(stem.scaleX * GRASS_LAMP.size);
     this.grass = { stem, tufts: [tuft(1.15), tuft(1.05)], pool, bell: new LampBell(scene, 0, 0, GRASS_LAMP.bell, 0) };
-    this.spark = [this.glow(0, 0, 330, 330, GOLD, DEPTH.motes), this.glow(0, 0, 92, 92, 0xfffbe6, DEPTH.motes)];
+    this.spark = [this.glow(0, 0, 210, 210, GOLD, DEPTH.motes), this.glow(0, 0, 70, 70, 0xfffbe6, DEPTH.motes)];
     this.lamp.onEvent = (e, x) => this.heard(e, x);
     if (treeKnows(store())) this.bloomed = 0.3;
   }
@@ -454,7 +458,8 @@ export class LobbyView {
     const by = rootY + dx * Math.sin(r) + dy * Math.cos(r);
     g.bell.box.setPosition(bx, by).setDepth(y + 0.1);
     const colour = this.colourOf(owl.look);
-    g.bell.set({ open, colour, species: null, light, turn: turn * 0.5 + (calm ? 0 : 3 * Math.sin(now / 430)) + shake, hop: 0, alpha: 1, ground: y + 2 });
+    // Found out, there is an owl's shadow in it, and the owl can see whose it is.
+    g.bell.set({ open, colour, species: f.blush > 0 ? speciesOf(owl.look).id : null, light, turn: turn * 0.5 + (calm ? 0 : 3 * Math.sin(now / 430)) + shake, hop: 0, alpha: 1, ground: y + 2 });
     // Down in the grass it still shines through: it is no good at hiding.
     g.pool.setVisible(light > 0.02).setPosition(x - side * 34, y + 4).setAlpha(Math.min(0.8, 0.42 * light + (up < 0.5 ? 0.45 : 0)));
     const wiggle = calm ? 0 : (tremble * 5 + (up < 0.5 ? 2.4 : 0)) * Math.sin(now / 48);
@@ -474,8 +479,8 @@ export class LobbyView {
       const p = lineAt(k, x, y);
       const pulse = calm ? 0 : 0.18 * Math.sin(now / 230 - i * 0.7);
       const pink = back > 0 && 1 - k < back * 1.2;
-      leaf.setVisible(on > 0.02).setPosition(p.x + 16 * Math.sin(i * 2.3), p.y).setScale((leaf.getData('size') as number) * (0.4 + 0.6 * on));
-      light.setVisible(on > 0.02).setPosition(p.x, p.y + 4).setAlpha(on * (pink ? 0.55 : 0.24 + 0.6 * pulse));
+      leaf.setVisible(on > 0.02).setPosition(p.x + 34 * Math.sin(i * 2.3), p.y + 12 * Math.sin(i * 1.7)).setScale((leaf.getData('size') as number) * (0.4 + 0.6 * on));
+      light.setVisible(on > 0.02).setPosition(p.x + 26 * Math.sin(i * 2.3), p.y + 4).setAlpha(on * (pink ? 0.2 : 0.08 + 0.05 * (i % 3) + 0.25 * pulse));
       if (!this.canvas) light.setTint(pink ? 0xff9ec0 : 0xa8ffcf);
     });
   }
@@ -483,6 +488,8 @@ export class LobbyView {
   /** The tree's blush, and the blossoms that open in its wake; they stay. */
   private showBlush(f: LampFrame, step: number): void {
     this.shade?.setBlush(f.blush);
+    this.shade?.setHome?.(Math.max(0, Math.min(1, f.own)));
+    this.settled = f.own > 0.98 ? this.settled + step : 0;
     this.bloomed = Math.max(this.bloomed, f.blush);
     if (this.bloomed <= 0) return;
     const n = this.blossoms.length;
@@ -505,13 +512,13 @@ export class LobbyView {
     this.beckon?.setVisible(f.beckons > 0.02).setAlpha(0.55 * f.beckons * (0.8 + 0.2 * Math.sin(now / 380)));
     const held = { x: owl.pos.x + HELD.x, y: owl.pos.y + HELD.y };
     const g = f.ground;
-    const from = f.hop?.to === 'gate' ? held : { x: g.x - g.side * 120, y: g.y - 120 };
+    const from = f.hop?.to === 'gate' ? held : { x: g.x - g.side * 96, y: g.y - 84 };
     const to = f.hop?.to === 'gate' ? { x: o.x, y: o.y + 120 * o.size } : held;
     for (const [i, img] of this.spark.entries()) {
       img.setVisible(f.hop !== null);
       if (!f.hop) continue;
       const t = f.hop.t * f.hop.t * (3 - 2 * f.hop.t);
-      img.setPosition(from.x + (to.x - from.x) * t, from.y + (to.y - from.y) * t - Math.sin(t * Math.PI) * (f.hop.to === 'gate' ? 60 : 110)).setAlpha(i ? 1 : 0.75);
+      img.setPosition(from.x + (to.x - from.x) * t, from.y + (to.y - from.y) * t - Math.sin(t * Math.PI) * (f.hop.to === 'gate' ? 60 : 110)).setAlpha(i ? 1 : 0.5);
     }
     if (f.carried && !this.wasCarried) {
       this.wasCarried = true;
@@ -572,6 +579,11 @@ export class LobbyView {
       }
       b.bell.set({ open: b.open, colour: o ? this.colourOf(o.look) : GOLD, species: o ? speciesOf(o.look).id : null, light: 0.8, turn: sway(b.at.place + b.at.beside), hop: 0, alpha: Math.min(1, b.open * 4) });
     }
+  }
+
+  /** Whether the tree has the owl's eye just now: from finding its lamp out until that lamp has hung a while. Nothing else is said meanwhile. */
+  get busy(): boolean {
+    return this.lamp.mood !== 'asleep' && this.lamp.mood !== 'shy' && this.settled < 5;
   }
 
   /** How far the tree's light has come on at its gate (0 to 1). */

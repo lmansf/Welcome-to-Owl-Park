@@ -49,10 +49,12 @@ const SHAFTS = [
   { turn: -0.36, wide: 520, alpha: 0.08, ms: 29000 },
   { turn: 0.05, wide: 640, alpha: 0.07, ms: 37000 },
 ] as const;
+/** What dims round the gate once the visitor's own lamp is lit over it, so the lamp is the brightest thing there: a multiply, under the lamps near it. */
+export const EASED: Pool = { x: 2400, y: 470, rx: 760, ry: 760, stops: [[0, [140, 122, 146]], [0.45, [176, 158, 170]], [1, [255, 255, 255]]] };
+const EASED_DEPTH = 640;
 const SHAFT = { x: 2400, y: 430, long: 1750 } as const;
-/** The blush as far as it has climbed, its colour, and how finely its front is drawn. */
+/** The blush as far as it has climbed, and how finely its front is drawn. */
 const BLUSHING = 'lobby-blushing';
-const BLUSH_ROSE = '#ffc4dc';
 const BLUSH_STOPS = 14;
 
 /** The colour of a pool a share `t` of the way out from its middle. */
@@ -155,6 +157,8 @@ export class LobbyShade {
   private blush: Phaser.GameObjects.Image | null = null;
   private climbing: Phaser.Textures.CanvasTexture | null = null;
   private lit = 0;
+  private readonly eased: Phaser.GameObjects.Image;
+  private home = 0;
   private blushed = 0;
 
   constructor(
@@ -164,6 +168,7 @@ export class LobbyShade {
     canBlend(scene);
     const over = (key: string, blend: Phaser.BlendModes, depth: number) => scene.add.image(0, 0, key).setOrigin(0).setDisplaySize(LOBBY3_W, LOBBY3_H).setBlendMode(blend).setDepth(depth);
     over(draw(scene, 'lobby-shade', SHADE, '#ffffff', 'multiply'), Phaser.BlendModes.MULTIPLY, DEPTH.shade);
+    this.eased = over(draw(scene, 'lobby-eased', [EASED], '#ffffff', 'multiply'), Phaser.BlendModes.MULTIPLY, EASED_DEPTH).setVisible(false);
     this.glow = over(draw(scene, 'lobby-glow', GLOW, '#000000', 'screen'), Phaser.BlendModes.SCREEN, DEPTH.glow).setAlpha(UNLIT);
     if (!opts.calm()) {
       for (const { turn, wide, alpha, ms } of SHAFTS) {
@@ -188,7 +193,20 @@ export class LobbyShade {
   setLit(k: number): void {
     if (k === this.lit) return;
     this.lit = k;
-    this.glow.setAlpha(UNLIT + (1 - UNLIT) * k);
+    this.dimGlow();
+  }
+
+  /** How far the visitor's own lamp is lit over the gate (0 to 1): the gate's own light goes down for it. */
+  setHome(k: number): void {
+    if (Math.abs(k - this.home) < 0.004 && k !== 0 && k !== 1) return;
+    if (k === this.home) return;
+    this.home = k;
+    this.eased.setVisible(k > 0.01).setAlpha(k);
+    this.dimGlow();
+  }
+
+  private dimGlow(): void {
+    this.glow.setAlpha((UNLIT + (1 - UNLIT) * this.lit) * (1 - 0.4 * this.home));
   }
 
   /** How far the tree has blushed (0 to 1): from the foot of its roots up, with a soft front. */
@@ -206,12 +224,6 @@ export class LobbyShade {
     g.fillRect(0, 0, width, height);
     const src = this.scene.textures.get(LOBBY3_LAYERS.blush).getSourceImage() as CanvasImageSource;
     g.drawImage(src, 0, 0, width, height);
-    // Once more over itself, and rosier for it: the ridges glow, the cracks keep their dark.
-    g.globalCompositeOperation = 'lighter';
-    g.drawImage(src, 0, 0, width, height);
-    g.globalCompositeOperation = 'multiply';
-    g.fillStyle = BLUSH_ROSE;
-    g.fillRect(0, 0, width, height);
     g.globalCompositeOperation = 'multiply';
     const up = g.createLinearGradient(0, height, 0, 0);
     for (let i = 0; i <= BLUSH_STOPS; i++) {
