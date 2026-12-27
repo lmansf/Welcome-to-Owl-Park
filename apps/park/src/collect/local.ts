@@ -14,6 +14,7 @@ import {
   pieceIn,
   shortcutIn,
   KIND_RULES,
+  LANTERN_BURN_MS,
   LEAF_FEATHERS_PER_DAY,
   MemoryClimbStore,
   MemoryCollectionStore,
@@ -155,16 +156,19 @@ export class LocalCollections implements CollectionService {
   private usedAt = Number.NEGATIVE_INFINITY;
   /** Each room's activities for this page (a lantern beam stays lit while the owl looks round). */
   private readonly activities = new Map<string, { acts: Activities; where: { at: () => Vec2 } }>();
+  /** How long this page's own lanterns burn (`?burn=`, config.ts); the room server's always burn LANTERN_BURN_MS. */
+  private readonly lanternBurnMs: number;
   /** The travel state as this page last had it, should the browser keep nothing. */
   private travelMemory: TravelState = { places: [], gate: false };
 
   constructor(
     private readonly storage: KeyValueStorage | null,
-    opts: { collector?: string | undefined; tz?: string | undefined; now?: () => number; random?: () => number; night?: string | undefined } = {},
+    opts: { collector?: string | undefined; tz?: string | undefined; now?: () => number; random?: () => number; night?: string | undefined; lanternBurnMs?: number } = {},
   ) {
     this.now = opts.now ?? (() => Date.now());
     this.night = opts.night ?? null;
     this.random = opts.random ?? Math.random;
+    this.lanternBurnMs = opts.lanternBurnMs ?? LANTERN_BURN_MS;
     this.tz = normalizeTimeZone(opts.tz);
     let cid = opts.collector && /^[A-Za-z0-9_-]{1,32}$/.test(opts.collector) ? opts.collector : null;
     if (!cid) {
@@ -616,7 +620,7 @@ export class LocalCollections implements CollectionService {
     let host = this.activities.get(room);
     if (!host) {
       const spot = { at: where };
-      host = { acts: new Activities({ id: room, ids: () => [cid], positionOf: (id) => (id === cid ? spot.at() : null) }, this.now, this.random), where: spot };
+      host = { acts: new Activities({ id: room, ids: () => [cid], positionOf: (id) => (id === cid ? spot.at() : null) }, this.now, this.random, this.lanternBurnMs), where: spot };
       this.activities.set(room, host);
     }
     host.where.at = where;
