@@ -147,10 +147,10 @@ export const LOBBY3_VIEWS: ReadonlyArray<{ key: string; rect: Rect }> = [
   { key: lobbyArt('view-sea'), rect: { x: 3801, y: 876, w: 340, h: 317 } },
 ];
 
-/** What the pool shows of the tree: its lit gate, upside down in the water. */
+/** What the pool shows of the tree: its gate's gold and its lamps' colours, broken by the ripples, and a few stars. */
 export const LOBBY3_POOL: { key: string; pos: Vec2; w: number; h: number } = { key: lobbyArt('pool-tells'), pos: { x: 900, y: 1490 }, w: 720, h: 330 };
 
-/** The one acorn that rolls, out of the row set along the log: where it lies, how big it is, and how far to either side it may roll. */
+/** The one acorn that rolls, beside the small heap by the log: where it lies, how big it is, and how far to either side it may roll. */
 export const LOBBY3_ACORN: { key: string; pos: Vec2; size: number; reach: number } = { key: lobbyArt('acorn'), pos: { x: 3165, y: 1884 }, size: 36, reach: 190 };
 
 const at = (id: string, x: number, y: number, w: number, h: number, lay: LobbyPieceLay = 'stands', cutOut?: { foot: number }): LobbyPiece => ({ id, rect: { x, y, w, h }, lay, ...(cutOut ? { cutOut } : {}) });
