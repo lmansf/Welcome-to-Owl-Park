@@ -1,7 +1,7 @@
 import { devices, type Browser, type Page } from '@playwright/test';
 import { expect, test } from './fixtures';
 import { flyThrough, playAt, run, untilOver } from './arcadePlay';
-import { dist, doAction, E2E_ADMIN_KEY, feedbackOffered, jumpFlapGlide, openPark, settleCamera, state, steppedFlight, steppedPeerFlight, tapRoomPoint, travelTo, waitForArrival, walkAndStop, walkToDoor, walkToJetty, actionButton } from './helpers';
+import { dist, doAction, E2E_ADMIN_KEY, feedbackOffered, jumpFlapGlide, openPark, settleCamera, state, steppedFlight, steppedPeerFlight, tapRoomPoint, travelTo, waitForArrival, walkAndStop, walkToDoor, walkToJetty, actionButton, THROUGH_GATE_MS } from './helpers';
 
 /**
  * These tests run against the room server (wrangler dev on :8787). Each visitor gets its own
@@ -419,7 +419,7 @@ test.describe('room server', () => {
     await walkToDoor(a, 'gate');
     await expect(a.locator('[data-ticket-card]')).toContainText('Your visit starts now', { timeout: 15_000 });
     await a.screenshot({ path: 'e2e-screenshots/ticket-gate-card.png' });
-    await expect.poll(async () => (await state(a)).room, { timeout: 20_000 }).toBe('hub');
+    await expect.poll(async () => (await state(a)).room, { timeout: THROUGH_GATE_MS }).toBe('hub');
     expect((await a.evaluate(() => window.owlPark.wallet()))[0]).toMatchObject({ status: 'active', voteToday: 'ready' });
 
     // Admitted by the ticket, the owl votes at a realm's idol: once a day.
@@ -446,7 +446,7 @@ test.describe('room server', () => {
     await expect(a.getByText('Your ticket is in your wallet')).toBeVisible({ timeout: 10_000 });
     await walkToDoor(a, 'gate');
     await expect(a.locator('[data-ticket-card]')).toContainText('Your visit starts now', { timeout: 15_000 });
-    await expect.poll(async () => (await state(a)).room, { timeout: 20_000 }).toBe('hub');
+    await expect.poll(async () => (await state(a)).room, { timeout: THROUGH_GATE_MS }).toBe('hub');
     const started = (await a.evaluate(() => window.owlPark.wallet()))[0]!;
     expect(started.status).toBe('active');
 
@@ -470,7 +470,7 @@ test.describe('room server', () => {
     // Back in through the turnstiles: the quick scan.
     await walkToDoor(a, 'gate');
     await expect(a.locator('[data-ticket-card]')).toContainText('Welcome back', { timeout: 15_000 });
-    await expect.poll(async () => (await state(a)).room, { timeout: 20_000 }).toBe('hub');
+    await expect.poll(async () => (await state(a)).room, { timeout: THROUGH_GATE_MS }).toBe('hub');
     expect((await a.evaluate(() => window.owlPark.wallet()))[0]).toMatchObject({ status: 'active', firstScan: started.firstScan });
 
     // Travel home (the Menu's map): straight to the owl's own nest, which the room server makes on first sight.

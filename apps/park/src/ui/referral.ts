@@ -60,7 +60,8 @@ export function referralCard(state: ReferralState, actions: ReferralActions, sta
   const code = el('div', 'r-code');
   code.dataset['referralCode'] = state.code;
   const big = el('strong', undefined, state.code);
-  big.style.cssText = 'display:block;font-size:26px;letter-spacing:.2em;color:#FFD36A';
+  // In the Menu's own text colour, as the account card's code is (OP-520).
+  big.style.cssText = 'display:block;font-size:26px;letter-spacing:.2em;color:var(--m-text,#FFD36A)';
   code.append(el('p', 'mnote', REFERRAL_WORDS.yourCode), big);
   parts.push(code, el('p', 'mnote', REFERRAL_WORDS.how), el('p', 'mnote', REFERRAL_WORDS.once));
   if (state.thanked > 0) parts.push(el('p', 'mnote', REFERRAL_WORDS.thanked(state.thanked)));
@@ -91,9 +92,9 @@ export function referralCard(state: ReferralState, actions: ReferralActions, sta
     input.maxLength = 4;
     input.autocomplete = 'off';
     input.setAttribute('autocapitalize', 'characters');
-    input.style.cssText = 'font:inherit;font-size:20px;letter-spacing:.2em;text-transform:uppercase;padding:8px 12px;border-radius:12px;border:1px solid rgba(246,241,227,.25);background:rgba(246,241,227,.06);color:#F6F1E3;width:8em';
+    input.style.cssText = 'font:inherit;font-size:20px;letter-spacing:.2em;text-transform:uppercase;padding:8px 12px;border-radius:12px;border:2px solid var(--m-frame,rgba(246,241,227,.25));background:var(--m-surface,rgba(246,241,227,.06));color:var(--m-text,#F6F1E3);width:8em';
     label.appendChild(input);
-    const go = el('button', 'ghost', REFERRAL_WORDS.use);
+    const go = el('button', 'mbtn ghost', REFERRAL_WORDS.use);
     go.type = 'submit';
     form.append(label, go);
     form.addEventListener('submit', (e) => {
