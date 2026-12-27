@@ -1,5 +1,6 @@
 import { describe, expect, it } from 'vitest';
-import { CAUGHT_MS, FOUND, GATE_MOUTH, HANG, KNOWN, LAMP, LAMP_GROUND, ShyLamp, lineAt, treeKnows, treeMeets, type LampEvent, type LampFrame, type Watched } from './shyLamp';
+import { PILE } from './hideSpots';
+import { BOLT, CAUGHT_MS, FOUND, GATE_MOUTH, HANG, KNOWN, LAMP, LAMP_GROUND, ShyLamp, lineAt, treeKnows, treeMeets, type LampEvent, type LampFrame, type Watched } from './shyLamp';
 
 const RING = { x: 2400, y: 1690 };
 const owl = (o: Partial<Watched> = {}): Watched => ({ pos: { ...RING }, facing: 1, vx: 0, vy: 0, lookingBack: false, ...o });
@@ -12,6 +13,12 @@ class Run {
   constructor(readonly lamp = new ShyLamp(false)) {
     lamp.onEvent = (e) => this.events.push(e);
   }
+  /** Caught at the owl's back, and on into the leaves. */
+  intoLeaves(calm = false): LampFrame[] {
+    this.for(UP, {}, calm);
+    this.for(16, { lookingBack: true }, calm);
+    return this.for(BOLTS, {}, calm);
+  }
   for(ms: number, o: Partial<Watched> = {}, calm = false): LampFrame[] {
     const seen: LampFrame[] = [];
     for (let t = 0; t < ms; t += 16) {
@@ -22,6 +29,9 @@ class Run {
   }
 }
 const UP = LAMP.firstMs + LAMP.upMs * 2;
+const BOLTS = BOLT.freezeMs + BOLT.leapMs + BOLT.runMs + 40;
+/** By the leaves, looking away from the lamp in them. */
+const BY_PILE = { pos: { x: PILE.from.x + 60, y: PILE.from.y }, facing: 1 as const };
 
 describe('the lamp the tree is too shy to hand over', () => {
   it('waits for the light, then comes up behind the owl’s back, whichever way it faces', () => {
@@ -50,7 +60,7 @@ describe('the lamp the tree is too shy to hand over', () => {
       expect(r.lamp.hint(r.now)).toBe(false);
       expect(r.lamp.isUp(r.now)).toBe(true);
       r.for(32, { lookingBack: true });
-      expect(r.lamp.mood).toBe('caught');
+      expect(r.lamp.mood).toBe('bolting');
     }
   });
 
@@ -114,15 +124,80 @@ describe('the lamp the tree is too shy to hand over', () => {
     const r = new Run();
     r.for(UP);
     r.for(32, { lookingBack: true });
-    expect(r.lamp.mood).toBe('caught');
-    expect(r.events).toEqual(['pop', 'caught']);
+    expect(r.lamp.mood).toBe('bolting');
+    expect(r.events).toEqual(['pop', 'spotted']);
+  });
+
+  it('caught, leaps and bolts through the grass to the leaves, its lights left behind it, and dives in with a hat on', () => {
+    const r = new Run();
+    r.for(UP);
+    const from = r.f.ground.x;
+    r.for(16, { lookingBack: true });
+    const seen = r.for(BOLTS);
+    expect(Math.max(...seen.map((f) => f.ground.jump))).toBeGreaterThan(40);
+    const run = seen.filter((f) => f.ground.trail && f.ground.trail.k > 0 && f.ground.trail.k < 1);
+    expect(run[0]!.ground.x).toBeCloseTo(from, -1);
+    for (let i = 1; i < run.length; i++) expect(run[i]!.ground.x).toBeGreaterThanOrEqual(run[i - 1]!.ground.x);
+    // It shows all the way, and never out of the grass altogether.
+    expect(Math.min(...run.map((f) => f.ground.up))).toBeGreaterThanOrEqual(LAMP.tip);
+    expect(r.lamp.mood).toBe('hiding');
+    expect([r.f.ground.x, r.f.ground.y, r.f.ground.leaves, r.f.ground.hat]).toEqual([PILE.x, PILE.y, true, 0]);
+    expect(r.f.blush).toBe(0);
+    expect(r.events.filter((e) => e !== 'giggle')).toEqual(['pop', 'spotted', 'dive']);
+  });
+
+  it('in calm motion is at the leaves at once, with no run, and never jumps', () => {
+    const r = new Run();
+    r.for(UP, {}, true);
+    const seen = r.for(1200, { lookingBack: true }, true);
+    expect(r.lamp.mood).toBe('hiding');
+    expect(seen.every((f) => f.ground.jump === 0 && (f.ground.x === PILE.x || f === seen[0]))).toBe(true);
+  });
+
+  it('is found in the leaves by the button, by a look round, or by walking right into it, and not from the ring', () => {
+    const far = new Run();
+    far.intoLeaves();
+    expect(far.lamp.canFind(RING)).toBe(false);
+    expect(far.lamp.find(far.now, BY_PILE.pos)).toBe(true);
+    expect(far.lamp.find(far.now, BY_PILE.pos)).toBe(false);
+    const look = new Run();
+    look.intoLeaves();
+    look.for(32, { lookingBack: true });
+    expect(look.lamp.mood).toBe('hiding');
+    look.for(32, { ...BY_PILE, lookingBack: true });
+    expect(look.lamp.mood).toBe('caught');
+    const walk = new Run();
+    walk.intoLeaves();
+    walk.for(32, { pos: { x: PILE.bell + 40, y: PILE.y } });
+    expect(walk.lamp.mood).toBe('caught');
+  });
+
+  it('gives an owl that goes to the gate without looking its light all the same; the rising air is not the gate', () => {
+    const r = new Run();
+    r.intoLeaves();
+    r.for(4000, { pos: { x: 2400, y: 1020 } });
+    expect(r.lamp.mood).toBe('hiding');
+    const pos = { x: 2400, y: 800 };
+    const fly = r.for(400, { pos });
+    expect(fly.some((f) => f.hop?.to === 'gate' && f.hop.lamp)).toBe(true);
+    r.for(HANG.flyMs + HANG.openMs, { pos });
+    expect([r.lamp.mood, r.f.own]).toEqual(['hung', 1]);
+  });
+
+  it('may start in the leaves, for looking at it', () => {
+    const r = new Run(new ShyLamp(false, true));
+    r.for(900);
+    expect([r.lamp.mood, r.f.ground.x, r.f.ground.hat]).toEqual(['hiding', PILE.x, 0]);
   });
 
   it('found out, freezes, blushes, leans down and gives the owl its light, which stays with it', () => {
     const r = new Run();
-    r.for(UP);
-    r.for(16, { lookingBack: true });
-    const seen = r.for(CAUGHT_MS);
+    r.intoLeaves();
+    r.lamp.find(r.now, BY_PILE.pos);
+    const seen = r.for(CAUGHT_MS, BY_PILE);
+    // Its hat flies off.
+    expect(seen[Math.floor(700 / 16)]!.ground.hat).toBeGreaterThan(0.3);
+    expect(seen[Math.floor(1700 / 16)]!.ground.hat).toBeNull();
     const at = (ms: number) => seen[Math.floor(ms / 16)]!;
     expect([at(300).blush, at(300).ground.open]).toEqual([0, 1]);
     expect(at(120).ground.light).toBeGreaterThan(1.5);
@@ -137,9 +212,9 @@ describe('the lamp the tree is too shy to hand over', () => {
 
   it('flies to its place over the gate as the owl comes up the path, opens there, and the others ring once', () => {
     const r = new Run();
-    r.for(UP);
-    r.for(16, { lookingBack: true });
-    r.for(CAUGHT_MS + 200);
+    r.intoLeaves();
+    r.lamp.find(r.now, BY_PILE.pos);
+    r.for(CAUGHT_MS + 200, BY_PILE);
     expect(r.f.own).toBe(0);
     const pos = { x: 2400, y: GATE_MOUTH.y - 20 };
     const fly = r.for(HANG.flyMs, { pos });
@@ -191,6 +266,8 @@ describe('the lamp the tree is too shy to hand over', () => {
     treeMeets(storage);
     expect(treeKnows(storage, '')).toBe(true);
     expect(treeKnows(storage, '?meet=1')).toBe(false);
+    // Hidden somewhere for looking at: as on a later day; in the leaves, as on the first.
+    expect([treeKnows(null, '?hide=pool'), treeKnows(storage, '?hide=leaves'), treeKnows(null, '?hide=nowhere')]).toEqual([true, false, false]);
     expect(treeKnows(null, '')).toBe(false);
     expect(() => treeMeets(null)).not.toThrow();
   });

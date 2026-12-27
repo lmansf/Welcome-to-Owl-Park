@@ -7,8 +7,10 @@
  * - While the owl keeps still it dares a little nearer, a step at a time.
  * - The owl turns to face it, or comes at it, and it shuts, trembles and ducks, all but its tip; its light runs back
  *   a way toward the tree; and a little later it comes up on the other side.
- * - Only an owl can catch it: by turning its head right round without turning its body. Found out, it freezes wide
- *   open, the tree blushes, and the lamp leans down and gives the owl its light.
+ * - Only an owl can catch it: by turning its head right round without turning its body. It freezes, jumps, and bolts
+ *   through the grass to the leaf pile, where it hides with a leaf on its head, as badly as can be (hideSpots.ts).
+ * - Found there, it is glad: its hat flies off, the tree blushes, and the lamp leans down and gives the owl its light.
+ * - An owl that never looks for it, and goes to the gate, gets its light all the same: it comes flying after.
  * - The owl carries the light. Up the path, at the gate, it flies to the place kept for it over the gate and hangs
  *   there with everyone else's, in the owl's own colour.
  * - An owl it has met before (kept on this device) finds its lamp already lit; the one in the grass only comes up to wave.
@@ -16,6 +18,7 @@
  * The sums of it, apart from Phaser. Times are ms, places room px.
  */
 import type { Vec2 } from '@owl-park/shared';
+import { HIDE, PILE, Peek, hideFlag } from './hideSpots';
 
 export const LAMP = {
   /** The light has reached the ring: how long until it first dares. */
@@ -47,6 +50,14 @@ export const LAMP = {
   hintRestMs: 4000,
 } as const;
 
+/**
+ * Caught at the owl's back: it freezes, leaps, and is off to the leaves (its run takes this long from beside the
+ * ring; it bobs up this often on the way), and it dives in. In calm motion it is there at once.
+ */
+export const BOLT = { freezeMs: 520, leapMs: 380, leap: 58, runMs: 2100, bobs: 6, diveMs: 420, trailBack: 0.5 } as const;
+/** Found in the leaves: its hat flies off, for this long. */
+export const HAT_OFF_MS = 1500;
+
 /** Found out, from that moment (ms): it freezes; the blush climbs; it leans down; its light hops over; and then the owl has it. */
 export const FOUND = { freezeMs: 650, climbMs: 1400, leansAt: 1500, leanMs: 650, hopsAt: 2150, hopMs: 800, blushHoldMs: 4300, blushFadeMs: 6000, blushRest: 0.1, sinksAt: 3600 } as const;
 /** How long the camera and the breath mind its being caught. */
@@ -62,7 +73,7 @@ export const LAMP_GROUND = { left: 1700, right: 3260, top: 1430, bottom: 2380 } 
 /** Near enough to the gate for the light to fly home. */
 export const GATE_MOUTH = { x: 2400, half: 330, y: 1240 } as const;
 
-export type LampMood = 'asleep' | 'shy' | 'caught' | 'carried' | 'hanging' | 'hung';
+export type LampMood = 'asleep' | 'shy' | 'bolting' | 'hiding' | 'caught' | 'carried' | 'hanging' | 'hung';
 
 export interface Watched {
   pos: Vec2;
@@ -91,6 +102,14 @@ export interface GroundLamp {
   light: number;
   /** How far the line of lights has run from the tree to it, 0 to 1. */
   line: number;
+  /** Above its foot, in the air (room px). */
+  jump: number;
+  /** It is in the leaf pile, not the grass. */
+  leaves: boolean;
+  /** Its hat: on (0), or how far off it has flown (to 1); none, null. */
+  hat: number | null;
+  /** Where it bolted from, while the way it went still shows, and how far along that it shows (0 to 1). */
+  trail: { from: Vec2; k: number } | null;
 }
 
 export interface LampFrame {
@@ -98,7 +117,7 @@ export interface LampFrame {
   /** The tree's blush, 0 to 1. */
   blush: number;
   /** The light between lamp, owl and gate: on its way (0 to 1 of it) from the lamp to the owl, or from the owl to the gate. */
-  hop: { to: 'owl' | 'gate'; t: number } | null;
+  hop: { to: 'owl' | 'gate'; t: number; lamp?: boolean } | null;
   /** The owl has the light. */
   carried: boolean;
   /** The lamp over the gate: how open; and how much its empty place beckons. */
@@ -108,7 +127,7 @@ export interface LampFrame {
   ring: number;
 }
 
-export type LampEvent = 'pop' | 'duck' | 'caught' | 'given' | 'hung';
+export type LampEvent = 'pop' | 'duck' | 'spotted' | 'dive' | 'giggle' | 'caught' | 'given' | 'hung';
 
 const clamp01 = (v: number) => Math.max(0, Math.min(1, v));
 const smooth = (v: number) => {
@@ -143,7 +162,20 @@ export class ShyLamp {
   private toldAt: number | null = null;
   private litAt: number | null = null;
 
-  constructor(private readonly knows: boolean) {}
+  /** Where it bolted from; how far up it was as it was found; and whether its light went to the gate by itself. */
+  private boltFrom: Vec2 | null = null;
+  private wasUp = 1;
+  private alone = false;
+  private friendNear = false;
+  private readonly peek = new Peek();
+
+  /** `hidden`: it is in the leaves from the start (for looking at it). */
+  constructor(
+    private readonly knows: boolean,
+    private readonly hidden = false,
+  ) {
+    this.peek.onGiggle = () => this.onEvent?.('giggle', this.x);
+  }
 
   private become(mood: LampMood, now: number): void {
     this.mood = mood;
@@ -153,6 +185,30 @@ export class ShyLamp {
   /** It stands open in the grass, for the owl to find. */
   isUp(now: number): boolean {
     return this.mood === 'shy' && this.upAt !== null && now - this.upAt >= LAMP.upMs * 0.6;
+  }
+
+  /** It is in the leaves, and an owl at `pos` is near enough to have found it. */
+  canFind(pos: Vec2): boolean {
+    return this.mood === 'hiding' && Math.hypot(pos.x - PILE.from.x, pos.y - PILE.from.y) <= PILE.reach;
+  }
+
+  /** Found in the leaves. */
+  find(now: number, owl: Vec2): boolean {
+    if (this.mood !== 'hiding') return false;
+    this.side = owl.x > this.x ? -1 : 1;
+    this.become('caught', now);
+    this.onEvent?.('caught', this.x);
+    return true;
+  }
+
+  /** Another owl is as good as upon it, in the leaves. */
+  friend(near: boolean): void {
+    this.friendNear = near;
+  }
+
+  /** Where it hides, while it does or is on its way there. */
+  get hidesAt(): Vec2 | null {
+    return this.mood === 'hiding' || this.mood === 'bolting' ? { x: PILE.bell, y: PILE.y - 90 } : null;
   }
 
   caughtFor(now: number): number | null {
@@ -165,11 +221,20 @@ export class ShyLamp {
     this.last = now;
     if (this.mood === 'asleep' && lit) {
       this.litAt = now;
-      this.become(this.knows ? 'hung' : 'shy', now);
+      this.become(this.knows ? 'hung' : this.hidden ? 'hiding' : 'shy', now);
       this.hidAt = now + LAMP.firstMs - LAMP.hidesMs;
       this.stand(owl);
+      if (this.hidden && !this.knows) this.boltFrom = this.intoLeaves();
     }
     if (this.mood === 'shy') this.beShy(now, owl, dt);
+    if (this.mood === 'bolting') this.bolt(now, calm);
+    // It hides hoping to be found: by a look round close by, or by an owl that walks right into it.
+    if (this.mood === 'hiding' && ((owl.lookingBack && this.canFind(owl.pos)) || Math.hypot(owl.pos.x - PILE.bell, owl.pos.y - PILE.y) < WALKS_IN)) this.find(now, owl.pos);
+    // An owl that has gone to the gate without looking: nobody goes without their light.
+    if (this.mood === 'hiding' && this.atGate(owl) && owl.pos.y < BY_THE_TUNNEL) {
+      this.alone = true;
+      this.become('hanging', now);
+    }
     if (this.mood === 'caught' && now - this.at >= FOUND.hopsAt + FOUND.hopMs) {
       if (now - this.at >= CAUGHT_MS || this.atGate(owl)) this.become('carried', this.at);
     }
@@ -178,7 +243,26 @@ export class ShyLamp {
       this.become('hung', now);
       this.onEvent?.('hung', GATE_MOUTH.x);
     }
-    return this.drawn(now, dt, calm);
+    return this.drawn(now, dt, calm, owl);
+  }
+
+  /** Its foot in the leaves, its bell hanging toward the ring; and where it was before. */
+  private intoLeaves(): Vec2 {
+    const from = { x: this.x, y: this.y };
+    this.x = PILE.x;
+    this.y = PILE.y;
+    this.side = 1;
+    return from;
+  }
+
+  /** Off through the grass: how far it has run, 0 to 1; and into the leaves at the end. */
+  private bolt(now: number, calm: boolean): void {
+    const run = now - this.at - BOLT.freezeMs - BOLT.leapMs;
+    if (run >= BOLT.runMs || calm) {
+      this.intoLeaves();
+      this.become('hiding', now);
+      this.onEvent?.('dive', this.x);
+    }
   }
 
   private atGate(owl: Watched): boolean {
@@ -206,8 +290,9 @@ export class ShyLamp {
       return;
     }
     if (owl.lookingBack && this.isUp(now)) {
-      this.become('caught', now);
-      this.onEvent?.('caught', this.x);
+      this.boltFrom = { x: this.x, y: this.y };
+      this.become('bolting', now);
+      this.onEvent?.('spotted', this.x);
       return;
     }
     const d = { x: this.x - owl.pos.x, y: this.y - owl.pos.y };
@@ -235,9 +320,9 @@ export class ShyLamp {
     this.onEvent?.('duck', this.x);
   }
 
-  private drawn(now: number, dt: number, calm: boolean): LampFrame {
+  private drawn(now: number, dt: number, calm: boolean, owl: Watched): LampFrame {
     const t = now - this.at;
-    const g: GroundLamp = { x: this.x, y: this.y, side: this.side, up: 0, open: 0, lean: 0, tremble: 0, waving: false, light: 0, line: 0 };
+    const g: GroundLamp = { x: this.x, y: this.y, side: this.side, up: 0, open: 0, lean: 0, tremble: 0, waving: false, light: 0, line: 0, jump: 0, leaves: false, hat: null, trail: null };
     const f: LampFrame = { ground: g, blush: 0, hop: null, carried: false, own: 0, beckons: 0, ring: 0 };
     let line = 0;
     if (this.mood === 'shy') {
@@ -259,15 +344,58 @@ export class ShyLamp {
         g.lean = 0.35 * clamp01((LAMP.far - this.away) / (LAMP.far - LAMP.near)) + (calm ? 0 : 0.4 * Math.sin(Math.PI * clamp01((now - this.steppedAt) / 420)));
         line = 1;
       }
+    } else if (this.mood === 'bolting' && this.boltFrom) {
+      const leap = clamp01((t - BOLT.freezeMs) / BOLT.leapMs);
+      const run = clamp01((t - BOLT.freezeMs - BOLT.leapMs) / BOLT.runMs);
+      f.beckons = 0.35;
+      g.open = 1 - 0.8 * smooth(leap * 1.4 - 0.4);
+      g.light = 1 + 0.9 * Math.exp(-(((t - 120) / 150) ** 2));
+      g.tremble = t < BOLT.freezeMs ? 0.5 : 0;
+      g.up = 1;
+      if (run <= 0) g.jump = BOLT.leap * Math.sin(leap * Math.PI);
+      else {
+        const p = boltAt(smooth(run), this.boltFrom);
+        const next = boltAt(smooth(Math.min(1, run + 0.02)), this.boltFrom);
+        Object.assign(g, p);
+        g.side = next.x >= p.x ? -1 : 1;
+        // Down among the blades, and it cannot help bobbing up to see whether it is followed; and the dive at the end.
+        const dive = clamp01((run * BOLT.runMs - BOLT.runMs + BOLT.diveMs) / BOLT.diveMs);
+        g.up = LAMP.tip + 0.24 * Math.abs(Math.sin(run * Math.PI * BOLT.bobs)) * (1 - dive);
+        g.jump = 70 * Math.sin(dive * Math.PI);
+        g.lean = -0.5;
+        g.light = 0.75;
+        g.open = 0.2;
+        g.trail = { from: this.boltFrom, k: smooth(run) };
+      }
+      line = run > 0 ? 0 : 1;
+    } else if (this.mood === 'hiding') {
+      const p = this.peek.tick(now, owl, { x: PILE.bell, y: PILE.y - 90 }, this.friendNear, calm);
+      const inIt = smooth(t / 500);
+      this.wasUp = p.up;
+      g.leaves = true;
+      g.hat = 0;
+      g.up = HIDE.shows * 0.4 + (p.up - HIDE.shows * 0.4) * inIt;
+      g.open = 0.2 + 0.65 * smooth((p.up - 0.5) / 0.3);
+      g.light = 0.55 + 0.45 * smooth((p.up - 0.4) / 0.4);
+      g.lean = calm ? 0.2 : 0.35 + 0.5 * Math.sin(now / 620) * smooth((p.up - 0.6) / 0.3);
+      g.tremble = p.shiver;
+      g.jump = p.jump;
+      f.beckons = 0.35;
+      if (this.boltFrom) g.trail = { from: this.boltFrom, k: 1 };
     } else if (this.mood === 'caught' || (this.mood === 'carried' && t < CAUGHT_MS + 2000)) {
-      g.up = 1 - smooth((t - FOUND.sinksAt) / 700);
+      // Out of the leaves with a leap, its hat left in the air.
+      const out = smooth(t / 240);
+      g.leaves = true;
+      g.jump = calm ? 0 : 46 * Math.sin(clamp01(t / 420) * Math.PI);
+      g.hat = calm || t >= HAT_OFF_MS ? null : t / HAT_OFF_MS;
+      if (this.boltFrom && t < FOUND.sinksAt) g.trail = { from: this.boltFrom, k: 1 };
+      g.up = (this.wasUp + (1 - this.wasUp) * out) * (1 - smooth((t - FOUND.sinksAt) / 700));
       const gave = smooth((t - FOUND.hopsAt) / 300);
       g.open = 1 - 0.75 * smooth((t - FOUND.sinksAt + 400) / 500);
       g.lean = t < FOUND.leansAt ? 0.35 : 0.35 + 0.65 * smooth((t - FOUND.leansAt) / FOUND.leanMs) * (1 - smooth((t - FOUND.sinksAt + 500) / 500));
       g.tremble = t < FOUND.freezeMs ? 0 : 0.3 * (1 - smooth((t - FOUND.leansAt) / 300));
       // The gasp: a beat brighter than it has ever been.
       g.light = (1 + 0.9 * Math.exp(-(((t - 120) / 150) ** 2))) * (1 - 0.92 * gave);
-      line = t < FOUND.sinksAt ? 1 : 0;
       if (t >= FOUND.hopsAt && t < FOUND.hopsAt + FOUND.hopMs) f.hop = { to: 'owl', t: (t - FOUND.hopsAt) / FOUND.hopMs };
       f.carried = t >= FOUND.hopsAt + FOUND.hopMs;
       f.beckons = 0.35 + 0.65 * smooth((t - FOUND.hopsAt) / 900);
@@ -275,7 +403,7 @@ export class ShyLamp {
       f.carried = true;
       f.beckons = 1;
     } else if (this.mood === 'hanging') {
-      f.hop = { to: 'gate', t: clamp01(t / HANG.flyMs) };
+      f.hop = { to: 'gate', t: clamp01(t / HANG.flyMs), ...(this.alone ? { lamp: true } : {}) };
       f.beckons = 1 - f.hop.t;
     } else if (this.mood === 'hung') {
       if (this.knows) {
@@ -317,6 +445,19 @@ export class ShyLamp {
   }
 }
 
+/** An owl up the path past here is on its way out by the gate. */
+const BY_THE_TUNNEL = 880;
+/** An owl this near to where it stands in the leaves has walked right into it. */
+const WALKS_IN = 74;
+
+/** The way it bolts from `from` to the leaves, `k` of the way along: up behind the owl and over the log, through the grass. */
+export function boltAt(k: number, from: Vec2): Vec2 {
+  const mid = { x: 3080, y: 1400 };
+  const a = (1 - k) ** 2;
+  const b = 2 * (1 - k) * k;
+  return { x: a * from.x + b * mid.x + k * k * PILE.x, y: a * from.y + b * mid.y + k * k * PILE.y };
+}
+
 /** Where the line of lights comes out of the tree's foot, either side of the gate (how far from its middle, and how far down). */
 const ROOT_FOOT = { out: 318, y: 1236 } as const;
 /** The line of lights from the tree to a lamp at `x`, `y`: the place `k` of the way along (0 at the tree). It keeps to the grass along the path's edge, on the lamp's side. */
@@ -336,6 +477,9 @@ const FRIEND_KEY = 'owlpark.treeFriend';
 /** Whether this device's owl has been given its lamp before. `?meet=1` meets the tree for the first time again. */
 export function treeKnows(storage: Pick<Storage, 'getItem'> | null, search: string = globalThis.location?.search ?? ''): boolean {
   if (new URLSearchParams(search).get('meet') === '1') return false;
+  // Hidden somewhere for looking at: as on any later day.
+  const hidden = hideFlag(search);
+  if (hidden) return hidden !== 'leaves';
   try {
     return storage?.getItem(FRIEND_KEY) === '1';
   } catch {

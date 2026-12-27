@@ -62,4 +62,32 @@ describe("the lobby's sound", () => {
     expect(asked).toBe(0);
     expect(on.heard()).toEqual([]);
   });
+
+  it('giggles from the side the light hides on, a few quick notes, and sings two when it is found', async () => {
+    const pans: number[] = [];
+    const notes: number[] = [];
+    const param = () => ({ value: 0, setValueAtTime() {}, exponentialRampToValueAtTime() {}, setTargetAtTime() {} });
+    const node = () => ({ connect() {}, gain: param() });
+    const ctx = {
+      state: 'running',
+      currentTime: 0,
+      destination: {},
+      createGain: node,
+      createStereoPanner: () => ({ connect() {}, pan: { set value(v: number) { pans.push(v); } } }),
+      createOscillator: () => ({ connect() {}, type: '', frequency: { ...param(), exponentialRampToValueAtTime: (hz: number) => notes.push(hz) }, start() {}, stop() {} }),
+      close: async () => {},
+    } as unknown as AudioContext;
+    let on = true;
+    const s = new LobbySound({ on: () => on, audio: () => ctx, fetch: async () => { throw new Error('none here'); } });
+    expect(s.giggle(-1)).toBe(false);
+    (s as unknown as { started: boolean }).started = true;
+    (s as unknown as { wake(): void }).wake();
+    expect(s.giggle(-1, 1)).toBe(true);
+    expect([pans.at(-1)! < -0.5, notes.length]).toEqual([true, 4]);
+    expect(s.found(1)).toBe(true);
+    expect(s.laughs()).toEqual(['giggle', 'found']);
+    on = false;
+    expect(s.giggle(0)).toBe(false);
+    s.stop();
+  });
 });
