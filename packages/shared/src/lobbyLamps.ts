@@ -26,7 +26,7 @@ export const LOBBY3_LAMPS: readonly LampPlace[] = [
   { x: 2064, y: 204, size: 1.15, twig: 0 },
   { x: 2584, y: 276, size: 1.24, twig: 0 },
   { x: 2706, y: 410, size: 1.54, twig: 1 },
-  { x: 2806, y: 240, size: 1.32, twig: 0 },
+  { x: 2796, y: 240, size: 1.32, twig: 0 },
   { x: 1930, y: 742, size: 1.1, twig: 0 },
   { x: 1846, y: 342, size: 1.34, twig: 1 },
   { x: 2620, y: 84, size: 1.05, twig: 1 },

@@ -13,6 +13,7 @@
  */
 import Phaser from 'phaser';
 import { LOBBY3_BLUSH, LOBBY3_FOOT_LEAVES, LOBBY3_H, LOBBY3_LAYERS, LOBBY3_W } from '@owl-park/shared';
+import { onCanvas } from './canvasTint';
 import type { Rgb } from './lobbyLight';
 
 /** A soft ellipse of light or shade: its middle and reach (room px), and its colour from the middle (0) out (1). */
@@ -135,6 +136,17 @@ function shaftTexture(scene: Phaser.Scene): string {
   return key;
 }
 
+/**
+ * The Canvas renderer asks the browser whether it can multiply and screen before the answer has come, and
+ * then lays such pictures over everything as they are: a black room. Every browser that runs the park can.
+ */
+function canBlend(scene: Phaser.Scene): void {
+  if (!onCanvas(scene)) return;
+  const modes = (scene.game.renderer as Phaser.Renderer.Canvas.CanvasRenderer).blendModes as Record<number, string>;
+  modes[Phaser.BlendModes.MULTIPLY] = 'multiply';
+  modes[Phaser.BlendModes.SCREEN] = 'screen';
+}
+
 export class LobbyShade {
   private readonly glow: Phaser.GameObjects.Image;
   private readonly shafts: Array<{ img: Phaser.GameObjects.Image; turn: number; alpha: number; ms: number }> = [];
@@ -146,6 +158,7 @@ export class LobbyShade {
     private readonly scene: Phaser.Scene,
     private readonly opts: { calm: () => boolean },
   ) {
+    canBlend(scene);
     const over = (key: string, blend: Phaser.BlendModes, depth: number) => scene.add.image(0, 0, key).setOrigin(0).setDisplaySize(LOBBY3_W, LOBBY3_H).setBlendMode(blend).setDepth(depth);
     over(draw(scene, 'lobby-shade', SHADE, '#ffffff', 'multiply'), Phaser.BlendModes.MULTIPLY, DEPTH.shade);
     this.glow = over(draw(scene, 'lobby-glow', GLOW, '#000000', 'screen'), Phaser.BlendModes.SCREEN, DEPTH.glow).setAlpha(UNLIT);
