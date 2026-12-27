@@ -66,8 +66,8 @@ export const SHY = {
   hintMs: 1500,
   /** The prompt is for an owl in front of the tree (this far to either side of its gate, room px). It is said this long at a time, then not for a while (ms), so an owl may find out for itself and one that has not is told again. */
   hintReach: 900,
-  hintForMs: 7000,
-  hintRestMs: 8000,
+  hintForMs: 10_000,
+  hintRestMs: 4000,
 } as const;
 
 /** All of being caught, from the hands thrown up to the end of the laugh. */

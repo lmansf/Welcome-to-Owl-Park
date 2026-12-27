@@ -86,7 +86,7 @@ describe('the shy tree', () => {
     }
     const starts = said.filter((v, i) => v && !said[i - 1]).length;
     expect(starts).toBeGreaterThanOrEqual(3);
-    expect(said.filter(Boolean).length / said.length).toBeLessThan(0.55);
+    expect(said.filter(Boolean).length / said.length).toBeLessThan(0.75);
   });
 
   it('waves to an owl it knows and never hides from it', () => {
