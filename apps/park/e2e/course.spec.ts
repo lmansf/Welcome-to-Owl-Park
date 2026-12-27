@@ -277,8 +277,11 @@ test("after a click on Next part, Space jumps and walks the owl nowhere (OP-526)
   await page.keyboard.up('ArrowLeft');
   await expect.poll(async () => (await state(page)).walking, { timeout: 5_000 }).toBe(false);
   const before = (await state(page)).pos;
-  await page.keyboard.press('Space');
+  // Held until the page has seen the owl in the air: a tap of Space is a hop short enough for a busy
+  // runner to look before and after it and never see it airborne.
+  await page.keyboard.down('Space');
   await expect.poll(async () => (await state(page)).air.s, { timeout: 2_000, intervals: [20] }).not.toBe(0);
+  await page.keyboard.up('Space');
   await expect.poll(async () => (await state(page)).air.s, { timeout: 5_000 }).toBe(0);
   const after = await state(page);
   expect(after.walking, 'no walk started').toBe(false);
