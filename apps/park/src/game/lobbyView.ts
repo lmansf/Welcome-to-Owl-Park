@@ -624,8 +624,6 @@ export class LobbyView {
       if (!this.opts.calm()) this.hides.burst(x, 1610, this.leafTexture());
       this.scene.time.delayedCall(1600, () => me?.glanceAt?.(null));
     }
-    // Not while it looks at the tree: that is blushing where its eyes are, and the light comes up behind its back.
-    if (e === 'pop' && !(me && this.gaze.looks(me.id, Date.now()))) me?.glanceAt?.(x);
     if (e === 'duck') me?.glanceAt?.(null);
     if (e === 'caught') {
       treeMeets(store());
