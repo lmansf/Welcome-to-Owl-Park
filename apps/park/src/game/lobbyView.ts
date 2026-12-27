@@ -12,9 +12,10 @@
  *   down one is still lit, and only then shuts: somebody has just gone, and a feather comes down after them. The visitor's own comes up out of the grass behind its back (shyLamp.ts), and hangs over the gate once given.
  * - Where the visitor's light hides once it is caught, and one small light more on every day after (hideSpots.ts, hideView.ts).
  * - The views in the windows, each a little way behind its opening, so they slide as an owl walks past.
- * - The pool shows the lit gate upside down, plainer as an owl comes near.
+ * - The pool shows the gate's gold and the lamps' colours broken by its ripples, and, as an owl comes near, that owl
+ *   in a crown of flowers.
  * - The tree's breath, slow, out of its gate and up through the rising air.
- * - An acorn out of the row the tree has set along the log for company, nudged toward an owl that comes by.
+ * - An acorn that has rolled out of the small heap by the log, nudged toward an owl that comes by.
  * - The log, the leaves and the nest, cut out so an owl can walk behind them (or, the leaves, over them).
  *
  * In calm motion the light only comes up, the lamps only open and shut, and what drifts in the air is left out.
@@ -24,7 +25,7 @@ import { LOBBY3_ACORN, LOBBY3_BLOSSOMS, LOBBY3_DARK, LOBBY3_GROUND, LOBBY3_H, LO
 import { FLAT_PIECE_DEPTH } from './ambience';
 import { FAR_RATE, GroundColours, NEAR_RATE, allLit, farSize, fernBack, fernHalf, layerCentre, lightOn, lightTint, litAt } from './lobbyLight';
 import { hexOf, onCanvas, tintedTexture } from './canvasTint';
-import { LampBell, cropAt, lampImage, ready as lampsReady } from './lampBell';
+import { LampBell, cropAt, lampImage, petalsTexture, ready as lampsReady } from './lampBell';
 import { LampRow, OFFSETS, glowOf, haloShare, type LampAt } from './lampRow';
 import { DaySurprise, bloomKept, dayOf, dayPlace, finds, givesAway, hideFlag, keepFind, type DayPlace } from './hideSpots';
 import { HideView } from './hideView';
@@ -189,6 +190,8 @@ export class LobbyView {
   private readonly screens: Array<{ img: Phaser.GameObjects.Image; rect: { x: number; y: number; w: number; h: number }; foot: number }> = [];
   private pool: Phaser.GameObjects.Image | null = null;
   private poolIn = 0;
+  /** The owl the pool shows, in its crown of flowers, and whose kind it was drawn for. */
+  private mirror: { box: Phaser.GameObjects.Container; face: Phaser.GameObjects.Image; kind: SpeciesId | null } | null = null;
   private acorn: { img: Phaser.GameObjects.Image; x: number; from: number; to: number; at: number } | null = null;
   private breathGlow: Phaser.GameObjects.Image | null = null;
   private breathOut: Phaser.GameObjects.Particles.ParticleEmitter[] = [];
@@ -419,7 +422,16 @@ export class LobbyView {
       const leaf = add(i % 2 ? 'clover-1' : 'clover-0', { x: 60, y: 60 }, 0, 0, DEPTH.line).setAngle(i * 47);
       this.line.push({ light, leaf: leaf.setData('size', leaf.scaleX * (0.36 + 0.13 * ((i * 2) % 3))) });
     }
-    const pool = this.glow(0, 0, 420, 150, 0xffffff, DEPTH.line + 0.01).setBlendMode(Phaser.BlendModes.NORMAL);
+    const pool = scene.add.image(0, 0, petalsTexture(scene, 'light')).setDepth(DEPTH.line + 0.01).setDisplaySize(420, 160).setVisible(false);
+    if (this.pool) {
+      // It leans over the pool and sees itself, with flowers on its head that it isn't wearing.
+      const face = add('mark-great-horned', { x: 60, y: 72 }, 0, 0, 0);
+      const crown = ([[-17, -29, 0.3, -30, 0], [0, -36, 0.38, 12, 2], [18, -29, 0.3, 40, 1]] as const).map(([x, y, size, turn, kind]) => {
+        const img = add(`blossom-${kind}`, { x: 60, y: 60 }, x, y, 0).setAngle(turn);
+        return img.setScale(img.scaleX * size * 1.9);
+      });
+      this.mirror = { box: scene.add.container(0, 0, [face, ...crown]).setDepth(DEPTH.pool + 0.005).setVisible(false), face, kind: null };
+    }
     const stem = add('stem', GRASS_LAMP.root, 0, 0, 0);
     // Grass at its root, and more of it for its head to go down behind.
     const tuft = (size: number, flip: boolean) => {
@@ -523,7 +535,7 @@ export class LobbyView {
     this.showOwn(now, f, owl);
     this.showDay(now, owl, seeker, calm);
     this.ringing = Math.max(f.ring, this.cheer);
-    this.showPool(now, owl.pos, litAt(560, since, calm), step);
+    this.showPool(now, owl.pos, litAt(560, since, calm), step, speciesOf(owl.look).id);
     this.rollAcorn(now, owl.pos);
     if (!calm) this.showBreath(now, litAt(560, since, calm));
   }
@@ -602,7 +614,7 @@ export class LobbyView {
     // Down in the grass it still shines through: it is no good at hiding.
     if (g.poolOf !== colour) {
       g.poolOf = colour;
-      if (this.canvas) g.pool.setTexture(this.coloured('fx-glow', colour)).setDisplaySize(420, 150);
+      if (this.canvas) g.pool.setTexture(tintedTexture(this.scene, petalsTexture(this.scene, 'light'), hexOf(colour))).setDisplaySize(420, 160);
       else g.pool.setTint(colour);
     }
     g.pool.setVisible(light > 0.02 && !leaves).setPosition(x - side * 34, y + 4).setAlpha(Math.min(0.5, 0.34 * light + (low ? 0.2 : 0)));
@@ -804,14 +816,30 @@ export class LobbyView {
     return this.lamp.caughtFor(now);
   }
 
-  /** What the pool shows: the lit gate, upside down, plainer as the owl comes near. */
-  private showPool(now: number, owl: Vec2, lit: number, step: number): void {
+  /** What the pool shows: the gate's gold and the lamps in its ripples, plainer as the owl comes near, and then the owl itself. */
+  private showPool(now: number, owl: Vec2, lit: number, step: number, kind: SpeciesId): void {
     if (!this.pool) return;
     const near = Math.hypot(owl.x - LOBBY3_POOL.pos.x, owl.y - LOBBY3_POOL.pos.y) < NEAR_BY.pool;
     this.poolIn += ((near ? 1 : 0) - this.poolIn) * Math.min(1, step * 2);
     const calm = this.opts.calm();
-    this.pool.setAlpha(lit * (0.42 + 0.46 * this.poolIn));
+    this.pool.setAlpha(lit * (0.5 + 0.5 * this.poolIn));
     if (!calm) this.pool.setPosition(LOBBY3_POOL.pos.x + 4 * Math.sin(now / 900), LOBBY3_POOL.pos.y + 3 * Math.sin(now / 640)).setDisplaySize(LOBBY3_POOL.w * (1 + 0.012 * Math.sin(now / 520)), LOBBY3_POOL.h * (1 + 0.02 * Math.sin(now / 410)));
+    const m = this.mirror;
+    if (!m) return;
+    const seen = lit * Math.max(0, this.poolIn - 0.15) * 0.92;
+    m.box.setVisible(seen > 0.01);
+    if (seen <= 0.01) return;
+    if (m.kind !== kind) {
+      m.kind = kind;
+      const f = LOBBY3_LAMP_FRAMES[`mark-${kind}`];
+      const fresh = lampImage(this.scene, `mark-${kind}`, { x: 60, y: 72 });
+      m.face.setFrame(fresh.frame.name).setOrigin((60 - f.left) / f.w, (72 - f.top) / f.h);
+      fresh.destroy();
+    }
+    // On its own side of the pool, and moved by the water as the rest of it is.
+    const w = calm ? 0 : 1;
+    const x = LOBBY3_POOL.pos.x + Math.max(-170, Math.min(170, (owl.x - LOBBY3_POOL.pos.x) * 0.4));
+    m.box.setAlpha(seen).setPosition(x + w * 5 * Math.sin(now / 700), LOBBY3_POOL.pos.y + 34 + w * 3 * Math.sin(now / 520)).setAngle(w * 2.5 * Math.sin(now / 940)).setScale(1.9 * (1 + w * 0.03 * Math.sin(now / 380)), 1.81 * (1 - w * 0.03 * Math.sin(now / 380)));
   }
 
   /** The acorn rolls a little nearer an owl that has come to the log, a nudge at a time. */

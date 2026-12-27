@@ -56,8 +56,8 @@ describe('a lamp for every owl in the room', () => {
 
   it('is a tree with few lamps on it, each a painted bud, and still a place for every one of 80 owls', () => {
     expect(LOBBY3_LAMPS.length).toBeLessThanOrEqual(12);
-    for (const p of LOBBY3_LAMPS) expect(['bud', 'bud-far', 'bud-old'][p.bud]! in LOBBY3_LAMP_FRAMES).toBe(true);
-    expect(new Set(LOBBY3_LAMPS.map((p) => p.bud)).size).toBe(3);
+    for (const p of LOBBY3_LAMPS) expect(['bud', 'bud-far', 'bud-old', 'bud-small', 'bud-dusk'][p.bud]! in LOBBY3_LAMP_FRAMES).toBe(true);
+    expect(new Set(LOBBY3_LAMPS.map((p) => p.bud)).size).toBe(5);
     expect(LOBBY3_LAMPS.length * OFFSETS.length).toBeGreaterThanOrEqual(80);
     expect(LOBBY3_BLOSSOMS.length).toBeLessThanOrEqual(52);
   });
