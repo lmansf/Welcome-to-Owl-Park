@@ -48,10 +48,16 @@ import {
   wayS,
   type HallLevel,
   type RootKind,
+  BACK_FLOOR_Y,
+  BACK_OPENINGS,
+  BACK_TELESCOPE,
+  backWallInset,
 } from './hollowHall';
 import { ANCHORS, HALL_IDOL_REALMS, ROOMS, TREE_REALMS, roomOnMap } from './index';
 
 const hall = ROOMS[HALL_ID]!;
+/** The Commons at the back, whose plazas reach the painted back wall (OP-533). */
+const BACK_PLAZAS: readonly string[] = ['grove', 'glass'];
 const doorOf = (id: string) => hall.doors.find((d) => d.id === id)!;
 const onFloor = (p: { x: number; y: number }) => hall.walkable.some((poly) => pointInPolygon(p, poly));
 const middle = (id: string) => {
@@ -82,9 +88,13 @@ describe('the Great Hollow (Nov 7; an oval, Nov 8)', () => {
     expect(HALL_BOWL.face).toBeGreaterThan(150);
     expect(HALL_BOWL.face).toBeLessThan(HALL_CY - HALL_RY);
     expect(HALL_CY + HALL_RY + HALL_BOWL.lip).toBeLessThan(hall.size.h);
-    // The floor is the oval, but where it is cut in round an idol's base or the roots over a grown-over way.
+    // The floor is the oval, but where it is cut in round an idol's base or the roots over a grown-over way,
+    // and along the back, where it stops at the painted wall's foot (OP-533).
     for (const p of hall.walkable[0]!) expect(ovalR(p), `${p.x},${p.y}`).toBeLessThanOrEqual(1.001);
-    expect(hall.walkable[0]!.filter((p) => ovalR(p) > 0.995).length / hall.walkable[0]!.length).toBeGreaterThan(0.8);
+    const offBack = hall.walkable[0]!.filter((p) => p.y > BACK_FLOOR_Y + 2 || ovalR(p) > 0.995);
+    // Mostly the rim: the cuts round the idols' bases and the grown-over ways' roots (the trunk's among
+    // them since OP-530) are the rest.
+    expect(offBack.filter((p) => ovalR(p) > 0.995).length / offBack.length).toBeGreaterThan(0.75);
     // Each way out at the front has its opening in the near wall's top.
     for (const id of HALL_WAYS.filter((w) => atFront(w) && w !== 'down' && !HALL_GROWN.includes(w)))
       expect(
@@ -298,7 +308,9 @@ describe('the Great Hollow (Nov 7; an oval, Nov 8)', () => {
       let floor = 0;
       for (let x = at.x - 700; x <= at.x + 700; x += 20)
         for (let y = at.y - 700; y <= at.y + 700; y += 20) if (Math.hypot(x - at.x, y - at.y) <= 700 && onFloor({ x, y })) floor += 400;
-      expect(floor / OWL_ROOM_PX2, c.level).toBeGreaterThanOrEqual(80);
+      // The two at the back hold a few fewer since the floor stops at the painted wall's foot (OP-533): about
+      // 77 owls each, where the old count of 82 took in the wall itself.
+      expect(floor / OWL_ROOM_PX2, c.level).toBeGreaterThanOrEqual(BACK_PLAZAS.includes(c.level) ? 75 : 80);
       expect(
         HALL_RINGS.some((r) => r.pos.x === at.x && r.pos.y === at.y),
         c.level,
@@ -569,5 +581,37 @@ describe('no open, lit arch in the Great Hollow leads nowhere (OP-530)', () => {
   it("the bowling lane still lies on the floor beside it", () => {
     for (const x of [BOWLING_LANE.x + 10, BOWLING_LANE.x + BOWLING_LANE.w - 10])
       for (const y of [BOWLING_LANE.y, BOWLING_LANE.y + BOWLING_LANE.h]) expect(onFloor({ x, y }), `${x},${y}`).toBe(true);
+  });
+});
+
+describe("the floor stops at the painted back wall's foot (OP-533)", () => {
+  it('along the back, the floor runs no further up than the painted floor, but at the doorways and the telescope', () => {
+    const open = (p: { x: number; y: number }) =>
+      BACK_OPENINGS.some((o) => {
+        const at = rimAt(o.s);
+        return Math.abs(p.x - at.x) < o.flat + o.ease + 40;
+      });
+    for (let x = 1500; x <= 4000; x += 20) {
+      const top = { x, y: BACK_FLOOR_Y - 30 };
+      if (open(top)) continue;
+      expect(onFloor(top), `${x}: up the painted wall`).toBe(false);
+      expect(onFloor({ x, y: BACK_FLOOR_Y + 30 }), `${x}: the painted floor`).toBe(true);
+    }
+  });
+
+  it('every way out at the back, the leaf piles by the knothole and the telescope can still be reached', () => {
+    for (const id of ['up', 'to-grove', 'to-glass'] as const) {
+      const door = hall.doors.find((d) => d.id === id)!;
+      const mid = { x: door.rect.x + door.rect.w / 2, y: door.rect.y + door.rect.h / 2 };
+      expect(onFloor(mid), id).toBe(true);
+      expect(backWallInset(wayS(id)), id).toBe(0);
+    }
+    for (const t of INTERACTABLES.filter((i) => i.room === HALL_ID && (i.kind === 'leaf-pile' || i.kind === 'telescope')))
+      expect(onFloor(t.pos), t.id).toBe(true);
+    const scope = INTERACTABLES.find((i) => i.room === HALL_ID && i.kind === 'telescope')!;
+    expect(scope.pos).toMatchObject({ x: BACK_TELESCOPE.x });
+    expect(Math.abs(scope.pos.y - BACK_TELESCOPE.y)).toBeLessThan(20);
+    // And each arrival at the back stands on the floor.
+    for (const id of ['from-lobby', 'from-grove', 'from-glass']) expect(onFloor(hall.spawns[id]!), id).toBe(true);
   });
 });

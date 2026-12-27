@@ -208,9 +208,59 @@ function hollowFloor(): Polygon {
   const n = Math.round(RIM_LENGTH / 40);
   for (let i = 0; i < n; i++) {
     const s = (i / n) * RIM_LENGTH;
-    out.push(rimAt(s, floorInset(s, IDOL_LEVELS, HALL_ROOTED)));
+    out.push(rimAt(s, Math.max(floorInset(s, IDOL_LEVELS, HALL_ROOTED), backWallInset(s))));
   }
   return out;
+}
+
+/**
+ * Where the painted floor meets the back wall (room y, OP-530's painting, artTrial.ts): the rim runs a
+ * good way up the painted wall at the back, and an owl holding up walked on up it, over the mushrooms and
+ * roots, and along the wall at that height (OP-533). The floor stops here instead, all along the back.
+ */
+export const BACK_FLOOR_Y = 490;
+/** The Party Grove's telescope beside the knothole (plazaFloor.ts, the hall-stars cluster; hollowHall.test.ts holds the two together). */
+export const BACK_TELESCOPE: Vec2 = { x: 2440, y: 380 };
+/**
+ * The ways up the painted wall that stay: the back's doorways (the knothole up to the Treetop Commons, the
+ * treehouse clearing's and the glass realm's doorways), each as wide as its doorway, and the telescope
+ * beside the knothole, which stands up on the wall's roots. `s` round the rim, `flat` how far either side
+ * the floor runs right up to the rim, `ease` how far past that it comes back down to the painted line.
+ */
+export const BACK_OPENINGS: ReadonlyArray<{ id: string; s: number; flat: number; ease: number }> = [
+  ...(['up', 'to-grove', 'to-glass'] as const).map((id) => ({ id, s: wayS(id), flat: id === 'up' ? 120 : 170, ease: 150 })),
+  { id: 'telescope', s: nearestS(BACK_TELESCOPE), flat: 60, ease: 100 },
+];
+
+/** Where along the rim (s) lies nearest `p`, to 10 px. */
+function nearestS(p: Vec2): number {
+  let best = 0;
+  let bestD = Infinity;
+  for (let s = 0; s < RIM_LENGTH; s += 10) {
+    const q = rimAt(s);
+    const d = Math.hypot(q.x - p.x, q.y - p.y);
+    if (d < bestD) {
+      bestD = d;
+      best = s;
+    }
+  }
+  return best;
+}
+
+/** How far in from the rim the floor stops at `s` for the painted back wall: down to BACK_FLOOR_Y, but at the openings. */
+export function backWallInset(s: number): number {
+  const t = angleAt(s);
+  const rim = rimAt(s);
+  const up = -rimNormal(t).y;
+  if (up < 0.8 || rim.y >= BACK_FLOOR_Y) return 0;
+  let open = 0;
+  for (const o of BACK_OPENINGS) {
+    let d = Math.abs(s - o.s);
+    d = Math.min(d, RIM_LENGTH - d);
+    const k = d <= o.flat ? 1 : d < o.flat + o.ease ? (1 + Math.cos((Math.PI * (d - o.flat)) / o.ease)) / 2 : 0;
+    open = Math.max(open, k);
+  }
+  return ((BACK_FLOOR_Y - rim.y) / up) * (1 - open);
 }
 
 /** How far in from the rim a way's arrivals stand, and its marker. */
