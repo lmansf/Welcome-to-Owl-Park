@@ -288,6 +288,28 @@ test.describe('feather tag when the park cannot connect (OP-434, OP-407)', () =>
     await expect(said).toBeVisible({ timeout: 3_000 });
     expect((await tagOf(page))?.players ?? []).toEqual([]);
   });
+
+  test('after a click on Start, Space is the jump and does not press Start again (OP-526)', async ({ page, isMobile }) => {
+    test.skip(isMobile, 'a keyboard on a computer');
+    await page.routeWebSocket(/\/ws\//, (ws) => ws.close());
+    const q = new URLSearchParams({ transport: 'edge', room: TAG_ROOM, spawn: 'default', kit: '0', art: 'old' });
+    await page.goto(`/?${q.toString()}`);
+    await page.waitForFunction(() => window.owlPark?.state()?.connected === true, null, { timeout: 20_000 });
+    await expect(page.locator('[data-dot][data-status]')).toHaveAttribute('data-status', 'offline', { timeout: 20_000 });
+    const start = tagButton(page);
+    const said = page.getByText(ROOM_DOWN);
+    await start.click();
+    await expect(said).toBeVisible({ timeout: 3_000 });
+    await expect(said).toBeHidden();
+    // The focus is still on Start: Space takes the owl off the floor, and Start is not pressed again.
+    await expect(start).toBeFocused();
+    const before = (await state(page)).flown.n;
+    await page.keyboard.press('Space');
+    await expect.poll(async () => (await state(page)).flown.n, { timeout: 5_000 }).toBeGreaterThan(before);
+    // Pressed again, Start would have said the line again within a moment.
+    await page.waitForTimeout(1_000);
+    await expect(said).toBeHidden();
+  });
 });
 
 test.describe('never a one-owl game: Pip stands in (OP-426, OP-434)', () => {
