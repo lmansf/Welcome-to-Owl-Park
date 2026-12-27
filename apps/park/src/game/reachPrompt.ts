@@ -108,7 +108,8 @@ export class ReachPrompt {
       // Drawn at twice the size and scaled down by half, so the words stay sharp when the camera zooms in.
       this.text.setScale(s / 2);
     }
-    if (this.words === null && this.text.alpha === 0) return;
+    // Going, it goes where it was: what it was about may be gone, and with it its place.
+    if (this.words === null) return;
     const at = this.at();
     this.text.setPosition(at.x, keptAbove(at.y, this.text.displayHeight, this.floor()));
   }

@@ -8,7 +8,7 @@
  * files fall back to generated placeholders and never stop the park.
  */
 import Phaser from 'phaser';
-import { EDGE_ART, FURNITURE, KIT_ART, LOBBY3_ACORN, LOBBY3_DARK, LOBBY3_LAMP_SHEET, LOBBY3_POOL, LOBBY3_GROUND, LOBBY3_ID, LOBBY3_LAYERS, LOBBY3_PIECES, LOBBY3_VIEWS, LOBBY3_VIEW_MARGIN, lobbyArt, edgePlaceholder, kitDrawPlan, kitFrames, isArcadeRoom, kitFilesOf, ROOM_H, ROOM_W, backgroundTiles, foregroundTiles, idolRealms, interactablesIn, isNestRoom, kitArtKeys, kitPlaceholder, seenFromSide, type RoomDef, type SpeciesId } from '@owl-park/shared';
+import { EDGE_ART, FURNITURE, KIT_ART, LOBBY3_ACORN, LOBBY3_DARK, LOBBY3_LAMP_SHEET, LOBBY3_POOL, LOBBY3_GROUND, LOBBY3_ID, LOBBY3_LAYERS, LOBBY3_PIECES, LOBBY3_TUFT_SHEET, LOBBY3_VIEWS, LOBBY3_VIEW_MARGIN, lobbyArt, edgePlaceholder, kitDrawPlan, kitFrames, isArcadeRoom, kitFilesOf, ROOM_H, ROOM_W, backgroundTiles, foregroundTiles, idolRealms, interactablesIn, isNestRoom, kitArtKeys, kitPlaceholder, seenFromSide, type RoomDef, type SpeciesId } from '@owl-park/shared';
 import { HALL_ROOM } from '@owl-park/shared/rooms';
 import { GAME_ART } from '../arcade/paint';
 import type { ParkConfig } from '../config';
@@ -724,6 +724,8 @@ export const ART: Record<string, ArtSpec> = {
   [LOBBY3_LAYERS.near]: { w: 1600, h: 900, kind: 'layer' },
   [LOBBY3_LAYERS.front]: { w: 1000, h: 170, kind: 'layer' },
   [LOBBY3_LAYERS.blush]: { w: 900, h: 352, kind: 'layer' },
+  [LOBBY3_LAYERS.past]: { w: 1600, h: 140, kind: 'layer' },
+  [LOBBY3_LAYERS.tufts]: { ...LOBBY3_TUFT_SHEET, kind: 'layer' },
   [LOBBY3_LAYERS.dark]: { w: LOBBY3_DARK.w, h: LOBBY3_DARK.h, kind: 'layer' },
   ...Object.fromEntries(LOBBY3_VIEWS.map((v) => [v.key, { w: v.rect.w + 2 * LOBBY3_VIEW_MARGIN, h: v.rect.h + 2 * LOBBY3_VIEW_MARGIN, kind: 'layer' as const }])),
   [LOBBY3_LAMP_SHEET.key]: { w: LOBBY3_LAMP_SHEET.w, h: LOBBY3_LAMP_SHEET.h, kind: 'layer' as const },
