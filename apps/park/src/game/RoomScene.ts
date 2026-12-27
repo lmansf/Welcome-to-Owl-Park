@@ -2785,6 +2785,7 @@ export class RoomScene extends Phaser.Scene {
   private tendLobby(now: number, view: LobbyView): void {
     this.lobbyShade?.setLit(view.litNow(now));
     this.lobbyShade?.tick(now);
+    this.lobbyShade?.clearFor(this.me.pos, this.game.loop.delta / 1000);
     const near = (id: string, far: number) => {
       const c = rectCenter(lobbyPiece(id).rect);
       return 1 - Math.min(1, Math.hypot(this.me.pos.x - c.x, this.me.pos.y - c.y) / far);
@@ -3836,7 +3837,10 @@ export class RoomScene extends Phaser.Scene {
       return;
     }
     owl?.flop();
-    this.time.delayedCall(owl ? FLOP_LAND_MS : 0, () => pile.poof(until));
+    this.time.delayedCall(owl ? FLOP_LAND_MS : 0, () => {
+      pile.poof(until);
+      if (owl) this.lobbySound?.play('leaves', 0.6, by === null ? 1 : 0.5);
+    });
   }
 
   /** Standing on a quest item picks it up (the room server double-checks where the owl is). */
@@ -4290,6 +4294,7 @@ export class RoomScene extends Phaser.Scene {
       // What the step did is heard (OP-350): a jump, a flap, the wings spread, a landing.
       for (const c of airCues(before, air)) this.sfx.play(c.cue, c.strength);
       // Taken up by a thermal: the camera draws back with the owl's height from here until it is down again (frameRise).
+      if (warm !== null && air.s === LIFTED && !this.rise) this.lobbySound?.play('rise');
       if (warm !== null && air.s === LIFTED && !this.rise) this.rise = { from: air.z, top: warm, covered: this.hud.coveredEdges(), back: false };
       if (gust && air.s === LIFTED && air.h === gust.z) this.rideWind(gust, !wasLifted);
       // The lane that holds the owl up at this step (its carry is the step's last act, below).
