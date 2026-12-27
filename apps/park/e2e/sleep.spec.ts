@@ -36,19 +36,34 @@ test.describe('idle owls sleep (this device)', () => {
     expect(s.room).toBe('hub');
     await a.screenshot({ path: `e2e-screenshots/${test.info().project.name}-asleep.png` });
 
-    if (test.info().project.name === 'phone') {
-      const spot = await openGround(a, [
-        { x: where.x - 120, y: where.y + 40 },
-        { x: where.x + 120, y: where.y + 40 },
-        { x: where.x, y: where.y - 80 },
-      ]);
+    const spot =
+      test.info().project.name === 'phone'
+        ? await openGround(a, [
+            { x: where.x - 120, y: where.y + 40 },
+            { x: where.x + 120, y: where.y + 40 },
+            { x: where.x, y: where.y - 80 },
+          ])
+        : null;
+    const wake = async () => {
+      if (!spot) return a.keyboard.press('Shift');
       const p = await toScreen(a, spot.x, spot.y);
       await a.touchscreen.tap(p.x, p.y);
-    } else {
-      await a.keyboard.press('Shift');
-    }
+    };
+    await wake();
     await expect.poll(async () => (await state(a)).asleep, { timeout: 5_000 }).toBe(false);
-    await expect.poll(async () => (await state(b)).peers.find((p) => p.id === 'owl-a')?.asleep, { timeout: 10_000 }).toBe(false);
+    // With `sleep: '2'` the owl dozes off again two seconds after it woke, and with two parks drawing at
+    // once the other page can take longer than that to answer, so it would only ever see the owl asleep
+    // again. Each look that still finds it asleep wakes it once more, as its visitor would.
+    await expect
+      .poll(
+        async () => {
+          const seen = (await state(b)).peers.find((p) => p.id === 'owl-a')?.asleep;
+          if (seen !== false) await wake();
+          return seen;
+        },
+        { timeout: 10_000 },
+      )
+      .toBe(false);
     expect(await away(a)).toBeNull();
   });
 
