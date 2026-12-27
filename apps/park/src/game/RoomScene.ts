@@ -241,6 +241,7 @@ import { storedKeeper } from '../net/keeper';
 import { FitOverlay } from './fitOverlay';
 import type { LedgePainter, PaintDebug } from './ledgePainter';
 import { chipReach, doorHintTarget, nearTargets, placeHints, type ScreenRect, sideChipWords, signFocus, signWaits, signedDoors, touchBottom } from './hints';
+import { afterRealMs, fadeFinished } from './realClock';
 import { firstWays, type FirstDoor } from './firstWays';
 import { itemScale } from './items';
 import { FLOOR_KINDS, FloorThing } from './FloorThing';
@@ -4821,8 +4822,18 @@ export class RoomScene extends Phaser.Scene {
         this.passingGate = false;
       });
     };
-    /** On through the turnstiles into the hub; the ticket card (if any) stays up a moment first. */
-    const goIn = (ms: number) => this.time.delayedCall(ms, () => void this.goTo(to.room, to.spawn, { room: this.room.id, spawn: this.registry.get('spawnName') as string | undefined }, LEAVE_FADE_MS, lane));
+    /**
+     * On through the turnstiles into the hub; the ticket card (if any) stays up a moment first. The moment
+     * and the fade after it run on the real clock (realClock.ts): on Phaser's they ran many times longer on
+     * a page drawing a few frames a second.
+     */
+    const gen = this.gen;
+    const goIn = (ms: number) =>
+      afterRealMs(
+        ms,
+        () => void this.goTo(to.room, to.spawn, { room: this.room.id, spawn: this.registry.get('spawnName') as string | undefined }, LEAVE_FADE_MS, lane, undefined, undefined, true),
+        () => gen === this.gen && !this.leaving,
+      );
     if (way.go === 'back') {
       // OP-180: without a ticket that works, a Day Ticket right here; otherwise why the turnstiles stay shut.
       if (way.sale && this.transport.tickets) void this.sellDayTicket(way.line, entry);
@@ -4844,7 +4855,6 @@ export class RoomScene extends Phaser.Scene {
     if (asksAtGate(way, cameFree) && way.go === 'spectate' && this.transport.tickets) {
       // OP-198: the owl stands in the turnstile while they ask: buy a Day Ticket (back out, the sale, and in
       // by itself once it has come, OP-190), or enter as a guest (a spectator, OP-191); neither steps it back out.
-      const gen = this.gen;
       const here = () => gen === this.gen && !this.leaving;
       this.hud.askAtGate({
         lines: [way.line],
@@ -4884,15 +4894,19 @@ export class RoomScene extends Phaser.Scene {
     else this.hud.toast('The gift shop opens soon.');
   }
 
-  private async goTo(roomId: string, spawn: string, from: RoomStart['from'], fadeMs = LEAVE_FADE_MS, lane?: Lane, via?: RoomStart['via'], came?: CameBy): Promise<void> {
+  private async goTo(roomId: string, spawn: string, from: RoomStart['from'], fadeMs = LEAVE_FADE_MS, lane?: Lane, via?: RoomStart['via'], came?: CameBy, realClock = false): Promise<void> {
     // Counted before the room fades: keys let go during the fade or the next room's load are let go all the same.
     const rests = this.keys?.rests();
     const side = this.sideView();
-    if (await this.leaveRoom(fadeMs)) this.scene.start('room', { room: roomId, spawn, from, lane, via, rests, side, came } satisfies RoomStart);
+    if (await this.leaveRoom(fadeMs, realClock)) this.scene.start('room', { room: roomId, spawn, from, lane, via, rests, side, came } satisfies RoomStart);
   }
 
-  /** The owl stops, the room fades and its connection closes. False when the room is already being left. */
-  private async leaveRoom(fadeMs = LEAVE_FADE_MS): Promise<boolean> {
+  /**
+   * The owl stops, the room fades and its connection closes. False when the room is already being left.
+   * `realClock`: the leave goes on once the fade's length has passed on the real clock, should Phaser's
+   * clock not have finished it by then (the turnstiles, realClock.ts).
+   */
+  private async leaveRoom(fadeMs = LEAVE_FADE_MS, realClock = false): Promise<boolean> {
     if (this.leaving) return false;
     this.leaving = true;
     this.sfx.play('door');
@@ -4904,7 +4918,8 @@ export class RoomScene extends Phaser.Scene {
     // In calm motion (OP-375) no fade out is longer than a blink.
     this.fadeOutMs = this.calm() ? Math.min(fadeMs, MOTION.roomFadeOut.calm) : fadeMs;
     this.cameras.main.fadeOut(this.fadeOutMs, 12, 30, 54);
-    await new Promise<void>((r) => this.cameras.main.once(Phaser.Cameras.Scene2D.Events.FADE_OUT_COMPLETE, () => r()));
+    const fadeDone = (done: () => void) => this.cameras.main.once(Phaser.Cameras.Scene2D.Events.FADE_OUT_COMPLETE, done);
+    await (realClock ? fadeFinished(this.fadeOutMs, fadeDone) : new Promise<void>((r) => fadeDone(r)));
     await this.teardown();
     return true;
   }
