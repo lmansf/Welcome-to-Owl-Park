@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest';
 import { LOOK_MS } from './headTurn';
-import { BODY, OwlBody, lookRound, type BodyPose } from './owlBody';
+import { BODY, LOOK_PASS_MS, OwlBody, lookRound, type BodyPose, type OwlAct } from './owlBody';
 
 const DT = 1000 / 60;
 /** A walk of `far` room px, then standing `after` ms: every pose drawn. */
@@ -94,7 +94,9 @@ describe('a painted owl’s body', () => {
     for (const side of [1, -1] as const) {
       const steps = lookRound(side);
       expect(steps.reduce((t, s) => t + s.ms, 0)).toBe(LOOK_MS);
-      expect(steps.find((s) => s.frame === 'back')!.ms).toBeLessThanOrEqual(150);
+      // Never from behind: that head has no face.
+      expect(steps.some((s) => s.frame === 'back')).toBe(false);
+      expect(steps[0]!.ms + steps[1]!.ms).toBe(LOOK_PASS_MS);
       expect(steps.at(-1)).toMatchObject({ frame: '3q', side });
       expect(steps[0]!.side).toBe(-side);
       expect(steps.at(-1)!.ms).toBeGreaterThan(LOOK_MS / 2);
@@ -106,6 +108,52 @@ describe('a painted owl’s body', () => {
     body.glanceAt(null);
     body.found(-1);
     expect(go(0, { body, after: 600 }).seen.at(-1)!.way).toBe(-1);
+  });
+
+  it('looks up at what it admires, on its toes, then shuts its eyes, content', () => {
+    for (const x of [600, -600]) {
+      const body = new OwlBody(() => 0.5);
+      go(0, { body, after: 1200 });
+      body.admire(x, 2000);
+      const seen = go(0, { body, after: 1900 }).seen;
+      const p = seen.at(-1)!;
+      expect(p.way).toBe(Math.sign(x));
+      // Its ruff stays on its shoulders.
+      expect(p.head.y).toBeGreaterThan(-1);
+      expect(Math.sign(p.head.rot)).toBe(-Math.sign(x));
+      expect(p.sy).toBeGreaterThan(1.03);
+      const after = go(0, { body, after: 2500 }).seen;
+      expect(after.some((q) => q.shut && q.way === 0)).toBe(true);
+      expect(after.at(-1)!.sy).toBeCloseTo(1, 1);
+      expect(jump([...seen, ...after], (q) => q.head.y)).toBeLessThan(2);
+    }
+    // Asked for on its way, it waits until it stands.
+    const body = new OwlBody(() => 0.5);
+    body.delight();
+    body.admire(500, 1500);
+    expect(go(0, { body, after: 1600 }).seen.at(-1)!.way).toBe(1);
+  });
+
+  it('does things of itself as it stands, each owl by its own clock, and only a visitor’s other than one’s own turns round', () => {
+    const alone = (seed: number, roams: boolean) => {
+      let r = seed;
+      const body = new OwlBody(() => (r = (r * 16807) % 2147483647) / 2147483647);
+      return Array.from({ length: 60 * 40 }, (_, i) => body.tick({ now: i * DT, dt: DT, moving: false, left: 0, gone: 0, dir: 1, across: 1, x: 0, roams }));
+    };
+    const [a, b] = [alone(11, true), alone(5003, true)];
+    expect(a.some((p) => p.wings) && a.some((p) => p.feet) && a.some((p) => p.dir === -1)).toBe(true);
+    expect(jump(a, (p) => p.sy)).toBeLessThan(0.075);
+    // Side by side they are seldom in the same pose.
+    const same = a.filter((p, i) => Math.abs(p.lean - b[i]!.lean) < 0.004 && p.way === b[i]!.way && p.dir === b[i]!.dir).length;
+    expect(same / a.length).toBeLessThan(0.35);
+    expect(alone(11, false).every((p) => p.dir === 1)).toBe(true);
+    for (const act of ['stretch', 'tread', 'feet'] as OwlAct[]) {
+      const body = new OwlBody(() => 0.5);
+      go(0, { body, after: 700 });
+      body.doAct(act);
+      const seen = go(0, { body, after: 700 }).seen;
+      expect(seen.some((p) => (act === 'stretch' ? p.wings !== null && p.wings.open > 0.9 : act === 'tread' ? p.feet !== null : p.head.y > 4)), act).toBe(true);
+    }
   });
 
   it('comes down softly when let go of in the air, and is still after a reset', () => {

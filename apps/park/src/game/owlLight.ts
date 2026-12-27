@@ -5,12 +5,14 @@
  * The light comes from the tree's gate, up the room, so an owl west of it is lit on its east side and
  * across its crown, one on the path on both. There are three pictures of each outline: lit from the
  * canvas's right, from its left (both with their far side and foot in cool shade, and the painted
- * outline taken up into the light or the shade), and the light an owl carries itself, on its face and
- * chest. No Phaser here, so it can be tested.
+ * outline taken up into the light or the shade, and a faint grain as of brushwork), and the light an owl carries itself, on its face and
+ * chest. A fourth is for an owl with the gate behind it, on the path and in the tunnel: its front a touch darker
+ * and warmer, and a thin line of light along its crown, tufts and shoulders. No Phaser here, so it can be tested.
  */
 
-/** Which light: from the canvas's left, its right, or the owl's own. */
-export type LightSide = 'l' | 'r' | 'own';
+/** Which light: from the canvas's left, its right, from behind the owl, or the owl's own. */
+export type LightSide = 'l' | 'r' | 'back' | 'own';
+export const LIGHT_SIDES: readonly LightSide[] = ['l', 'r', 'back', 'own'];
 
 /** The size the pictures are worked out at (the owl's canvas), and their colours. */
 export const LIT = {
@@ -21,10 +23,28 @@ export const LIT = {
   /** What the outline on the shaded side goes to: the grass's own hue, dimmed. */
   edge: [40, 92, 104],
   own: [255, 226, 150],
+  /** Against the light: its front, and the line along its top. */
+  front: [74, 34, 16],
+  line: [255, 236, 178],
+  /** How strong the grain is, dark and light. */
+  grain: 0.085,
 } as const;
 
 /** Where the light comes from (room px): the gate's tunnel. */
 export const GATE_LIGHT = { x: 2400, y: 480 } as const;
+
+/** Brushwork: short soft strokes across the feathers, -1..1, the same for every owl. */
+export function grainAt(x: number, y: number): number {
+  const cell = (i: number, j: number) => {
+    const v = Math.sin(i * 127.1 + j * 311.7) * 43758.5453;
+    return (v - Math.floor(v)) * 2 - 1;
+  };
+  const u = (x + y * 0.35) / 11;
+  const w = (y - x * 0.22) / 3.2;
+  const [i, j] = [Math.floor(u), Math.floor(w)];
+  const [a, b] = [u - i, w - j].map((t) => t * t * (3 - 2 * t)) as [number, number];
+  return (cell(i, j) * (1 - a) + cell(i + 1, j) * a) * (1 - b) + (cell(i, j + 1) * (1 - a) + cell(i + 1, j + 1) * a) * b;
+}
 
 const clamp01 = (v: number) => (v < 0 ? 0 : v > 1 ? 1 : v);
 
@@ -61,6 +81,7 @@ export function litPicture(alpha: ArrayLike<number>, side: LightSide, w: number 
   for (let i = 0; i < a.length; i++) a[i] = (alpha[i] ?? 0) / 255;
   const out = new Uint8ClampedArray(w * h * 4);
   if (side === 'own') return ownLight(a, out, w, h);
+  if (side === 'back') return backLight(a, out, w, h);
   const thin = blur(a, w, h, 2);
   const wide = blur(a, w, h, 7);
   const round = blur(a, w, h, 20);
@@ -104,12 +125,41 @@ export function litPicture(alpha: ArrayLike<number>, side: LightSide, w: number 
         cb = (c[2]! * k + cb * ca * (1 - k)) / na;
         ca = na;
       };
+      // The other light's picture is this one's mirror image, its grain too.
+      const grain = grainAt(side === 'r' ? x : w - 1 - x, y) * LIT.grain;
+      over(LIT.cool, Math.max(0, grain));
+      over(LIT.line, Math.max(0, -grain) * 0.8);
       over(LIT.edge, edge);
       over(LIT.warm, warm);
       out[i * 4] = cr;
       out[i * 4 + 1] = cg;
       out[i * 4 + 2] = cb;
       out[i * 4 + 3] = 255 * ca * on;
+    }
+  }
+  return out;
+}
+
+/** The gate behind it: its front goes darker and warmer, more toward its foot, and a thin line of light runs along whatever faces up. */
+function backLight(a: Float32Array, out: Uint8ClampedArray, w: number, h: number): Uint8ClampedArray {
+  const thin = blur(a, w, h, 2);
+  const wide = blur(a, w, h, 5);
+  for (let y = 0; y < h; y++) {
+    for (let x = 0; x < w; x++) {
+      const i = y * w + x;
+      const on = a[i]!;
+      if (on < 0.02) continue;
+      const gx = wide[i - (x > 0 ? 1 : 0)]! - wide[i + (x < w - 1 ? 1 : 0)]!;
+      const gy = wide[i - (y > 0 ? w : 0)]! - wide[i + (y < h - 1 ? w : 0)]!;
+      const g = Math.hypot(gx, gy);
+      const up = g < 1e-4 ? 0 : -gy / g;
+      const line = clamp01((1 - thin[i]!) * 2.6 - 0.1) * clamp01((up + 0.25) * 1.3) * clamp01((0.72 - y / h) / 0.14);
+      const spill = clamp01((1 - wide[i]!) * 1.7 - 0.1) * clamp01(up * 1.2) * 0.35 * clamp01((0.72 - y / h) / 0.2);
+      const front = 0.2 + 0.2 * clamp01((y / h - 0.35) / 0.5);
+      const lit = clamp01(line + spill);
+      const alpha = lit + front * (1 - lit);
+      for (let k = 0; k < 3; k++) out[i * 4 + k] = (LIT.line[k]! * lit + LIT.front[k]! * front * (1 - lit)) / alpha;
+      out[i * 4 + 3] = 255 * alpha * on;
     }
   }
   return out;
@@ -143,6 +193,13 @@ export function sideOf(share: number): number {
 export function gateReach(x: number, y: number): number {
   const d = Math.hypot((x - GATE_LIGHT.x) * 0.8, y - GATE_LIGHT.y);
   return 0.5 + 0.5 * clamp01(1 - (d - 700) / 1900);
+}
+
+/** How much an owl at a place has the gate's light right behind it (0..1): in the tunnel and up the path, none in the ring or out to the sides. */
+export function againstGate(x: number, y: number): number {
+  const smooth = (t: number) => t * t * (3 - 2 * t);
+  const across = 1 - smooth(clamp01((Math.abs(x - GATE_LIGHT.x) - 260) / 380));
+  return across * (1 - smooth(clamp01((y - 1000) / 620)));
 }
 
 /** Which way an owl's long shadow falls (radians, the room's): straight away from the gate, along the ground. */
