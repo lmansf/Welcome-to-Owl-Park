@@ -673,7 +673,7 @@ export class LobbyView {
   private showGrassLamp(now: number, f: LampFrame, owl: OwnOwl, calm: boolean): void {
     const g = this.grass;
     if (!g || !this.hand) return;
-    const { x, y, side, up, open, lean, tremble, waving, light, jump, leaves, hat } = f.ground;
+    const { x, y, side, up, open, lean, tremble, light, jump, leaves, hat } = f.ground;
     const { act, pink } = f.hand;
     const mood: LampMood = this.lamp.mood;
     const shown = up > 0.01;
@@ -686,8 +686,8 @@ export class LobbyView {
     if (!leaves || !shown) this.hides.bare();
     const { out, leans, behind, foot, tall } = GRASS_LAMP;
     const shake = calm ? 0 : tremble * Math.sin(now / 21) * 3.2;
-    // Toward the owl: it hangs its head to that side already. A wave is the whole of it, there and back.
-    const turn = -side * (lean * leans - (waving && !calm ? 9 * Math.sin(now / 150) : 0)) + (calm ? 0 : 1.6 * Math.sin(now / 760)) + shake;
+    // Toward the owl: it hangs its head to that side already.
+    const turn = -side * lean * leans + (calm ? 0 : 1.6 * Math.sin(now / 760)) + shake;
     const r = (turn * Math.PI) / 180;
     // Where its hook is, held right out.
     const hook = { x: x - side * out.x * Math.cos(r) + out.y * Math.sin(r), y: y - side * out.x * Math.sin(r) - out.y * Math.cos(r) - jump };
@@ -769,7 +769,7 @@ export class LobbyView {
       own.grown -= step * 5;
       if (own.grown <= 0) Object.assign(own, { end, grown: 0 });
     } else {
-      const to = f.hand.act === 'gone' ? (mood === 'shy' ? line : 0) : up > 0.05 || leaves || bolts ? 1 : 0;
+      const to = f.hand.act === 'gone' ? (mood === 'shy' ? line : 0) : up > 0.05 || leaves || bolts || f.hand.act === 'waves' ? 1 : 0;
       own.grown += Math.max(-step * 1.6, Math.min(step * 2.4, to - own.grown));
     }
     own.grown = Math.max(0, own.grown);

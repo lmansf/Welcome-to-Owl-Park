@@ -102,10 +102,9 @@ export interface GroundLamp {
   /** Out of the grass, 0 to 1 (LAMP.tip: only its tip), and open, 0 to 1. */
   up: number;
   open: number;
-  /** Leaning toward the owl, 0 to 1; trembling, 0 to 1; waving. */
+  /** Leaning toward the owl, 0 to 1; trembling, 0 to 1. */
   lean: number;
   tremble: number;
-  waving: boolean;
   /** Its light, 0 to 1. */
   light: number;
   /** How far the line of lights has run from the tree to it, 0 to 1. */
@@ -334,7 +333,7 @@ export class ShyLamp {
 
   private drawn(now: number, dt: number, calm: boolean, owl: Watched): LampFrame {
     const t = now - this.at;
-    const g: GroundLamp = { x: this.x, y: this.y, side: this.side, up: 0, open: 0, lean: 0, tremble: 0, waving: false, light: 0, line: 0, jump: 0, leaves: false, hat: null, trail: null };
+    const g: GroundLamp = { x: this.x, y: this.y, side: this.side, up: 0, open: 0, lean: 0, tremble: 0, light: 0, line: 0, jump: 0, leaves: false, hat: null, trail: null };
     const f: LampFrame = { ground: g, blush: 0, hop: null, carried: false, own: 0, beckons: 0, ring: 0, hand: { act: 'gone', pink: 0, runs: 0 }, bough: 'gone' };
     let line = 0;
     if (this.mood === 'shy') {
@@ -433,12 +432,8 @@ export class ShyLamp {
         f.own = 0.3 + 0.7 * (calm ? smooth(t / HANG.openMs) : spring((t - KNOWN.opensMs) / HANG.openMs));
         const w = t - KNOWN.wavesAt;
         if (w > 0 && w < KNOWN.waveMs) {
-          g.up = smooth(w / LAMP.upMs) * (1 - smooth((w - KNOWN.waveMs + 500) / 450));
-          g.open = smooth((w - 250) / 400);
-          g.light = g.open;
-          g.waving = true;
-          f.hand.act = 'holds';
-          line = 1;
+          // Empty handed: this owl's light hangs over the gate already, and the one that hides today is not its own.
+          f.hand.act = 'waves';
         }
       } else {
         f.own = calm ? smooth(t / HANG.openMs) : Math.max(0, spring(t / HANG.openMs));

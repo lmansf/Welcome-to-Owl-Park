@@ -276,15 +276,14 @@ describe('the lamp the tree is too shy to hand over', () => {
     expect(r.events.at(-1)).toBe('hung');
   });
 
-  it('knows an owl it has met: its lamp is lit already, opens wide, and the one in the grass only waves', () => {
+  it('knows an owl it has met: its lamp is lit already, opens wide, and the sprig waves with nothing in its hand', () => {
     const r = new Run(new ShyLamp(true));
     r.for(16);
     expect(r.f.own).toBeGreaterThan(0.2);
     r.for(KNOWN.wavesAt + 1200);
-    expect([r.f.own, r.f.ground.waving]).toEqual([1, true]);
-    expect(r.f.ground.up).toBeGreaterThan(0.9);
+    expect([r.f.own, r.f.hand.act, r.f.ground.up]).toEqual([1, 'waves', 0]);
     r.for(KNOWN.waveMs);
-    expect(r.f.ground.up).toBe(0);
+    expect(r.f.hand.act).toBe('gone');
     r.for(3000, { lookingBack: true });
     expect(r.lamp.mood).toBe('hung');
     expect(r.events).toEqual([]);
