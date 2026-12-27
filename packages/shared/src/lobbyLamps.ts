@@ -16,17 +16,17 @@ export interface LampPlace extends Vec2 {
 }
 
 /** The visitor's own lamp's place: over the middle of the gate. */
-export const LOBBY3_OWN_LAMP: LampPlace = { x: 2414, y: 128, size: 1.6, twig: 2 };
+export const LOBBY3_OWN_LAMP: LampPlace = { x: 2414, y: 134, size: 1.6, twig: 2 };
 
 /** Every other owl's: uneven, as fruit hangs, the ones round the gate first. */
 export const LOBBY3_LAMPS: readonly LampPlace[] = [
   { x: 2152, y: 372, size: 1.44, twig: 0 },
-  { x: 2004, y: 512, size: 1.61, twig: 1 },
+  { x: 2016, y: 512, size: 1.5, twig: 1 },
   { x: 2268, y: 262, size: 1.2, twig: 1 },
   { x: 2064, y: 204, size: 1.15, twig: 0 },
   { x: 2584, y: 276, size: 1.24, twig: 0 },
   { x: 2706, y: 410, size: 1.54, twig: 1 },
-  { x: 2806, y: 236, size: 1.32, twig: 0 },
+  { x: 2806, y: 240, size: 1.32, twig: 0 },
   { x: 1930, y: 742, size: 1.1, twig: 0 },
   { x: 1846, y: 342, size: 1.34, twig: 1 },
   { x: 2620, y: 84, size: 1.05, twig: 1 },
