@@ -20,11 +20,13 @@ export const NO_NESTS_WORDS = {
   backToLobby: 'Back to the lobby',
 } as const;
 
-/** What an owl can do at the new lobby's notice board, at the map carved in its trunk, and when the tree is peeking at it. */
-export const LOBBY_WORDS = { board: 'Read the notice board', map: 'Open the park map', behind: 'Turn to find your light' } as const;
+/** What an owl can do at the new lobby's notice board, at the map carved in its trunk, and when its light is behind it, and when it has come upon where the light hides. */
+export const LOBBY_WORDS = { board: 'Read the notice board', map: 'Open the park map', behind: 'Turn to find your light', found: 'Found you!' } as const;
 
 /** The action that turns the owl's head to catch the tree at it (RoomScene). */
 export const LOOK_BEHIND = 'look-behind';
+/** The action that finds the hidden light an owl has come upon (RoomScene): before anything else to do there. */
+export const FOUND_YOU = 'found-you';
 
 /** The lobby every owl starts in with the nests gone: the new lobby on the new map, else the lobby as it is. */
 function lobbyOf(map: WalkMap): string {

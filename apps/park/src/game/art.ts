@@ -8,7 +8,7 @@
  * files fall back to generated placeholders and never stop the park.
  */
 import Phaser from 'phaser';
-import { EDGE_ART, FURNITURE, KIT_ART, LOBBY3_ACORN, LOBBY3_DARK, LOBBY3_LAMP_SHEET, LOBBY3_POOL, LOBBY3_GROUND, LOBBY3_ID, LOBBY3_LAYERS, LOBBY3_PIECES, LOBBY3_TUFT_SHEET, LOBBY3_VIEWS, LOBBY3_VIEW_MARGIN, lobbyArt, edgePlaceholder, kitDrawPlan, kitFrames, isArcadeRoom, kitFilesOf, ROOM_H, ROOM_W, backgroundTiles, foregroundTiles, idolRealms, interactablesIn, isNestRoom, kitArtKeys, kitPlaceholder, seenFromSide, type RoomDef, type SpeciesId } from '@owl-park/shared';
+import { EDGE_ART, FURNITURE, KIT_ART, LOBBY3_ACORN, LOBBY3_DARK, LOBBY3_LAMP_SHEET, LOBBY3_POOL, LOBBY3_GROUND, LOBBY3_HATS, LOBBY3_ID, LOBBY3_LAYERS, LOBBY3_PIECES, LOBBY3_TUFT_SHEET, LOBBY3_VIEWS, LOBBY3_VIEW_MARGIN, lobbyArt, edgePlaceholder, kitDrawPlan, kitFrames, isArcadeRoom, kitFilesOf, ROOM_H, ROOM_W, backgroundTiles, foregroundTiles, idolRealms, interactablesIn, isNestRoom, kitArtKeys, kitPlaceholder, seenFromSide, type RoomDef, type SpeciesId } from '@owl-park/shared';
 import { HALL_ROOM } from '@owl-park/shared/rooms';
 import { GAME_ART } from '../arcade/paint';
 import type { ParkConfig } from '../config';
@@ -729,6 +729,7 @@ export const ART: Record<string, ArtSpec> = {
   [LOBBY3_LAYERS.dark]: { w: LOBBY3_DARK.w, h: LOBBY3_DARK.h, kind: 'layer' },
   ...Object.fromEntries(LOBBY3_VIEWS.map((v) => [v.key, { w: v.rect.w + 2 * LOBBY3_VIEW_MARGIN, h: v.rect.h + 2 * LOBBY3_VIEW_MARGIN, kind: 'layer' as const }])),
   [LOBBY3_LAMP_SHEET.key]: { w: LOBBY3_LAMP_SHEET.w, h: LOBBY3_LAMP_SHEET.h, kind: 'layer' as const },
+  [LOBBY3_HATS.key]: { w: LOBBY3_HATS.w, h: LOBBY3_HATS.h, kind: 'layer' as const },
   [LOBBY3_POOL.key]: { w: LOBBY3_POOL.w, h: LOBBY3_POOL.h, kind: 'layer' as const },
   [LOBBY3_ACORN.key]: { w: 2 * LOBBY3_ACORN.size, h: 2 * LOBBY3_ACORN.size, kind: 'layer' as const },
   ...Object.fromEntries(LOBBY3_PIECES.filter((p) => p.cutOut).map((p) => [lobbyArt(p.id), { w: p.rect.w, h: p.rect.h, kind: 'piece' as const }])),
@@ -1132,7 +1133,7 @@ export function roomArtKeys(roomId: string, room: RoomDef | undefined = roomFor(
   // A realm start's set pieces (OP-276).
   for (const p of room?.pieces ?? []) keys.push(p.key);
   // What the new lobby is drawn from round its painted ground (lobbyView.ts).
-  if (roomId === LOBBY3_ID) keys.push(...Object.values(LOBBY3_LAYERS), ...LOBBY3_VIEWS.map((v) => v.key), LOBBY3_LAMP_SHEET.key, LOBBY3_POOL.key, LOBBY3_ACORN.key, ...LOBBY3_PIECES.filter((p) => p.cutOut).map((p) => lobbyArt(p.id)));
+  if (roomId === LOBBY3_ID) keys.push(...Object.values(LOBBY3_LAYERS), ...LOBBY3_VIEWS.map((v) => v.key), LOBBY3_LAMP_SHEET.key, LOBBY3_HATS.key, LOBBY3_POOL.key, LOBBY3_ACORN.key, ...LOBBY3_PIECES.filter((p) => p.cutOut).map((p) => lobbyArt(p.id)));
   // The art of the things to use out on a plaza's floor (plazaFloor.ts): a bird bath, mushrooms, a telescope.
   for (const t of interactablesIn(roomId)) if (t.piece) keys.push(t.piece);
   // The pieces that shape its edges, seen from above (edges.ts).

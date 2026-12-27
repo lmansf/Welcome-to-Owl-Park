@@ -98,6 +98,7 @@ export class LobbySound {
   private answers: AudioBuffer | null = null;
   private readonly last = new Map<LobbyAnswer, number>();
   private readonly heardNames: LobbyAnswer[] = [];
+  private readonly sung: string[] = [];
   private mood: LobbyMood = 'waiting';
   private near: Near = { pool: 0, gate: 0 };
   private started = false;
@@ -193,6 +194,55 @@ export class LobbySound {
     } catch {
       return false;
     }
+  }
+
+  /** The hidden light giggles: three or four quick notes that trip over each other upward, small and round, from its side. */
+  giggle(pan = 0, loud = 0.6): boolean {
+    const notes = [0, 1, 2, 3].map((i) => ({ at: 0.085 * i + 0.02 * (i % 2), hz: 1046 * 2 ** ([0, 4, 2, 7][i]! / 12), secs: 0.1, size: [1, 0.85, 0.95, 0.7][i]! }));
+    return this.sing('giggle', notes, pan, 0.075 * clamp01(loud));
+  }
+
+  /** The day's hidden light is found: two notes, a step and a leap. */
+  found(pan = 0): boolean {
+    return this.sing('found', [{ at: 0, hz: 784, secs: 0.22, size: 0.8 }, { at: 0.16, hz: 1175, secs: 0.6, size: 1 }, { at: 0.16, hz: 1568, secs: 0.5, size: 0.35 }], pan, 0.13);
+  }
+
+  /** A few round notes made as they are played: too small to be worth a recording. */
+  private sing(name: 'giggle' | 'found', notes: ReadonlyArray<{ at: number; hz: number; secs: number; size: number }>, pan: number, loud: number): boolean {
+    if (this.stopped || !this.opts.on() || loud <= 0) return false;
+    const { ctx, out } = this;
+    if (!ctx || !out || typeof ctx.createOscillator !== 'function') return false;
+    try {
+      const side = typeof ctx.createStereoPanner === 'function' ? ctx.createStereoPanner() : ctx.createGain();
+      if ('pan' in side) side.pan.value = Math.max(-1, Math.min(1, pan)) * 0.85;
+      side.connect(out);
+      for (const n of notes) {
+        const t = ctx.currentTime + 0.01 + n.at;
+        const o = ctx.createOscillator();
+        const g = ctx.createGain();
+        o.type = 'sine';
+        // Each slides up into its note, as a laugh does.
+        o.frequency.setValueAtTime(n.hz * (name === 'giggle' ? 0.86 : 0.98), t);
+        o.frequency.exponentialRampToValueAtTime(n.hz, t + 0.04);
+        g.gain.setValueAtTime(0.0001, t);
+        g.gain.exponentialRampToValueAtTime(loud * n.size, t + 0.014);
+        g.gain.exponentialRampToValueAtTime(0.0001, t + n.secs);
+        o.connect(g);
+        g.connect(side);
+        o.start(t);
+        o.stop(t + n.secs + 0.03);
+      }
+      this.sung.push(name);
+      if (this.sung.length > 40) this.sung.shift();
+      return true;
+    } catch {
+      return false;
+    }
+  }
+
+  /** What the hidden light has sung, the newest last: what a test reads. */
+  laughs(): readonly string[] {
+    return this.sung;
   }
 
   /** The answers played, the newest last (forty kept): what a test, or the debug state, reads. */

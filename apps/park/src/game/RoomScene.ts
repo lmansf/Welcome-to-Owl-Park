@@ -254,7 +254,7 @@ import { OWL_SCALE, OWL_W, Owl } from './Owl';
 import { QuestItemMarker, RisingLight, SpotGlow } from './QuestItem';
 import { PuzzleMarker, markKey, type PuzzleMarkKind, type PuzzleMarkLook } from './PuzzleMarker';
 import { StreetDoors, addNestsSign, addParkSign } from './street';
-import { LOBBY_WORDS, LOOK_BEHIND, NO_NESTS_WORDS, roomWithNewLobby, roomWithoutNests, startWithoutNests } from './noNests';
+import { FOUND_YOU, LOBBY_WORDS, LOOK_BEHIND, NO_NESTS_WORDS, roomWithNewLobby, roomWithoutNests, startWithoutNests } from './noNests';
 import { FOLLOW_EASE, cameraBounds, followEaseAt, followLead, rowAcross, type CoveredEdges } from './hudInset';
 import { LOBBY_OVER_ROW, RISE_HEAD, lookBetween, openingAt, restAt, riseBack, screenZoom, LOBBY_CAUGHT, LOBBY_LANDING, LOBBY_OPENING, LOBBY_VIEW, caughtLook, landingClose, coverZoom, townZoom, wholeLook, wholeZoom, type Look } from './townView';
 import { SizeLabels } from './sizeLabels';
@@ -2780,7 +2780,7 @@ export class RoomScene extends Phaser.Scene {
     const shade = new LobbyShade(this, { calm });
     const sound = new LobbySound({ on: () => (this.registry.get('settings') as SettingsStore | undefined)?.get().sound ?? true });
     view.shade = shade;
-    view.sound = { setMood: (m) => sound.setMood(m === 'carried' || m === 'home' ? 'friend' : m), play: (name, pan) => void sound.play(name, pan) };
+    view.sound = { setMood: (m) => sound.setMood(m === 'carried' || m === 'home' ? 'friend' : m), play: (name, pan, loud) => void sound.play(name, pan, loud), giggle: (pan, loud) => void sound.giggle(pan, loud), found: (pan) => void sound.found(pan) };
     sound.start();
     this.events.once(Phaser.Scenes.Events.SHUTDOWN, () => sound.stop());
     this.lobbyView = view;
@@ -3850,6 +3850,8 @@ export class RoomScene extends Phaser.Scene {
     owl?.flop();
     this.time.delayedCall(owl ? FLOP_LAND_MS : 0, () => {
       pile.poof(until);
+      // The visitor's own light may be hiding in there: landed on, it is found.
+      if (by === null) this.lobbyView?.find(Date.now());
       if (owl) this.lobbySound?.play('leaves', 0.6, by === null ? 1 : 0.5);
     });
   }
@@ -4649,6 +4651,8 @@ export class RoomScene extends Phaser.Scene {
     const way = side ? null : doorPromptAt(this.room.doors, pos, (d) => d.id === this.signKept || !this.doorTo(d) || this.realmClosed(this.doorTo(d)?.room));
     const wayOut: Action[] = way ? [{ id: `way:${way.id}`, label: way.prompt!, run: () => void this.walkTo(rectCenter(way.rect)) }] : [];
     this.actions = [...goIn, ...wayOut, ...this.actionsHere(spots), ...(this.hollow?.actions() ?? [])];
+    // It has come upon where its light hides: that before anything else here (the leaves it hides in can be flopped into after).
+    if (this.lobbyView?.canFind() && this.flier.air.s === GROUNDED) this.actions.unshift({ id: FOUND_YOU, label: LOBBY_WORDS.found, run: () => void this.lobbyView?.find(Date.now()) });
     // Its lamp is up behind its back, and it stands still with nothing else to do: how an owl finds out (shyLamp.ts).
     if (this.lobbyView?.peeking(Date.now()) && this.actions.length === 0 && !this.me.walking && this.flier.air.s === GROUNDED) {
       this.actions.push({ id: LOOK_BEHIND, label: LOBBY_WORDS.behind, run: () => this.emote(LOOK_EMOTE) });
