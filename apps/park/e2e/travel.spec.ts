@@ -307,9 +307,18 @@ test.describe('travel from the map (OP-130)', () => {
     await there.focus();
     await page.keyboard.press('Enter');
     await expect(menu).toBeHidden();
-    await expect.poll(async () => (await state(page)).lead).toEqual({ place: 'circuit-1', room: 'circuit-1', next: 'circuit-1' });
-    await expect.poll(async () => (await state(page)).walking, { timeout: 10_000 }).toBe(true);
-    await expect.poll(async () => (await state(page)).trail?.glints ?? [], { timeout: 10_000 }).toEqual(['course-market']);
+    // Read together, from one look at the page: the owl is walking there and the glint is over the doorway it
+    // leads to. Read one after the other, a slow runner could find the owl already through that doorway, in
+    // the course, where there is no trail, by the time it looked for the glint (glints [] on CI).
+    await expect
+      .poll(
+        async () => {
+          const s = await state(page);
+          return { room: s.room, lead: s.lead, walking: s.walking, glints: s.trail?.glints ?? [] };
+        },
+        { timeout: 10_000 },
+      )
+      .toEqual({ room: 'm3-hall', lead: { place: 'circuit-1', room: 'circuit-1', next: 'circuit-1' }, walking: true, glints: ['course-market'] });
   });
 
   test('through the room server: the map stays with the owl, realm to realm, and a travel into the park without the gate is turned away', async ({ page }) => {
