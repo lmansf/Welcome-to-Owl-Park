@@ -257,8 +257,11 @@ describe('rate limits (OP-142)', () => {
   });
 
   it('lets a classroom on one address open the park together: 300 calls a minute that need no pass, then 429', async () => {
-    const statuses: number[] = [];
-    for (let i = 0; i < API_LIMITS.public.limit + 1; i++) statuses.push((await call(i % 2 ? '/api/pass' : '/api/notice')).status);
+    // A pass carries its browser's collector token after the first: no new owl each time (OP-514 counts those).
+    const first = await call('/api/pass');
+    const { collector } = (await first.json()) as { collector: string };
+    const statuses: number[] = [first.status];
+    for (let i = 1; i < API_LIMITS.public.limit + 1; i++) statuses.push((await call(i % 2 ? '/api/pass' : '/api/notice', i % 2 ? { headers: { 'X-Collector': collector } } : {})).status);
     expect(statuses.slice(0, API_LIMITS.public.limit).every((s) => s === 200)).toBe(true);
     expect(statuses.at(-1)).toBe(429);
     logged(cap.lines, 'rate_limited', { limit: 'public' });

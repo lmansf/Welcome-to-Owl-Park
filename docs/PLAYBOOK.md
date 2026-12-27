@@ -304,8 +304,15 @@ an extension's scheme, or an address without its query), `page` (the path only),
 **`rate_limited`** (`worker.guard`, warn; `apps/edge/src/index.ts`, `apps/edge/src/limits.ts`): calls
 came too fast, and the Worker answers 429 with Retry-After until the minute is out. One line per key
 per minute, the first over. Its fields: `route`, `limit` (which of `API_LIMITS`: `address` 600,
-`public` 300, `refused` 60, `visitor` 120 or `ticket` 10 a minute), `retry_after_s`, and a
-`collector_hash` when an owl's pass came with the call.
+`public` 300, `refused` 60, `visitor` 120, `ticket` 10, `action` 30 or `line` 30 a minute;
+`newOwl` 40 new owls per address in ten minutes, OP-514), `retry_after_s`, and a `collector_hash`
+when an owl's pass came with the call. `limit` `gift-address` (OP-515) is owls on one address taking
+their share of a day's gifts (10 of each kind): one line per address and kind an hour, from
+`routes/collection.ts`.
+
+- `newOwl` or `gift-address` from one address: a script minting passes for their gifts, or a big
+  class or a phone network on one address. Raise `API_LIMITS.newOwl` or `GIFTS_PER_ADDRESS` only if
+  real players report it.
 
 - A few lines, `limit` `visitor` or `ticket`, one `collector_hash`: one page or script calling too
   fast. A page never does in play (it polls the line at most every 5 s); look for a stuck page or a

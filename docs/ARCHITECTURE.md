@@ -1148,6 +1148,17 @@ minute, and the first call over in a window is logged as `rate_limited` (`docs/P
 | `refused` | calls that need a pass and came with none the Worker takes | 60 | the address |
 | `visitor` | calls with a pass | 120 | the owl's collector id (or the pass's id before it has one) |
 | `ticket` | the calls that move tickets or send mail (`isTicketCall`: `/api/tickets/claim`, `take`, `share`, `scan`, `pass`, `checkout`, and `/api/account/*`), on top of the others | 10 | the owl (or the address) |
+| `action` | the calls that give or spend (`isActionCall`: `/api/shop/buy`, `/api/shop/gift`, `/api/nest/gift`, `/api/feedback`), on top of the others (OP-514) | 30 | the owl (or the address) |
+| `line` | `/api/line`, on top of the others (OP-514) | 30 | the owl (or the address) |
+| `newOwl` | a pass asked for with no collector token the Worker takes: a new owl (`newOwlOver`, in `guestPass`, OP-514) | 40 in ten minutes | the address |
+
+The daily gifts are also counted per address in the Collections object (`giftAddresses.ts`, OP-515):
+at most `GIFTS_PER_ADDRESS` (10) shop gifts and 10 nest gifts a park day to owls on one address,
+keyed with the signing secret (`addressKey`) so the address is never kept. That count holds across
+every copy of the Worker and costs no extra request (the claim goes to that object anyway). A claim
+past it is answered 429 with `Retry-After` until the park day turns; an owl that already took its
+gift is still told `taken`. A fresh guest pass is a fresh owl, so this is what stops a script minting
+passes to farm gifts.
 
 Only the store's webhooks go uncounted: they are signed, and the store retries them. The limits are
 set well past a busy night: a page polls the line at most every 5 s and the busy ribbon every minute,

@@ -93,6 +93,7 @@ import { AccountBook, type CarriedEmail, type GoogleFor, type GoogleLink, type L
 import { ReferralBook, type Credited, type InviteResult } from './referralBook';
 import { TravelBook } from './travelBook';
 import { EggCodeBook } from './eggCodeBook';
+import { GiftAddressBook, type AddressFull, type GiftKind } from './giftAddresses';
 import { CollectLog, cleanVisit, collectibleType, furnitureId, logConfig, logRoom, type CollectibleType, type PlayEventData, type PurchaseData, type Visit } from './collectLog';
 import { FeedbackBox, thankForNote, type FeedbackAdd, type FeedbackRow, type FeedbackStatus } from './feedbackBox';
 import { ParkStats, type Sighting, type StatsLook } from './parkStats';
@@ -152,6 +153,7 @@ export class Collections extends DurableObject<Env> {
   private readonly referrals: ReferralBook;
   private readonly travel: TravelBook;
   private readonly eggCodes: EggCodeBook;
+  private readonly giftAddresses: GiftAddressBook;
   private readonly log: CollectLog;
   private readonly stats: ParkStats;
   /** The visit the call in progress came in, as its caller said (`during`), for the log's rows. */
@@ -181,6 +183,7 @@ export class Collections extends DurableObject<Env> {
     this.referrals = new ReferralBook(sql, secureToken);
     this.travel = new TravelBook(sql);
     this.eggCodes = new EggCodeBook(sql);
+    this.giftAddresses = new GiftAddressBook(sql);
   }
 
   // ---------- the collection log (OP-107) ----------
@@ -342,8 +345,29 @@ export class Collections extends DurableObject<Env> {
     return this.during(visit, () => redeemEgg(this.book, this.eggCodes, cid, id, Date.now()));
   }
 
-  async claimGift(cid: string, visit?: Visit): Promise<GiftResult> {
-    return this.during(visit, () => this.book.claimGift(cid, Date.now()));
+  /** The shop's gift, once a park day; with `addr` (the caller's address, keyed), at most GIFTS_PER_ADDRESS a day to owls on it. */
+  async claimGift(cid: string, visit?: Visit, addr?: string): Promise<GiftResult | AddressFull> {
+    return this.perAddress(
+      addr,
+      'shop',
+      (now) => this.book.shop(cid, now).giftTaken,
+      () => this.during(visit, () => this.book.claimGift(cid, Date.now())),
+    );
+  }
+
+  /**
+   * A daily gift, refused once its address has had its share today; only a gift given counts. An owl that
+   * already took today's is told so as before (`taken`), however full its address.
+   */
+  private perAddress<T extends { ok: boolean }>(addr: string | undefined, kind: GiftKind, taken: (now: number) => boolean, claim: () => T): T | AddressFull {
+    const now = Date.now();
+    if (addr) {
+      const full = this.giftAddresses.full(addr, kind, now);
+      if (full && !taken(now)) return full;
+    }
+    const r = claim();
+    if (addr && r.ok) this.giftAddresses.given(addr, kind, now);
+    return r;
   }
 
   async board(cid: string): Promise<QuestBoard> {
@@ -576,8 +600,13 @@ export class Collections extends DurableObject<Env> {
   }
 
   /** Today's furniture gift, once a park day. */
-  async claimFurnitureGift(cid: string, visit?: Visit): Promise<FurnitureGiftResult> {
-    return this.during(visit, () => this.nests.claimGift(cid, Date.now()));
+  async claimFurnitureGift(cid: string, visit?: Visit, addr?: string): Promise<FurnitureGiftResult | AddressFull> {
+    return this.perAddress(
+      addr,
+      'nest',
+      (now) => this.nests.mine(cid, null, now).gift.taken,
+      () => this.during(visit, () => this.nests.claimGift(cid, Date.now())),
+    );
   }
 
   // ---------- feedback ----------
