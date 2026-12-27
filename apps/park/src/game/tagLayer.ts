@@ -48,6 +48,7 @@ import {
 import type { RoomConnection } from '../net/transport';
 import { ROOM_DOWN, roomReachable } from './roomDown';
 import { tagButtonTop } from './tagButton';
+import { PARK_KEYS_ATTR } from '../ui/keyboard';
 
 export interface TagLayerOpts {
   scene: Phaser.Scene;
@@ -491,6 +492,9 @@ export class TagLayer {
       this.btn.type = 'button';
       this.btn.className = 'tag-btn';
       this.btn.dataset['tag'] = 'join';
+      // Space stays the jump with the button focused after a click (OP-526), as on the play bar (OP-293):
+      // a jump pressed Start again, and with the park connected could start a round by accident.
+      this.btn.setAttribute(PARK_KEYS_ATTR, '');
       this.btn.addEventListener('click', () => this.join());
       root.appendChild(this.btn);
     }

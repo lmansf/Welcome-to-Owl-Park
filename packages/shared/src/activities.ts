@@ -65,6 +65,12 @@ export function lanternBeam(room: string): LanternBeam | undefined {
 const HUB_BEAM: LanternBeam = LANTERN_BEAMS[LANTERN_ROOM]!;
 /** A lantern burns this long, unless the whole beam is lit: long enough for one owl alone, walking along the beam, if it keeps at it. */
 export const LANTERN_BURN_MS = 25_000;
+/**
+ * The longest a page's own beam may be set to burn (`?burn=` on a park with no room server, for the browser
+ * tests on a slow runner): two minutes, so the address can never leave a beam lit for good. The room
+ * server's beams always burn LANTERN_BURN_MS.
+ */
+export const LANTERN_BURN_MAX_MS = 120_000;
 /** One owl lights one lantern this often, so a beam lit together goes quicker than one lit alone. */
 export const LANTERN_EVERY_MS = 2_500;
 /** Every lantern lit at once: the beam glows this long, then goes dark for the next round. */
@@ -111,8 +117,8 @@ export function underBeam(pos: Vec2, slack = 0, beam: LanternBeam = HUB_BEAM): b
   return pos.x >= f.x - slack && pos.x <= f.x + f.w + slack && pos.y >= f.y - slack && pos.y <= f.y + f.h + slack;
 }
 
-/** An owl at `pos` lights the dark lantern of `beam` nearest it along the row. */
-export function lightLantern(prev: LanternState, by: string, pos: Vec2, now: number, slack = 0, beam: LanternBeam = HUB_BEAM): LightResult {
+/** An owl at `pos` lights the dark lantern of `beam` nearest it along the row; it burns `burnMs` (LANTERN_BURN_MS, at most LANTERN_BURN_MAX_MS). */
+export function lightLantern(prev: LanternState, by: string, pos: Vec2, now: number, slack = 0, beam: LanternBeam = HUB_BEAM, burnMs = LANTERN_BURN_MS): LightResult {
   const LANTERNS = beam.lanterns;
   const s = lanternsAt(prev, now);
   if (s.glowUntil) return { ok: false, reason: 'glowing' };
@@ -124,7 +130,8 @@ export function lightLantern(prev: LanternState, by: string, pos: Vec2, now: num
   const dark = reach.filter((l) => !(l.id in s.lit)).sort((a, b) => Math.abs(a.pos.x - pos.x) - Math.abs(b.pos.x - pos.x));
   const pick = dark[0];
   if (!pick) return { ok: false, reason: 'lit' };
-  const lit = { ...s.lit, [pick.id]: now + LANTERN_BURN_MS };
+  const burn = Number.isFinite(burnMs) && burnMs > 0 ? Math.min(burnMs, LANTERN_BURN_MAX_MS) : LANTERN_BURN_MS;
+  const lit = { ...s.lit, [pick.id]: now + burn };
   const helpers = { ...s.helpers, [by]: now };
   if (Object.keys(lit).length < LANTERNS.length) return { ok: true, id: pick.id, state: { lit, glowUntil: 0, helpers }, full: null };
   const glowUntil = now + LANTERN_GLOW_MS;

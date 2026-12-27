@@ -13,6 +13,7 @@ import {
   FISHING_REACH,
   FISHING_ROOM,
   FISHING_SPOT,
+  LANTERN_BURN_MS,
   biteDelay,
   copyNote,
   darkLanterns,
@@ -73,6 +74,8 @@ export class Activities {
     private readonly room: ActivityRoom,
     private readonly now: () => number,
     private readonly rnd: () => number = Math.random,
+    /** How long a lantern this host lights burns (activities.ts, lightLantern); the room server leaves it at LANTERN_BURN_MS. */
+    private readonly lanternBurnMs: number = LANTERN_BURN_MS,
   ) {}
 
   // ---------- the lantern beam ----------
@@ -96,7 +99,7 @@ export class Activities {
     const beam = lanternBeam(this.room.id);
     const pos = beam ? this.room.positionOf(id) : null;
     if (!beam || !pos) return { ok: false, reason: 'far' };
-    const r = lightLantern(this.lanterns, id, pos, this.now(), ACT_SLACK, beam);
+    const r = lightLantern(this.lanterns, id, pos, this.now(), ACT_SLACK, beam, this.lanternBurnMs);
     if (!r.ok) return r;
     this.lanterns = r.state;
     return { ok: true, id: r.id, full: r.full };
