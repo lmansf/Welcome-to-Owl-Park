@@ -136,6 +136,13 @@ const HINTS: Readonly<Record<ArcadeGame, { touch: string; keys: string }>> = {
  * game is played by one owl against the day's best on the wall; it used to say the game was played
  * "with whoever is in the park right now", which it is not (OP-345).
  */
+/** The top of what reads up an arcade's back wall (room y): its cabinets' names and its score board (OP-535); null for a room with none. */
+export function arcadeWallTop(roomId: string): number | null {
+  const art = ARCADE_ART[roomId];
+  if (!art) return null;
+  return Math.min(art.board.y, ...Object.values(art.cabinets).map((c) => c.title.y));
+}
+
 export const ARCADE_JOB = "A quick game for one owl. Beat today's best and your score goes up on the wall.";
 
 /** How to play, on a card before a game's first run on this device (OP-137). Visitor-facing. */

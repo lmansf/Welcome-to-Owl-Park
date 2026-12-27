@@ -2,7 +2,7 @@ import { describe, expect, it } from 'vitest';
 import { LANE_SPEED, ROOM_H, WALK_SPEED } from '@owl-park/shared';
 import { ROOMS } from '../rooms';
 import { ESCAPE_DOOR, interactablesIn } from '@owl-park/shared';
-import { FOLLOW_EASE, cameraBounds, coveredBy, followEaseAt, followLead, keptAbove, rowAcross } from './hudInset';
+import { FOLLOW_EASE, WALL_LOOK_CLEAR, WALL_LOOK_GAP, wallLookTop, cameraBounds, coveredBy, followEaseAt, followLead, keptAbove, rowAcross } from './hudInset';
 import { restAt, townZoom } from './townView';
 
 describe('the HUD safe area (OP-278)', () => {
@@ -186,5 +186,19 @@ describe('the camera in a room taller than a screen (a plaza, Nov 8)', () => {
     // The faster the owl the nearer the camera keeps to it, and never past it.
     expect(followEaseAt(LANE_SPEED * 4)).toBeGreaterThan(lane);
     expect(followEaseAt(LANE_SPEED * 4)).toBeLessThan(1);
+  });
+});
+
+describe("the arcade's back wall reads on an upright screen (OP-535)", () => {
+  // 500x860 at zoom 860/900: the owl count and the keepers' note over the top 126 room px, the row 67 up;
+  // the cabinets' names from y 143.
+  const viewH = 900;
+  it('with the owl under the score wall, the view rests with the names just under the HUD, the owl above the row', () => {
+    const top = wallLookTop(760, viewH, 143, 126, 67)!;
+    expect(top + 126 + WALL_LOOK_GAP).toBeLessThanOrEqual(143);
+    expect(760 + WALL_LOOK_CLEAR).toBeLessThanOrEqual(top + viewH - 67);
+  });
+  it('further down the floor, where its feet would go under the row, it follows the owl again', () => {
+    expect(wallLookTop(1200, viewH, 143, 126, 67)).toBeNull();
   });
 });
