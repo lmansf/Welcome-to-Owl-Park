@@ -30,7 +30,7 @@ export interface HideSpot {
 }
 
 /** The lamp that hid in the leaves stands on its own stem out of them (shyLamp.ts): its foot, where across the room its bell hangs, and where from it is found. */
-export const PILE = { x: 3650, y: 1664, bell: 3596, from: { x: 3620, y: 1700 }, reach: 300 } as const;
+export const PILE = { x: 3764, y: 1640, bell: 3710, from: { x: 3520, y: 1720 }, reach: 470 } as const;
 
 /** The places of the days after, in the order they are taken. */
 export const DAY_PLACES = ['log', 'pool', 'nest', 'board', 'air'] as const satisfies readonly HidingPlace[];
@@ -69,6 +69,9 @@ export const HIDE = {
   jump: 74,
   /** It cannot help giggling: as it comes up, and at least this often. */
   giggleMs: 5200,
+  /** Nobody has come for this long: it hops up over whatever it is behind to be seen, at least this often. */
+  hereMs: 3400,
+  calls: 520,
 } as const;
 
 /** Found: it leaps, its hat flies off, and it settles. */
@@ -121,6 +124,7 @@ export class Peek {
   private peepAt: number | null = null;
   private jumpAt = Number.NEGATIVE_INFINITY;
   private giggled = 0;
+  private alone = 0;
 
   tick(now: number, owl: Seeker, at: Vec2, friend: boolean, calm: boolean): PeekFrame {
     const dt = this.last ? Math.min(100, now - this.last) : 0;
@@ -129,9 +133,14 @@ export class Peek {
     const seen = looksAt(owl, at);
     if (!seen) this.seenAt = null;
     else this.seenAt ??= now;
+    // Nobody near: it cannot bear it, and hops to be seen.
+    if (Math.hypot(owl.pos.x - at.x, owl.pos.y - at.y) < HIDE.calls) this.alone = now;
+    else if (!this.alone) this.alone = now - HIDE.hereMs + 1500;
+    const calls = now - this.alone > HIDE.hereMs;
+    if (calls) this.alone = now;
     let to = 1;
-    if (friend) {
-      if (now - this.jumpAt > HIDE.jumpMs * 2.4) {
+    if (friend || calls) {
+      if (calls || now - this.jumpAt > HIDE.jumpMs * 2.4) {
         this.jumpAt = now;
         this.giggle(now);
       }
@@ -152,7 +161,8 @@ export class Peek {
       this.peepAt = null;
       this.downTill = 0;
     }
-    if (now < this.downTill && !friend) to = HIDE.shows;
+    if (now - this.jumpAt < HIDE.jumpMs) to = 1;
+    else if (now < this.downTill && !friend) to = HIDE.shows;
     if (now - this.giggled > HIDE.giggleMs) this.giggle(now);
     // Calm: it only sinks and rises, slowly.
     const rate = dt / (calm ? HIDE.upMs * 3 : to > this.up ? HIDE.upMs : HIDE.downMs);

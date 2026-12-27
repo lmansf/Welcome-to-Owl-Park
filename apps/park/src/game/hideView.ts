@@ -90,13 +90,14 @@ export class HideView {
   pile(now: number, up: number, light: number, tremble: number, colour: number, painted: Phaser.GameObjects.Image | null, here: boolean, calm: boolean): void {
     if (!this.lip && painted) this.lip = this.cutLip(painted);
     const shake = calm ? 0 : (0.4 + tremble) * Math.sin(now / 46);
+    // Where it lies in the picture under it, so nothing shows of the cut; only its top heaves a little.
     this.lip?.setVisible(here && light > 0)
-      .setPosition(PILE.bell + shake * 2.4, PILE.y + 38)
-      .setScale(LIP.k * (1 + 0.05 * up), LIP.k * (1 + 0.16 * up + 0.02 * shake))
+      .setPosition(LIP.at.x + shake * 0.6, LIP.at.y + LIP.h)
+      .setScale(0.5, 0.5 * (1 + 0.014 * up + 0.006 * shake))
       .setDepth(PILE.y + 0.4);
     const beat = calm ? 1 : 0.88 + 0.12 * Math.sin(now / 340);
-    this.shine(0, PILE.bell + 6, PILE.y - 30, 400, 230, colour, 0.5 * light * beat, PILE.y - 0.2);
-    this.shine(1, PILE.bell - 4, PILE.y + 26, 300, 96, colour, 0.42 * light * beat, PILE.y + 0.5);
+    this.shine(0, PILE.bell + 6, PILE.y - 60, 420, 280, colour, 0.5 * light * beat, PILE.y - 0.2);
+    this.shine(1, PILE.bell + 4, PILE.y + 10, 320, 150, colour, 0.4 * light * beat, PILE.y + 0.5);
     this.shine(2, PILE.bell, PILE.y - 4, 130, 64, 0xfff4d8, 0.34 * light * beat, PILE.y - 0.1);
   }
 
@@ -105,7 +106,7 @@ export class HideView {
     for (const i of [0, 1, 2]) this.lights[i]?.setVisible(false);
   }
 
-  /** A mound of the pile's leaves, its top edge as uneven as leaves are. */
+  /** The side of the pile the lamp stands behind, cut out of the pile's picture along the pile's own edge. */
   private cutLip(painted: Phaser.GameObjects.Image): Phaser.GameObjects.Image | null {
     const key = 'lobby-pile-lip';
     if (!this.scene.textures.exists(key)) {
@@ -115,17 +116,17 @@ export class HideView {
       const g = c.context;
       // The pile's picture is as wide as its box: its px to a room px.
       const k = src.width / LIP.of;
-      g.fillStyle = '#000';
-      for (const [x, y, w, h, turn] of LIP.leaves) {
-        g.beginPath();
-        g.ellipse(x * 2, y * 2, w * 2, h * 2, (turn * Math.PI) / 180, 0, Math.PI * 2);
-        g.fill();
-      }
-      g.globalCompositeOperation = 'source-in';
-      g.drawImage(src, LIP.x * k, LIP.y * k, LIP.w * k, LIP.h * k, 0, 0, LIP.w * 2, LIP.h * 2);
+      g.drawImage(src, 0, 0, LIP.w * k, LIP.h * k, 0, 0, LIP.w * 2, LIP.h * 2);
+      // Over the middle of the pile it thins away, on the same leaves.
+      const fade = g.createLinearGradient(LIP.w * 1.7, 0, LIP.w * 2, 0);
+      fade.addColorStop(0, 'rgba(0,0,0,0)');
+      fade.addColorStop(1, 'rgba(0,0,0,1)');
+      g.globalCompositeOperation = 'destination-out';
+      g.fillStyle = fade;
+      g.fillRect(0, 0, LIP.w * 2, LIP.h * 2);
       c.refresh();
     }
-    return this.scene.add.image(0, 0, key).setOrigin(0.5, 1);
+    return this.scene.add.image(0, 0, key).setOrigin(0, 1);
   }
 
   /** Leaves thrown up out of the pile, or off whatever it hid in. */
@@ -239,24 +240,5 @@ export class HideView {
   }
 }
 
-/** The mound of leaves cut from the pile's picture: where from (room px in its box, `of` wide), how big it is drawn, and the leaves its edge is made of. */
-const LIP = {
-  of: 640,
-  x: 196,
-  y: 104,
-  w: 260,
-  h: 130,
-  k: 0.5,
-  leaves: [
-    [130, 104, 116, 30, 0],
-    [130, 78, 84, 40, 0],
-    [66, 74, 30, 12, -28],
-    [92, 50, 30, 12, -40],
-    [120, 40, 26, 11, 12],
-    [150, 42, 30, 12, -14],
-    [178, 56, 28, 12, 34],
-    [204, 78, 30, 12, 22],
-    [40, 96, 30, 12, -14],
-    [222, 100, 28, 12, 16],
-  ],
-} as const;
+/** What the lamp stands behind: the pile's box in the room (its left top corner, `of` wide), and how much of its picture is cut out (room px). */
+const LIP = { at: { x: 3440, y: 1520 }, of: 640, w: 360, h: 330 } as const;

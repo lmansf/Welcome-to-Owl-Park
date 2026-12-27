@@ -625,7 +625,7 @@ export class LobbyView {
       const pulse = calm ? 0 : trail ? 0.9 * Math.max(0, Math.sin(now / 260 - i * 0.55)) ** 3 : 0.18 * Math.sin(now / 230 - i * 0.7);
       const pink = back > 0 && 1 - k < back * 1.2;
       leaf.setVisible(on > 0.02).setPosition(p.x + 24 * Math.sin(i * 2.3), p.y + 10 * Math.sin(i * 1.7)).setScale((leaf.getData('size') as number) * (0.4 + 0.6 * on));
-      light.setVisible(on > 0.02).setPosition(p.x + 18 * Math.sin(i * 2.3), p.y + 4).setAlpha(on * (pink ? 0.2 : 0.05 + 0.03 * (i % 3) + 0.2 * pulse));
+      light.setVisible(on > 0.02).setPosition(p.x + 18 * Math.sin(i * 2.3), p.y + 4).setAlpha(on * (pink ? 0.2 : trail ? 0.16 + 0.5 * pulse : 0.05 + 0.03 * (i % 3) + 0.2 * pulse));
       if (!this.canvas) light.setTint(pink ? 0xff9ec0 : 0xa8ffcf);
     });
   }

@@ -448,7 +448,7 @@ export class ShyLamp {
 /** An owl up the path past here is on its way out by the gate. */
 const BY_THE_TUNNEL = 880;
 /** An owl this near to where it stands in the leaves has walked right into it. */
-const WALKS_IN = 74;
+const WALKS_IN = 176;
 
 /** The way it bolts from `from` to the leaves, `k` of the way along: up behind the owl and over the log, through the grass. */
 export function boltAt(k: number, from: Vec2): Vec2 {
