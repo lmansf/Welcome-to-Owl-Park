@@ -16,3 +16,16 @@ export function tagButtonTop(btn: { left: number; top: number; width: number; he
   const top = clearTop({ left: btn.left, wide: btn.width, tall: btn.height }, btn.top, shown, TAG_BUTTON_GAP);
   return top === btn.top ? null : Math.round(top);
 }
+
+/** How far round the visitor's own owl the button counts as over it (CSS px). */
+export const OWL_PAD = 6;
+
+/**
+ * Whether the button lies over the visitor's own owl on the screen (OP-532): at the Great Hollow's back
+ * wall on a narrow, upright screen the camera holds still with the guardian in the picture and leaves the
+ * owl in the top-right corner, right under the button. There it fades and lets taps through to the room.
+ */
+export function overOwl(btn: Box, owl: Box | null, pad = OWL_PAD): boolean {
+  if (!owl || !(btn.right > btn.left && btn.bottom > btn.top)) return false;
+  return btn.left < owl.right + pad && btn.right > owl.left - pad && btn.top < owl.bottom + pad && btn.bottom > owl.top - pad;
+}

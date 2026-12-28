@@ -7,7 +7,8 @@
 import type Phaser from 'phaser';
 import type { Vec2 } from '@owl-park/shared';
 import { FOOT_SHADOW_DEPTH, footShadow } from './bowlView';
-import { DESK_WORDS, type DeskState, VOTE_DESK, deskBox, deskLines, deskRows } from './voteDesk';
+import { SEE_THROUGH } from './seeThrough';
+import { DESK_WORDS, type DeskState, VOTE_DESK, deskBox, deskHides, deskLines, deskRows } from './voteDesk';
 
 const FONT = 'system-ui, -apple-system, "Segoe UI", Roboto, sans-serif';
 const INK = '#F6F1E3';
@@ -28,6 +29,8 @@ export class VoteDeskView {
   private readonly empty: Phaser.GameObjects.Text;
   private month: string | null = null;
   private shares: Record<string, number> | null = null;
+  private faded = false;
+  private fade: Phaser.Tweens.Tween | null = null;
 
   constructor(private readonly scene: Phaser.Scene) {
     const { x, y, w, h } = this.box;
@@ -95,11 +98,32 @@ export class VoteDeskView {
     });
   }
 
+  /** One frame: see-through while the visitor's own owl is behind the desk, as the tall art is (OP-528). */
+  frame(feet: Vec2, z: number): void {
+    const hidden = deskHides(feet, z);
+    if (hidden === this.faded) return;
+    this.faded = hidden;
+    this.fade?.stop();
+    this.fade = this.scene.tweens.add({
+      targets: [this.board, this.bars, ...this.texts],
+      alpha: hidden ? SEE_THROUGH.alpha : 1,
+      duration: SEE_THROUGH.ms,
+      ease: 'Sine.easeOut',
+    });
+  }
+
   state(): DeskState {
-    return { at: { ...VOTE_DESK.at }, month: this.month, shares: this.shares ? { ...this.shares } : null, lines: deskLines(this.shares) };
+    return {
+      at: { ...VOTE_DESK.at },
+      month: this.month,
+      shares: this.shares ? { ...this.shares } : null,
+      lines: deskLines(this.shares),
+      faded: this.faded,
+    };
   }
 
   destroy(): void {
+    this.fade?.stop();
     this.board.destroy();
     this.bars.destroy();
     for (const t of this.texts) t.destroy();

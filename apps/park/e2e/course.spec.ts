@@ -1,5 +1,6 @@
 import type { Page } from '@playwright/test';
 import { expect, test } from './fixtures';
+import { COURSE_WORDS } from '../src/ui/courseWords';
 import { openPark, state } from './helpers';
 
 /**
@@ -149,7 +150,7 @@ test.describe('the parkour courses (OP-224)', () => {
     // At the bank where the walk first ends, past the fern hollow (OP-361): what a fall does. One tip at a time.
     await walkTo(page, 1000, 770);
     await walkTo(page, 1960, 770);
-    await expect.poll(async () => (await state(page)).tipShown, { timeout: 10_000 }).toBe('Bramble sends you back to your checkpoint. Cross on the leaves.');
+    await expect.poll(async () => (await state(page)).tipShown, { timeout: 10_000 }).toBe(COURSE_WORDS.tips.pit['canopy']);
     // The ink course's own first things: its stones.
     await openPark(page, { room: 'brush-1', spawn: 'from-gate', kit: '1' });
     await expect.poll(async () => (await state(page)).tipShown, { timeout: 10_000 }).toContain('Find all 4 seals, then reach the finish.');
@@ -271,11 +272,13 @@ test("after a click on Next part, Space jumps and walks the owl nowhere (OP-526)
   await expect(chip).toBeVisible();
   await chip.click();
   await expect.poll(async () => (await state(page)).walking, { timeout: 5_000 }).toBe(true);
-  // Stop the walk by hand and step back, the focus still on the chip.
-  await page.keyboard.down('ArrowLeft');
+  // Stop the walk by hand, the focus still on the chip: a step on the way it was going. (A step back took a
+  // runner that came round quickly through the doorway behind the owl, back to the Commons, 40 px away.)
+  await page.keyboard.down('ArrowRight');
   await page.waitForTimeout(600);
-  await page.keyboard.up('ArrowLeft');
+  await page.keyboard.up('ArrowRight');
   await expect.poll(async () => (await state(page)).walking, { timeout: 5_000 }).toBe(false);
+  expect((await state(page)).room, 'still in the course').toBe('canopy-1');
   const before = (await state(page)).pos;
   // Held until the page has seen the owl in the air: a tap of Space is a hop short enough for a busy
   // runner to look before and after it and never see it airborne.

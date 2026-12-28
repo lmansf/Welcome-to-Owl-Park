@@ -1483,6 +1483,7 @@ export class RoomScene extends Phaser.Scene {
           this.collection.setFeathers(total);
           if (item) void this.collection.refresh();
         },
+        ownOwlOnScreen: () => this.ownOwlOnScreen(),
       });
     }
     if (room.id === TAG_ROOM && !this.sideView()) {
@@ -1592,6 +1593,7 @@ export class RoomScene extends Phaser.Scene {
     // The guardian sorted for the owl first (OP-497): an owl it is drawn behind is not one it hides.
     this.guardian?.sortFor(this.me.pos);
     this.seeThrough?.frame(this.me.pos, this.flier.air.z);
+    this.desk?.frame(this.me.pos, this.flier.air.z);
     this.guardian?.frame(now, this.owlsSeen());
     this.frameGuardianCam(now);
     // On a touch screen the thumbstick goes quiet while the owl is under it (OP-349), and on every screen the
@@ -5420,18 +5422,27 @@ export class RoomScene extends Phaser.Scene {
     const across = rowAcross({ w: width, h });
     this.rowCovered = across ? covered.bottom : 0;
     const frontUp = across && this.townViewed() ? { viewH: h / cam.zoom } : undefined;
-    const b = cameraBounds(this.room.size, covered, this.cfg.pixelRatio / cam.zoom, frontUp);
+    // In a course on such a screen the objective strip under the bar runs nearly the screen's width: the
+    // view rests high enough to bring the course's seals, bells, breakers and lost feathers out from under it (OP-529).
+    const clear = across && this.sideView() ? this.course?.keepClear() : null;
+    const keep = clear ? { ...clear, ground: groundOf(this.room), viewH: h / cam.zoom } : undefined;
+    const b = cameraBounds(this.room.size, covered, this.cfg.pixelRatio / cam.zoom, frontUp, keep);
     cam.setBounds(b.x, b.y, b.w, b.h);
     // A plaza (seen from above, taller than a screen): the owl stands lower on screen, the back of the room in view (hudInset.ts).
     cam.setFollowOffset(0, this.leadOver(h / cam.zoom));
     for (const { t, img } of this.parallax) this.placeParallax(t, img);
   }
 
-  /**
-   * The visitor's own owl as drawn now (room px): from its feet, up in the air as it flies, to the top
-   * of its head or hat, and as wide as its body or two thirds of its height, whichever is more. Null
-   * before it has one. What a course's tips keep off (OP-512).
-   */
+  /** The visitor's own owl on the screen (CSS px from the window's top left), as drawn now; null before it has one. */
+  private ownOwlOnScreen(): { left: number; right: number; top: number; bottom: number } | null {
+    const owl = this.ownOwlBox();
+    const v = this.cameras.main.worldView;
+    if (!owl || !(v.width > 0 && v.height > 0)) return null;
+    const sx = window.innerWidth / v.width;
+    const sy = window.innerHeight / v.height;
+    return { left: (owl.left - v.x) * sx, top: (owl.top - v.y) * sy, right: (owl.right - v.x) * sx, bottom: (owl.bottom - v.y) * sy };
+  }
+
   /**
    * The visitor's own owl on the screen (CSS px), for the chips to keep off (OP-527): on an upright
    * phone the arcade's chip at the Great Hollow's top edge lay over the owl arriving at the knothole.
@@ -5446,6 +5457,11 @@ export class RoomScene extends Phaser.Scene {
     return [{ left: snap((owl.left - v.x) * sx), top: snap((owl.top - v.y) * sy), right: snap((owl.right - v.x) * sx), bottom: snap((owl.bottom - v.y) * sy) }];
   }
 
+  /**
+   * The visitor's own owl as drawn now (room px): from its feet, up in the air as it flies, to the top
+   * of its head or hat, and as wide as its body or two thirds of its height, whichever is more. Null
+   * before it has one. What a course's tips keep off (OP-512).
+   */
   private ownOwlBox(): Box | null {
     if (!this.me) return null;
     const feet = this.me.y - this.me.flightHeight();
