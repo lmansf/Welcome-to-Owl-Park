@@ -255,7 +255,7 @@ import { OWL_SCALE, OWL_W, Owl } from './Owl';
 import { QuestItemMarker, RisingLight, SpotGlow } from './QuestItem';
 import { PuzzleMarker, markKey, type PuzzleMarkKind, type PuzzleMarkLook } from './PuzzleMarker';
 import { StreetDoors, addNestsSign, addParkSign } from './street';
-import { FOLLOW_EASE, cameraBounds, followEaseAt, followLead, rowAcross, wallLookTop, type CoveredEdges } from './hudInset';
+import { FOLLOW_EASE, cameraBounds, followEaseAt, followLead, rowAcross, wallLookView, type Bounds, type CoveredEdges } from './hudInset';
 import { RISE_HEAD, lookBetween, openingAt, restAt, riseBack, screenZoom, townZoom, wholeLook, wholeZoom, type Look } from './townView';
 import { SizeLabels } from './sizeLabels';
 import { CourseTipSigns, type Box } from './courseTipSigns';
@@ -549,6 +549,8 @@ export class RoomScene extends Phaser.Scene {
   private desk: VoteDeskView | null = null;
   /** When the arcade's view was last rested for its back wall (frameWallLook): it reads the HUD, so not every frame. */
   private wallLookedAt = 0;
+  /** The camera's bounds as fitCamera set them (cameraBounds): the arcade's wall look reaches up from them (OP-535). */
+  private fitBounds: Bounds | null = null;
   /**
    * The camera near the guardian (guardian.ts, presence): how much it is the guardian's now (0 to 1, eased),
    * whether it has the camera, what the HUD covered as it took it, and when this was last worked out.
@@ -5435,6 +5437,7 @@ export class RoomScene extends Phaser.Scene {
     const keep = clear ? { ...clear, ground: groundOf(this.room), viewH: h / cam.zoom } : undefined;
     const b = cameraBounds(this.room.size, covered, this.cfg.pixelRatio / cam.zoom, frontUp, keep);
     cam.setBounds(b.x, b.y, b.w, b.h);
+    this.fitBounds = b;
     // A plaza (seen from above, taller than a screen): the owl stands lower on screen, the back of the room in view (hudInset.ts).
     cam.setFollowOffset(0, this.leadOver(h / cam.zoom));
     for (const { t, img } of this.parallax) this.placeParallax(t, img);
@@ -5523,7 +5526,7 @@ export class RoomScene extends Phaser.Scene {
 
   /**
    * In the arcade, the view rests with the room's top just under the HUD while the owl is near the back wall
-   * (OP-535, hudInset.ts wallLookTop): the score wall and the cabinets' names read in full there. Elsewhere
+   * (OP-535, hudInset.ts wallLookView): the score wall and the cabinets' names read in full there. Elsewhere
    * on the floor the camera follows the owl, its plaza lead as fitCamera set it.
    */
   private frameWallLook(now: number): void {
@@ -5533,9 +5536,11 @@ export class RoomScene extends Phaser.Scene {
     const css = this.cfg.pixelRatio / cam.zoom;
     const viewH = cam.height / cam.zoom;
     const covered = this.hud.coveredEdges();
-    const top = wallLookTop(this.me.y, viewH, arcadeWallTop(this.room.id) ?? 0, this.wallCover(covered.top) * css, covered.bottom * css);
-    const lead = this.leadOver(viewH);
-    const off = top === null ? lead : this.me.y - (top + viewH / 2);
+    const fit = this.fitBounds ?? { x: 0, y: 0, w: this.room.size.w, h: this.room.size.h };
+    const { bounds, top } = wallLookView(fit, viewH, this.me.y, arcadeWallTop(this.room.id) ?? 0, this.wallCover(covered.top) * css, covered.bottom * css);
+    const was = cam.getBounds();
+    if (Math.abs(was.y - bounds.y) > 0.5 || Math.abs(was.height - bounds.h) > 0.5) cam.setBounds(bounds.x, bounds.y, bounds.w, bounds.h);
+    const off = top === null ? this.leadOver(viewH) : this.me.y - (top + viewH / 2);
     if (Math.abs(cam.followOffset.y - off) > 0.5) cam.followOffset.y = off;
   }
 
