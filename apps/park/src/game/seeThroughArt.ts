@@ -48,14 +48,15 @@ export class SeeThrough {
   /**
    * `standing`: the room's art that stands among the owls, each with its foot as its depth (ambience.ts).
    * `solidPerches`: the ids of the room's solid perches, whose art (named by the same id) counts however
-   * tall it is (goesSeeThrough, OP-497).
+   * tall it is (goesSeeThrough, OP-497). `whole`: the ids of pieces drawn whole, which never fade (OP-530).
    */
   constructor(
     private readonly scene: Phaser.Scene,
     standing: readonly Phaser.GameObjects.Image[],
     solidPerches: ReadonlySet<string> = new Set(),
+    whole: ReadonlySet<string> = new Set(),
   ) {
-    for (const img of standing) if (goesSeeThrough(img.displayHeight, img.name, solidPerches)) this.tall.push({ img, full: img.alpha, faded: false, tween: null });
+    for (const img of standing) if (goesSeeThrough(img.displayHeight, img.name, solidPerches, whole)) this.tall.push({ img, full: img.alpha, faded: false, tween: null });
   }
 
   /** One frame: where the visitor's own owl stands, and how high it is in the air. */

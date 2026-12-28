@@ -58,6 +58,35 @@ test.describe('the load screen (OP-129)', () => {
     await expect(recovery).toBeHidden();
   });
 
+  test('a script bundle that is not there yet is fetched afresh, waiting a little longer each time, with no recovery card (Dec 28)', async ({ page }) => {
+    test.slow();
+    // Twice the page's main script is missing, as for a few minutes after a deploy; the third time it is there.
+    await page.route(entryModule, route => route.fulfill({ status: 404, contentType: 'text/plain', body: 'not found' }), { times: 2 });
+    // Whether the recovery card showed on any of the page's loads, kept across them.
+    await page.addInitScript(() => {
+      new MutationObserver(() => {
+        const card = document.querySelector('[data-load-recovery]');
+        if (card && !card.hasAttribute('hidden')) sessionStorage.setItem('test:card-shown', '1');
+      }).observe(document, { subtree: true, childList: true, attributes: true, attributeFilter: ['hidden'] });
+    });
+    await page.goto('/?transport=local');
+    await expect(page.locator('[data-home-btn="login"]')).toBeVisible({ timeout: 60_000 });
+    await expect(page).toHaveURL(/\bfresh=\d+/);
+    expect(await page.evaluate(() => sessionStorage.getItem('test:card-shown'))).toBeNull();
+    // Loaded, the count of tries starts again for any later failure.
+    expect(await page.evaluate(() => sessionStorage.getItem('owl-park:refetched'))).toBeNull();
+  });
+
+  test('a script bundle that stays missing gets the recovery card once the tries run out (Dec 28)', async ({ page }) => {
+    await page.route(entryModule, route => route.fulfill({ status: 404, contentType: 'text/plain', body: 'not found' }));
+    // As if this tab had already tried five times in the last minutes.
+    await page.addInitScript(() => sessionStorage.setItem('owl-park:refetched', JSON.stringify({ n: 5, at: Date.now() })));
+    await page.goto('/?transport=local');
+    const recovery = page.locator('[data-load-recovery]');
+    await expect(recovery.getByRole('button', { name: 'Try again' })).toBeVisible({ timeout: 10_000 });
+    expect(new URL(page.url()).searchParams.has('fresh')).toBe(false);
+  });
+
   test('a startup that never answers gets a recovery card after twenty seconds (OP-267)', async ({ page }) => {
     await page.clock.install();
     let release!: () => void;

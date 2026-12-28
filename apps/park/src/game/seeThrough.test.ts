@@ -55,6 +55,13 @@ describe('goesSeeThrough: which standing art can fade at all (OP-497)', () => {
   it('leaves short art that is not a solid perch alone', () => {
     expect(goesSeeThrough(120, 'lantern-post-1', solid)).toBe(false);
   });
+
+  it('never fades a piece drawn whole, however tall (OP-530): the roots over the trunk\'s closed arch', () => {
+    const whole = new Set(['to-party-grown']);
+    expect(goesSeeThrough(480, 'to-party-grown', solid, whole)).toBe(false);
+    expect(goesSeeThrough(480, 'to-party-grown', solid)).toBe(true);
+    expect(goesSeeThrough(480, 'robot-owl', solid, whole)).toBe(true);
+  });
 });
 
 describe('an owl stopped at the back edge of a Great Hollow log is hidden by it (OP-497)', () => {

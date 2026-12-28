@@ -2,7 +2,7 @@ import { describe, expect, it, vi } from 'vitest';
 
 vi.mock('phaser', () => ({ default: { Scenes: { Events: { POST_UPDATE: 'postupdate', SHUTDOWN: 'shutdown' } } } }));
 
-import { promptPlace, promptWords } from './reachPrompt';
+import { keptInside, promptPlace, promptWords } from './reachPrompt';
 
 describe('the prompt over the owl (OP-344)', () => {
   it('names the first action where the owl stands, with the key that does it on a computer', () => {
@@ -31,5 +31,22 @@ describe('the prompt over the owl (OP-344)', () => {
     expect(promptPlace(feet, { left: 900, right: 1100, top: 640, bottom: 668 }, 1)).toEqual({ x: 1000, y: 710 });
     // Zoomed out (two room px to a screen px), the gaps are the same on screen.
     expect(promptPlace(feet, null, 2)).toEqual({ x: 1000, y: 720 });
+  });
+});
+
+describe('the prompt reads whole on screen (OP-540)', () => {
+  it('stays where it is when it fits', () => {
+    expect(keptInside(500, 200, 0, 1000, 8)).toBe(500);
+  });
+
+  it("moves in from the side it would run off: the glass realm's climb at the room's right edge", () => {
+    // 'E: Climb (closed for now)' some 300 px across, under an owl 40 px from the view's right side.
+    expect(keptInside(960, 300, 0, 1000, 8)).toBe(1000 - 8 - 150);
+    expect(keptInside(30, 300, 0, 1000, 8)).toBe(8 + 150);
+    expect(keptInside(4560, 300, 3600, 4600, 8) + 150).toBeLessThanOrEqual(4600 - 8);
+  });
+
+  it('keeps its middle on the view when it is wider than the view', () => {
+    expect(keptInside(990, 1200, 0, 1000, 8)).toBe(500);
   });
 });
