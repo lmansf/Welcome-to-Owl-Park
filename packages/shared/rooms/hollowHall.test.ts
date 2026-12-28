@@ -8,6 +8,7 @@ import { kitProblems } from '../src/kit';
 import { KIT_ART } from '../src/kitArt';
 import { GLIDE_SLOPE, MAX_AIR_Z } from '../src/flight';
 import { hopTier, perchTiers } from '../src/routes';
+import { BOWLING_LANE } from '../src/party/tag';
 import { inThermal, thermalProblems } from '../src/thermal';
 import { WALK_SPEED } from '../src/walk';
 import { idolRealms, mapOf, spawnTop, voteRealmAt } from '../src/room';
@@ -57,7 +58,6 @@ import {
 } from './hollowHall';
 import { ANCHORS, HALL_IDOL_REALMS, ROOMS, TREE_REALMS, roomOnMap } from './index';
 import { BOWL_SPOT } from '../src/party/bowling';
-import { BOWLING_LANE } from '../src/party/tag';
 
 const hall = ROOMS[HALL_ID]!;
 /** The Commons at the back, whose plazas reach the painted back wall (OP-533). */
@@ -163,11 +163,12 @@ describe('the Great Hollow (Nov 7; an oval, Nov 8)', () => {
     // No blockade and no closed sign anywhere in the room (OP-286): every doorway leads somewhere, or is an idol's vote spot.
     expect(hall.doors.filter((d) => d.closedSign)).toEqual([]);
     for (const d of hall.doors) expect(d.to !== undefined || d.id.startsWith('idol-'), d.id).toBe(true);
-    // At the front (the trunk's door, Nov 21) the near wall's top runs on over a grown-over way: no opening
-    // in it, no roots standing up over the floor in front, and the floor running to the painted floor's edge
-    // as along the rest of the front (OP-539).
-    expect([...HALL_ROOTED]).toEqual(['course-glass']);
-    for (const id of HALL_GROWN.filter((w) => atFront(w))) {
+    // At the front the near wall's top runs on over a grown-over way: no opening in it, no roots standing up
+    // over the floor in front, and the floor running to the painted floor's edge as along the rest of the
+    // front (OP-539). Except the trunk's door, which the hollow's painting still paints as an open arch:
+    // roots stand over it (OP-530).
+    expect([...HALL_ROOTED]).toEqual(['course-glass', 'to-party']);
+    for (const id of HALL_GROWN.filter((w) => atFront(w) && !HALL_ROOTED.includes(w))) {
       expect(
         hall.pieces!.some((p) => p.id === `${id}-grown`),
         id,
@@ -192,13 +193,17 @@ describe('the Great Hollow (Nov 7; an oval, Nov 8)', () => {
       expect(onFloor({ x: roots.x, y: roots.y }), id).toBe(false);
       // No owl stands behind them either: the mound is drawn up the screen from its foot, over an owl stood
       // further back, so none of the floor lies under its body (its lower two thirds, a little in from its sides).
+      // Not at the trunk's door: its roots fill a painted arch on the near wall's top, and the floor as deep
+      // as their body would cut off the bowling lane's end; an owl behind them sees them go see-through (OP-346).
       const art = KIT_ART[GROWN_ART]!;
-      for (let x = roots.x - art.w / 2 + 40; x <= roots.x + art.w / 2 - 40; x += 20)
-        for (let y = roots.y - Math.round((art.h * 2) / 3); y <= roots.y; y += 20) expect(onFloor({ x, y }), `${id}: ${x},${y} behind the roots`).toBe(false);
+      if (id !== 'to-party')
+        for (let x = roots.x - art.w / 2 + 40; x <= roots.x + art.w / 2 - 40; x += 20)
+          for (let y = roots.y - Math.round((art.h * 2) / 3); y <= roots.y; y += 20) expect(onFloor({ x, y }), `${id}: ${x},${y} behind the roots`).toBe(false);
       expect(onFloor(rimAt(wayS(id), GROWN_BASE - 30)), id).toBe(false);
       expect(onFloor(rimAt(wayS(id), GROWN_BASE + 40)), id).toBe(true);
-      // No arrival spot is kept for a way nothing comes in by.
-      expect(hall.spawns[id.startsWith('to-') ? fromRealm(id.slice(3) as HallLevel) : fromCourse(id.slice(7) as HallLevel)], id).toBeUndefined();
+      // No arrival spot is kept for a way nothing comes in by (the Party Grove's own door back still comes in at the trunk's).
+      if (id !== 'to-party')
+        expect(hall.spawns[id.startsWith('to-') ? fromRealm(id.slice(3) as HallLevel) : fromCourse(id.slice(7) as HallLevel)], id).toBeUndefined();
     }
   });
 
@@ -561,6 +566,36 @@ describe('what stands in the Great Hollow takes its light (OP-348)', () => {
   });
 });
 
+describe('no open, lit arch in the Great Hollow leads nowhere (OP-530)', () => {
+  it('every way round the rim is a doorway that leads somewhere, or has roots grown over it', () => {
+    for (const id of HALL_WAYS) {
+      const door = hall.doors.find((d) => d.id === id);
+      const roots = hall.pieces!.find((p) => p.id === `${id}-grown`);
+      expect(Boolean(door?.to) || Boolean(roots), id).toBe(true);
+    }
+  });
+
+  it("the trunk's door, painted as an open arch, has roots over its opening and no floor into it", () => {
+    const roots = hall.pieces!.find((p) => p.id === 'to-party-grown')!;
+    expect(roots.key).toBe(GROWN_ART);
+    const at = rimAt(wayS('to-party'));
+    // Over the painted arch: its foot on the sill just past the rim, big enough to fill the opening.
+    expect(Math.abs(roots.x - at.x)).toBeLessThan(40);
+    expect(roots.y).toBeGreaterThan(at.y);
+    expect((roots.scale ?? 1) * KIT_ART[GROWN_ART]!.h).toBeGreaterThanOrEqual(420);
+    // The floor stops short of the rim there, so an owl cannot walk into the arch.
+    expect(onFloor(rimAt(wayS('to-party'), 30))).toBe(false);
+    expect(onFloor(rimAt(wayS('to-party'), GROWN_BASE - 30))).toBe(false);
+    // And no doorway or sign is offered there.
+    expect(hall.doors.some((d) => d.id === 'to-party')).toBe(false);
+  });
+
+  it("the bowling lane still lies on the floor beside it", () => {
+    for (const x of [BOWLING_LANE.x + 10, BOWLING_LANE.x + BOWLING_LANE.w - 10])
+      for (const y of [BOWLING_LANE.y, BOWLING_LANE.y + BOWLING_LANE.h]) expect(onFloor({ x, y }), `${x},${y}`).toBe(true);
+  });
+});
+
 describe("the floor stops at the painted back wall's foot (OP-533)", () => {
   it('along the back, the floor runs no further up than the painted floor, but at the doorways and the telescope', () => {
     const open = (p: { x: number; y: number }) =>
@@ -604,6 +639,8 @@ describe("the floor stops at the painted floor's edge at the front (OP-539)", ()
       const edge = { x, y: frontFloorY(x) };
       if (atOpening(edge)) continue;
       expect(onFloor({ x, y: edge.y + 30 }), `${x}: over the painted roots`).toBe(false);
+      // In front of the trunk's door the floor stops shorter still, round the roots over it (OP-530).
+      if (Math.abs(x - rimAt(wayS('to-party')).x) < 120) continue;
       expect(onFloor({ x, y: edge.y - 30 }), `${x}: the painted floor`).toBe(true);
       checked += 1;
     }

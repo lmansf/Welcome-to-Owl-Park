@@ -18,6 +18,7 @@ export interface ParkState {
     score: number;
     line: string;
     button: string;
+    buttonFaded: boolean;
     passesAsked: number;
     refused: string[];
     server: boolean;
@@ -44,7 +45,7 @@ export interface ParkState {
   dash: { holds: boolean; spent: boolean; dashes: number };
   wind: { currents: number; rides: number };
   /** In a parkour course: the course as the room has it for this owl, and the falls and finishes this page had answered. */
-  course: { course: string; act: number; run: { ms: number; parts: string[]; bench: string | null; practice?: true } | null; feathers: string[]; shortcuts: string[]; cleared: boolean; bestMs: number | null; falls: number; finishes: number } | null;
+  course: { course: string; act: number; run: { ms: number; parts: string[]; bench: string | null; practice?: true } | null; feathers: string[]; shortcuts: string[]; cleared: boolean; bestMs: number | null; falls: number; finishes: number; pieces: Array<{ id: string; left: number; top: number; right: number; bottom: number }> } | null;
   pos: { x: number; y: number };
   /** The depth the visitor's own owl is drawn at among the room's art and owls (OP-497). */
   depth: number;
@@ -152,7 +153,7 @@ export interface ParkState {
     depth: number;
   } | null;
   /** The vote desk in the Great Hollow (OP-288): null in any other room. */
-  desk: { at: { x: number; y: number }; month: string | null; shares: Record<string, number> | null; lines: string[] } | null;
+  desk: { at: { x: number; y: number }; month: string | null; shares: Record<string, number> | null; lines: string[]; faded: boolean } | null;
   /** The sounds played for the visitor's own owl on this page, the newest last (OP-350). */
   sounds: string[];
   /** The side camera (OP-351): its lead (room px, to the right is positive), the height it holds and where it looks; null in a room seen from above. */

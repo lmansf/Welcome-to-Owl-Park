@@ -323,6 +323,9 @@ test.describe('travel from the map (OP-130)', () => {
 
   test('through the room server: the map stays with the owl, realm to realm, and a travel into the park without the gate is turned away', async ({ page }) => {
     test.skip(!isEdge(), 'the room server only');
+    // Seven rooms come into, each one's art drawn in software before the next step: on a busy runner the
+    // whole walk ran past two minutes and the test ran out of time on its last trip (PR 358, Dec 27).
+    test.slow();
     // In at the spawn the turnstiles let owls in at (walked through the gate), then on to the clearing.
     await openPark(page, { transport: 'edge', room: 'hub', spawn: 'default' });
     await expect.poll(async () => (await state(page)).travel, { timeout: 15_000 }).toEqual({ places: ['hub'], gate: true });
