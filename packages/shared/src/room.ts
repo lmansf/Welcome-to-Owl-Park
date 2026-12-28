@@ -260,6 +260,11 @@ export interface RoomPiece {
   scale?: number;
   /** A colour its art is multiplied by (OP-348): the room's own light on a piece painted in another, so it sits in the room. */
   tint?: number;
+  /**
+   * Never see-through, however tall (OP-530): it covers painted art that must stay hidden, like the lit arch
+   * of a closed way, so the floor stops before an owl gets behind it instead.
+   */
+  whole?: true;
 }
 
 export interface RoomKit {

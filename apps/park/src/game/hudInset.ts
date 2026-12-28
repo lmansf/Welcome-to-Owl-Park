@@ -167,3 +167,20 @@ export function wallLookTop(owlY: number, viewH: number, wallTop: number, topCov
   const lowest = owlY + WALL_LOOK_CLEAR + Math.max(0, bottomCover) - viewH;
   return lowest <= want ? want : null;
 }
+
+/**
+ * The arcade's camera while it rests for its back wall (OP-535): its bounds, and where the view's top rests
+ * (room y; null to follow the owl as the room's camera does). `fit` is the room's bounds as the camera was
+ * fitted (cameraBounds). On an upright screen with the arcade's whole depth on it those bounds are exactly
+ * the view's height and hold the camera still, its front edge on the bottom row (OP-496), so the rest alone
+ * never moved the view: the score wall and the cabinets' names stayed under the HUD. The bounds reach up to
+ * the wall look's top now, and with them held still the view rests there, or where the bounds held it.
+ */
+export function wallLookView(fit: Bounds, viewH: number, owlY: number, wallTop: number, topCover: number, bottomCover: number): { bounds: Bounds; top: number | null } {
+  if (!(viewH > 0)) return { bounds: fit, top: null };
+  const top = wallLookTop(owlY, viewH, wallTop, topCover, bottomCover);
+  const want = wallTop - Math.max(0, topCover) - WALL_LOOK_GAP;
+  const y = Math.min(fit.y, want);
+  const held = fit.h <= viewH + 0.5;
+  return { bounds: { x: fit.x, y, w: fit.w, h: fit.y + fit.h - y }, top: top ?? (held ? fit.y : null) };
+}

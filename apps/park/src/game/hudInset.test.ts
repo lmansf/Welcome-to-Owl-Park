@@ -2,7 +2,7 @@ import { describe, expect, it } from 'vitest';
 import { LANE_SPEED, ROOM_H, WALK_SPEED } from '@owl-park/shared';
 import { ROOMS } from '../rooms';
 import { ESCAPE_DOOR, interactablesIn } from '@owl-park/shared';
-import { FOLLOW_EASE, GROUND_CLEAR, KEEP_GAP, WALL_LOOK_CLEAR, WALL_LOOK_GAP, wallLookTop, cameraBounds, coveredBy, followEaseAt, followLead, keptAbove, rowAcross } from './hudInset';
+import { FOLLOW_EASE, GROUND_CLEAR, KEEP_GAP, WALL_LOOK_CLEAR, WALL_LOOK_GAP, wallLookTop, wallLookView, cameraBounds, coveredBy, followEaseAt, followLead, keptAbove, rowAcross } from './hudInset';
 import { restAt, townZoom } from './townView';
 
 describe('the HUD safe area (OP-278)', () => {
@@ -200,6 +200,44 @@ describe("the arcade's back wall reads on an upright screen (OP-535)", () => {
   });
   it('further down the floor, where its feet would go under the row, it follows the owl again', () => {
     expect(wallLookTop(1200, viewH, 143, 126, 67)).toBeNull();
+  });
+});
+
+describe('the arcade on an upright screen moves its view up for the back wall, though its bounds held it still (OP-535)', () => {
+  // Neon Roost in a window 360x780 on a computer (pixel ratio 1): the room 900 tall at zoom 780/900, all of it
+  // on screen at once, the bar's pills 46 px down, and the bottom row 130 px up with the cabinets' action
+  // buttons stood in it. The QA walk saw the view stay where it was, the cabinets' names under the bar.
+  const room = { w: 4800, h: 900 };
+  const zoom = 780 / 900;
+  const css = 1 / zoom;
+  const viewH = 780 / zoom;
+  const row = 130;
+  const fit = cameraBounds(room, { top: 0, bottom: row }, css, { viewH });
+  const wallTop = 143;
+  it('the room as fitted holds the camera still, its front edge on the row, and the names under the bar', () => {
+    expect(fit.h).toBeCloseTo(viewH);
+    expect((wallTop - fit.y) / css).toBeLessThan(46);
+  });
+  it('under the score wall the bounds reach up, and the view rests with the names just under the bar', () => {
+    const { bounds, top } = wallLookView(fit, viewH, 600, wallTop, 46 * css, row * css);
+    expect(top).not.toBeNull();
+    expect(bounds.y).toBeLessThanOrEqual(top!);
+    expect(bounds.y + bounds.h).toBeCloseTo(fit.y + fit.h);
+    expect((wallTop - top!) / css).toBeGreaterThanOrEqual(46);
+    // The owl's feet still above the row.
+    expect((600 + WALL_LOOK_CLEAR - top!) / css).toBeLessThanOrEqual(780 - row);
+  });
+  it('down the floor the view rests where the fitted bounds held it, though they reach up still', () => {
+    const { bounds, top } = wallLookView(fit, viewH, 880, wallTop, 46 * css, row * css);
+    expect(top).toBeCloseTo(fit.y);
+    expect(bounds.y).toBeLessThan(fit.y);
+  });
+  it('in a room taller than the view, away from the wall, it follows the owl as ever', () => {
+    const tall = cameraBounds({ w: 4800, h: 1800 }, { top: 0, bottom: row }, css);
+    expect(wallLookView(tall, viewH, 1700, wallTop, 46 * css, row * css).top).toBeNull();
+  });
+  it('with no view to rest it does nothing', () => {
+    expect(wallLookView(fit, 0, 600, wallTop, 46, 64)).toEqual({ bounds: fit, top: null });
   });
 });
 

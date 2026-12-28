@@ -17,9 +17,11 @@ export const SEE_THROUGH = { alpha: 0.35, ms: 160, tall: 170 } as const;
  * solid perch whatever its height (OP-497). A log or a stump is a wall to an owl walking on the floor,
  * so an owl walking straight at it from behind stops at its back edge, right where the art stands over
  * it: the Great Hollow's logs, 120 px tall, hid the visitor's own owl down to its feet, and holding on
- * toward them took it no further.
+ * toward them took it no further. A piece drawn whole (RoomPiece.whole, `whole` here) never does: it covers
+ * painted art that has to stay hidden (OP-530).
  */
-export function goesSeeThrough(height: number, name: string, solidPerches: ReadonlySet<string>): boolean {
+export function goesSeeThrough(height: number, name: string, solidPerches: ReadonlySet<string>, whole: ReadonlySet<string> = new Set()): boolean {
+  if (whole.has(name)) return false;
   return height >= SEE_THROUGH.tall || solidPerches.has(name);
 }
 
