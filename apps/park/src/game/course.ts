@@ -118,6 +118,15 @@ export function drawPlaceholderRoom(scene: Phaser.Scene, room: RoomDef): Phaser.
 /** A piece's key: the room asks once for each, until it answers. */
 const keyOf = (kind: string, id: string) => `${kind}:${id}`;
 
+/** A course piece as drawn (room px), by its kind and id (`part:seal-1`). */
+export interface PieceBox {
+  id: string;
+  left: number;
+  top: number;
+  right: number;
+  bottom: number;
+}
+
 export class Course {
   private view: CourseView | null = null;
   private readonly asking = new Set<string>();
@@ -244,11 +253,48 @@ export class Course {
   }
 
   /** What the page shows of the course, for the tests and the console. */
-  debug(): { course: string; act: number; run: CourseView['run']; feathers: string[]; shortcuts: string[]; cleared: boolean; bestMs: number | null; falls: number; finishes: number; leads: string[] } | null {
+  debug(): {
+    course: string;
+    act: number;
+    run: CourseView['run'];
+    feathers: string[];
+    shortcuts: string[];
+    cleared: boolean;
+    bestMs: number | null;
+    falls: number;
+    finishes: number;
+    leads: string[];
+    pieces: PieceBox[];
+  } | null {
     const v = this.view;
     if (!v) return null;
     const leads = [...this.leads].filter(([, g]) => g.visible).map(([id]) => id);
-    return { course: v.course, act: this.room.course?.act ?? 0, run: v.run, feathers: [...v.feathers], shortcuts: [...v.shortcuts], cleared: v.cleared, bestMs: v.bestMs, falls: this.falls, finishes: this.finishes, leads };
+    return { course: v.course, act: this.room.course?.act ?? 0, run: v.run, feathers: [...v.feathers], shortcuts: [...v.shortcuts], cleared: v.cleared, bestMs: v.bestMs, falls: this.falls, finishes: this.finishes, leads, pieces: this.pieceBoxes() };
+  }
+
+  /** The room's seals, bells, breakers and lost feathers as drawn now (room px), the ones showing. */
+  private pieceBoxes(): PieceBox[] {
+    const out: PieceBox[] = [];
+    for (const [key, m] of this.marks) {
+      if (!key.startsWith('part:') && !key.startsWith('feather:')) continue;
+      const shown = m as Phaser.GameObjects.GameObject & { visible?: boolean; getBounds?: () => Phaser.Geom.Rectangle };
+      if (shown.visible === false) continue;
+      const b = shown.getBounds?.();
+      if (b && b.height > 0) out.push({ id: key, left: b.left, top: b.top, right: b.right, bottom: b.bottom });
+    }
+    return out;
+  }
+
+  /**
+   * What the camera keeps out from under the objective strip on an upright screen (OP-529, hudInset.ts
+   * KeepClear): the highest room y the room's seals, bells, breakers and lost feathers reach as drawn,
+   * and the strip's foot on the screen. Null with nothing to keep clear or no strip drawn.
+   */
+  keepClear(): { y: number; under: number } | null {
+    const under = this.strip?.bottom() ?? null;
+    const boxes = this.pieceBoxes();
+    if (under === null || !boxes.length) return null;
+    return { y: Math.min(...boxes.map((b) => b.top)), under };
   }
 
   destroy(): void {

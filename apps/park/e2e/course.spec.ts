@@ -325,11 +325,13 @@ test("after a click on Next part, Space jumps and walks the owl nowhere (OP-526)
   await expect(chip).toBeVisible();
   await chip.click();
   await expect.poll(async () => (await state(page)).walking, { timeout: 5_000 }).toBe(true);
-  // Stop the walk by hand and step back, the focus still on the chip.
-  await page.keyboard.down('ArrowLeft');
+  // Stop the walk by hand, the focus still on the chip: a step on the way it was going. (A step back took a
+  // runner that came round quickly through the doorway behind the owl, back to the Commons, 40 px away.)
+  await page.keyboard.down('ArrowRight');
   await page.waitForTimeout(600);
-  await page.keyboard.up('ArrowLeft');
+  await page.keyboard.up('ArrowRight');
   await expect.poll(async () => (await state(page)).walking, { timeout: 5_000 }).toBe(false);
+  expect((await state(page)).room, 'still in the course').toBe('canopy-1');
   const before = (await state(page)).pos;
   // Held until the page has seen the owl in the air: a tap of Space is a hop short enough for a busy
   // runner to look before and after it and never see it airborne.
