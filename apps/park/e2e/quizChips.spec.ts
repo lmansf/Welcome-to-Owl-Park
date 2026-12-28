@@ -107,25 +107,30 @@ async function chipsClear(page: Page, label: string): Promise<void> {
 
 test.describe('the stage quiz in the Great Hollow keeps its answers in sight (OP-435)', () => {
   test('on each plate, by clicks at 1440 and 1024 wide and by taps on a phone, no walk-there chip covers an answer or a plate', async ({ page, isMobile }) => {
-    // A question every 90 seconds on the park clock: up to two waits for one, and the walk there.
-    test.setTimeout(260_000);
+    // A question every 90 seconds on the park clock: a wait for one, and another whenever the walks between
+    // the plates outlast it, and the walks there.
+    test.setTimeout(600_000);
     await page.setViewportSize(isMobile ? { width: 390, height: 844 } : { width: 1440, height: 813 });
     await openPark(page, { room: 'm3-hall', newmap: '1', collector: 'e2e-quiz-chips', tz: 'UTC' });
     await walkOnto(page, isMobile, 'b');
     const card = page.locator('.play-card.quiz');
     await expect(card).toBeVisible();
-    // A question showing, with time left to stand on all three plates.
-    await expect
-      .poll(async () => {
-        const q = (await state(page)).play?.quiz;
-        return (await card.getAttribute('data-phase')) === 'open' && !!q && q.revealAt - Date.now() > 12_000;
-      }, { timeout: 190_000, intervals: [500] })
-      .toBe(true);
+    // A question showing, with time left (`left`, ms) to stand on a plate and look.
+    const asking = (left: number) =>
+      expect
+        .poll(async () => {
+          const q = (await state(page)).play?.quiz;
+          return (await card.getAttribute('data-phase')) === 'open' && !!q && q.revealAt - Date.now() > left;
+        }, { timeout: 190_000, intervals: [500] })
+        .toBe(true);
+    await asking(12_000);
     const sizes = isMobile ? ['phone'] : ['1440', '1024'];
     for (const size of sizes) {
       if (size === '1024') await page.setViewportSize({ width: 1024, height: 768 });
       for (const z of ['b', 'a', 'c'] as const) {
         await walkOnto(page, isMobile, z);
+        // The walks can outlast a question: on the plate, the next one is waited for.
+        await asking(1_500);
         await page.waitForTimeout(400); // the chips are laid a few times a second
         await chipsClear(page, `${size}, on ${z.toUpperCase()}`);
       }
