@@ -12,7 +12,7 @@
  * Owls, the arcade's games and the climb's tower keep their art: they are characters and screens of
  * their own, not pieces of the map.
  */
-import { KIT_ART, KIT_SLOT_SPECS, kitFilesOf, kitSlotBase } from '@owl-park/shared';
+import { KIT_ART, KIT_SLOT_SPECS, LOBBY3_ID, kitFilesOf, kitSlotBase } from '@owl-park/shared';
 import type { ArtKind, ArtSpec } from './art';
 import { rasterNames } from './artNames';
 
@@ -21,6 +21,15 @@ const BOXED: ReadonlySet<ArtKind> = new Set<ArtKind>(['room', 'piece', 'kit', 't
 
 export function boxable(kind: ArtKind): boolean {
   return BOXED.has(kind);
+}
+
+/**
+ * The pieces laid out as size boxes on every page until their art comes (the owner's way, Nov 7: lay the
+ * map out in boxes of their sizes first, then swap the art in as files): the new lobby's (lobbyPlan.ts).
+ * Once a file under a key ships, that key draws its art; no code changes.
+ */
+export function boxedUntilArt(key: string): boolean {
+  return key.startsWith(`${LOBBY3_ID}-`);
 }
 
 const STORE = 'owl-park-sizes';

@@ -1,9 +1,10 @@
+import { PUBLISHED_ART } from './publishedArt';
 import { readFileSync } from 'node:fs';
-import { KIT_ART, KIT_SLOT_SPECS, NEW_MAP, NEW_MAP_HALL } from '@owl-park/shared';
+import { KIT_ART, KIT_SLOT_SPECS, LOBBY3_ACORN, LOBBY3_GROUND, LOBBY3_HATS, LOBBY3_ID, LOBBY3_LAYERS, LOBBY3_PIECES, LOBBY3_LAMP_SHEET, LOBBY3_SPRIG, LOBBY3_POOL, LOBBY3_VIEWS, NEW_MAP, NEW_MAP_HALL, NEW_MAP_LOBBY, lobbyArt } from '@owl-park/shared';
 import { afterEach, describe, expect, it, vi } from 'vitest';
 import { ART, drawnAsSizeBox, loadArtKey, roomOpeningArt, sharpCopy, useSizeBoxes } from './art';
 import { drawnRoom } from './kitView';
-import { boxLabel, boxRole, boxable, deliverySize, paintSizeBox, sizeBoxesWanted, sizeLabel } from './sizeBoxes';
+import { boxLabel, boxRole, boxable, boxedUntilArt, deliverySize, paintSizeBox, sizeBoxesWanted, sizeLabel } from './sizeBoxes';
 import { placeLabels } from './sizeLabels';
 import { roomFor } from '../rooms';
 
@@ -166,9 +167,28 @@ describe('size boxes (?sizes=1)', () => {
     }
   });
 
+  it('are gone from the new lobby: everything it is drawn from ships, at the size it is drawn', () => {
+    const cutOuts = LOBBY3_PIECES.filter((p) => p.cutOut);
+    const keys = [...LOBBY3_GROUND.map((t) => t.key), ...Object.values(LOBBY3_LAYERS), ...LOBBY3_VIEWS.map((v) => v.key), LOBBY3_LAMP_SHEET.key, LOBBY3_HATS.key, LOBBY3_SPRIG.key, LOBBY3_POOL.key, LOBBY3_ACORN.key, ...cutOuts.map((p) => lobbyArt(p.id))];
+    const opens = roomOpeningArt(LOBBY3_ID, roomFor(LOBBY3_ID)!);
+    expect([...opens].sort()).toEqual([...keys].sort());
+    for (const key of keys) {
+      expect(PUBLISHED_ART.has(`${key}.webp`), key).toBe(true);
+      expect(drawnAsSizeBox(key), key).toBe(false);
+      // One whose file went missing would be a box again, not a hole.
+      expect(boxedUntilArt(key), key).toBe(true);
+    }
+    for (const p of cutOuts) expect(ART[lobbyArt(p.id)], p.id).toEqual({ w: p.rect.w, h: p.rect.h, kind: 'piece' });
+    // Every other piece of map art waits for ?sizes=1, as before.
+    for (const key of ['hub', 'kit-landmark-hall-root-glass-log', 'edge-hall-plaza-ring']) {
+      expect(boxedUntilArt(key), key).toBe(false);
+      expect(drawnAsSizeBox(key, new Map()), key).toBe(false);
+    }
+  });
+
   it('cover every piece of map art the new map opens with', () => {
     useSizeBoxes(true);
-    const rooms = [...Object.keys(NEW_MAP), ...NEW_MAP_HALL, 'lobby', 'homes', 'hub'];
+    const rooms = [...Object.keys(NEW_MAP), ...NEW_MAP_HALL, NEW_MAP_LOBBY, 'lobby', 'homes', 'hub'];
     const left: string[] = [];
     for (const id of rooms) {
       const room = roomFor(id);

@@ -8,19 +8,22 @@
  * files fall back to generated placeholders and never stop the park.
  */
 import Phaser from 'phaser';
-import { EDGE_ART, FURNITURE, KIT_ART, edgePlaceholder, kitDrawPlan, kitFrames, isArcadeRoom, kitFilesOf, ROOM_H, ROOM_W, backgroundTiles, foregroundTiles, idolRealms, interactablesIn, isNestRoom, kitArtKeys, kitPlaceholder, seenFromSide, type RoomDef, type SpeciesId } from '@owl-park/shared';
+import { EDGE_ART, FURNITURE, KIT_ART, LOBBY3_ACORN, LOBBY3_DARK, LOBBY3_LAMP_SHEET, LOBBY3_POOL, LOBBY3_GROUND, LOBBY3_HATS, LOBBY3_ID, LOBBY3_LAYERS, LOBBY3_PIECES, LOBBY3_SPRIG, LOBBY3_TUFT_SHEET, LOBBY3_VIEWS, LOBBY3_VIEW_MARGIN, lobbyArt, edgePlaceholder, kitDrawPlan, kitFrames, isArcadeRoom, kitFilesOf, ROOM_H, ROOM_W, backgroundTiles, foregroundTiles, idolRealms, interactablesIn, isNestRoom, kitArtKeys, kitPlaceholder, seenFromSide, type RoomDef, type SpeciesId } from '@owl-park/shared';
 import { HALL_ROOM } from '@owl-park/shared/rooms';
 import { GAME_ART } from '../arcade/paint';
 import type { ParkConfig } from '../config';
 import { COURSES, ROOMS, TREE_GROUND, roomFor } from '../rooms';
 import { DENSE_SCALE, FLIGHT_LAYERS, OWL_LAYERS, SPECIES_FLIGHT_LAYERS, SPECIES_LAYERS, isFlightLayer, isSpeciesLayer, rasterCandidates, rasterNames, roomScaleCap } from './artFiles';
+import { flagOn } from '../flags';
 import { ART_BYTES, PUBLISHED_ART, versioned } from './publishedArt';
 import { drawKitOps } from './kitView';
 import { loadSvgTexture } from './svgLoader';
-import { boxable, paintSizeBox } from './sizeBoxes';
+import { artStatus, boxable, boxedUntilArt, paintSizeBox } from './sizeBoxes';
 import { fitTrialArt, setTrialBackdropVeil, trialFilesOf, updraftBitsKey } from './skinTrial';
 import { allLookKeys } from './artLooks';
 import { IDOL_PARTS, PARTS, partKey, partKeys, type IdolKey } from './idolParts';
+import { mipSized } from './mips';
+import { MOVE_LAYERS, isMoveLayer, stepArt, turnArt } from './paintedMoves';
 import { HEAD_KEYS, drawHeadShapes, headPlaceholderFor, isHeadKey } from './headTurn';
 
 export const ART_PATH = 'art/';
@@ -45,9 +48,23 @@ export function useSkinTrial(name: string | null): void {
   setTrialBackdropVeil(!!name);
 }
 
-/** The key whose files a key's art loads from: a skin trial's when this page draws one for it, else kitFilesOf's. */
+/** The painted owls, behind the `nonests` flag with the lobby they were painted for: `painted-<layer>` in place of each owl layer. */
+const paintedOwls = flagOn('nonests');
+
+/** A painted owl's file for one of the owls' layers, on a page with the painted owls and where the build ships it; else null. */
+export function paintedOwlFiles(key: string, on: boolean = paintedOwls, published: ReadonlyMap<string, string> = PUBLISHED_ART): string | null {
+  const painted = `painted-${key}`;
+  return on && key.startsWith('owl-') && published.has(`${painted}.webp`) ? painted : null;
+}
+
+/** Whether this page draws the painted owls, with their turned heads and stepping feet (paintedMoves.ts). */
+export function paintedMoves(): boolean {
+  return paintedOwls;
+}
+
+/** The key whose files a key's art loads from: a painted owl's or a skin trial's when this page draws one for it, else kitFilesOf's. */
 function filesOf(key: string, published: ReadonlyMap<string, string> = PUBLISHED_ART): string {
-  return trialFilesOf(key, skin, published) ?? kitFilesOf(key);
+  return paintedOwlFiles(key, paintedOwls, published) ?? trialFilesOf(key, skin, published) ?? kitFilesOf(key);
 }
 
 /**
@@ -315,6 +332,9 @@ export const ART: Record<string, ArtSpec> = {
   // The look around (OP-289): the head drawn by frame on the owl canvas, each a base in the body
   // colour and a detail layer (headTurn.ts). Loaded when an owl first looks around, never at boot.
   ...Object.fromEntries(HEAD_KEYS.map((k) => [k, { w: OWL_W, h: OWL_H, kind: 'owl' as const }])),
+  // The painted owls' turned heads and stepping feet (paintedMoves.ts): drawn only with their flag, loaded
+  // when an owl first looks around or walks.
+  ...Object.fromEntries(MOVE_LAYERS.map((k) => [k, { w: OWL_W, h: OWL_H, kind: 'owl' as const }])),
   // In flight (OP-136) an owl wears its kind's flight body, belly and accent, its folded wings taken
   // away, so the wing above opens alone. Loaded once an owl may fly (loadFlightArt), never at boot.
   'owl-flight-body': { w: OWL_W, h: OWL_H, kind: 'owl' },
@@ -697,6 +717,24 @@ export const ART: Record<string, ArtSpec> = {
   'kit-landmark-hall-root-market-log': { w: 400, h: 120, kind: 'piece' },
   'kit-landmark-hall-root-market-knot': { w: 200, h: 200, kind: 'piece' },
   'kit-landmark-hall-root-market-stump': { w: 320, h: 400, kind: 'piece' },
+  // The new lobby (m3-lobby, lobbyPlan.ts; lobbyView.ts draws it): its painted ground a screen a file, the forest behind it, the
+  // ferns close to the eye and its path with the light off, and the log, leaves and nest cut out at the plan's sizes.
+  ...Object.fromEntries(LOBBY3_GROUND.map((t) => [t.key, { w: ROOM_W, h: ROOM_H, kind: 'room' as const }])),
+  [LOBBY3_LAYERS.far]: { w: 1600, h: 900, kind: 'layer' },
+  [LOBBY3_LAYERS.near]: { w: 1600, h: 900, kind: 'layer' },
+  [LOBBY3_LAYERS.front]: { w: 1000, h: 170, kind: 'layer' },
+  [LOBBY3_LAYERS.blush]: { w: 900, h: 352, kind: 'layer' },
+  [LOBBY3_LAYERS.past]: { w: 1600, h: 140, kind: 'layer' },
+  [LOBBY3_LAYERS.edge]: { w: 480, h: 540, kind: 'layer' },
+  [LOBBY3_LAYERS.tufts]: { ...LOBBY3_TUFT_SHEET, kind: 'layer' },
+  [LOBBY3_LAYERS.dark]: { w: LOBBY3_DARK.w, h: LOBBY3_DARK.h, kind: 'layer' },
+  ...Object.fromEntries(LOBBY3_VIEWS.map((v) => [v.key, { w: v.rect.w + 2 * LOBBY3_VIEW_MARGIN, h: v.rect.h + 2 * LOBBY3_VIEW_MARGIN, kind: 'layer' as const }])),
+  [LOBBY3_LAMP_SHEET.key]: { w: LOBBY3_LAMP_SHEET.w, h: LOBBY3_LAMP_SHEET.h, kind: 'layer' as const },
+  [LOBBY3_HATS.key]: { w: LOBBY3_HATS.w, h: LOBBY3_HATS.h, kind: 'layer' as const },
+  [LOBBY3_SPRIG.key]: { w: LOBBY3_SPRIG.w, h: LOBBY3_SPRIG.h, kind: 'layer' as const },
+  [LOBBY3_POOL.key]: { w: LOBBY3_POOL.w, h: LOBBY3_POOL.h, kind: 'layer' as const },
+  [LOBBY3_ACORN.key]: { w: 2 * LOBBY3_ACORN.size, h: 2 * LOBBY3_ACORN.size, kind: 'layer' as const },
+  ...Object.fromEntries(LOBBY3_PIECES.filter((p) => p.cutOut).map((p) => [lobbyArt(p.id), { w: p.rect.w, h: p.rect.h, kind: 'piece' as const }])),
   'kit-glass-sign-hanging': { w: 240, h: 200, kind: 'piece' },
   'kit-glass-sign-arrow': { w: 240, h: 200, kind: 'piece' },
   'kit-glass-signpost': { w: 160, h: 300, kind: 'piece' },
@@ -1046,7 +1084,7 @@ for (const room of Object.values(ROOMS)) {
 }
 
 /** Art needed in every room (loaded once at boot). Species layers wait until an owl of that kind shows up, flight layers until one may fly. */
-export const GLOBAL_ART = Object.keys(ART).filter((k) => ART[k]!.kind === 'owl' && !isSpeciesLayer(k) && !isFlightLayer(k) && !isHeadKey(k));
+export const GLOBAL_ART = Object.keys(ART).filter((k) => ART[k]!.kind === 'owl' && !isSpeciesLayer(k) && !isFlightLayer(k) && !isHeadKey(k) && !isMoveLayer(k));
 
 /** The blockade standing in a closed doorway that shows `phrase` ("Not Yet Fledged" -> blockade-not-yet-fledged). */
 export function blockadeKey(phrase: string): string {
@@ -1096,6 +1134,8 @@ export function roomArtKeys(roomId: string, room: RoomDef | undefined = roomFor(
   if (realms.includes('glass')) keys.push('kit-glass-idol-owl');
   // A realm start's set pieces (OP-276).
   for (const p of room?.pieces ?? []) keys.push(p.key);
+  // What the new lobby is drawn from round its painted ground (lobbyView.ts).
+  if (roomId === LOBBY3_ID) keys.push(...Object.values(LOBBY3_LAYERS), ...LOBBY3_VIEWS.map((v) => v.key), LOBBY3_LAMP_SHEET.key, LOBBY3_HATS.key, LOBBY3_SPRIG.key, LOBBY3_POOL.key, LOBBY3_ACORN.key, ...LOBBY3_PIECES.filter((p) => p.cutOut).map((p) => lobbyArt(p.id)));
   // The art of the things to use out on a plaza's floor (plazaFloor.ts): a bird bath, mushrooms, a telescope.
   for (const t of interactablesIn(roomId)) if (t.piece) keys.push(t.piece);
   // The pieces that shape its edges, seen from above (edges.ts).
@@ -1313,10 +1353,11 @@ async function streamImage(url: string, onBytes: (n: number) => void): Promise<H
   }
 }
 
-/** Whether this page draws `key` as its size box. */
-export function drawnAsSizeBox(key: string): boolean {
+/** Whether this page draws `key` as its size box: every piece of map art with `?sizes=1`, and a piece laid out as a box until its art comes (boxedUntilArt) on any page. */
+export function drawnAsSizeBox(key: string, published: ReadonlyMap<string, string> = PUBLISHED_ART): boolean {
   const spec = ART[key];
-  return sizeBoxes && !!spec && boxable(spec.kind);
+  if (!spec || !boxable(spec.kind)) return false;
+  return sizeBoxes || (boxedUntilArt(key) && artStatus(key, published) === 'none');
 }
 
 /** A key's size box (sizeBoxes.ts) as its texture, at its logical size: true when it was made. */
@@ -1344,6 +1385,7 @@ export async function loadArtKey(scene: Phaser.Scene, key: string, scale: number
       if (!scene.textures.exists(key)) {
         const fitted = trial ? fitTrialArt(img, key) : null;
         if (fitted) scene.textures.addCanvas(key, fitted);
+        else if (paintedOwls && spec.kind === 'owl' && scene.renderer.type !== Phaser.CANVAS) scene.textures.addCanvas(key, mipSized(img));
         else scene.textures.addImage(key, img);
       }
       return true;
@@ -1402,6 +1444,38 @@ export function loadFlightArt(scene: Phaser.Scene, species: SpeciesId): Promise<
     flightLoads.set(species, load);
   }
   return load;
+}
+
+const moveLoads = new Map<string, Promise<boolean>>();
+
+/** Load some of the painted owls' move layers, once per page; true when all are there, and tried again next time if not. */
+function loadMoves(scene: Phaser.Scene, keys: readonly string[], scale: number): Promise<boolean> {
+  if (keys.every((k) => scene.textures.exists(k))) return Promise.resolve(true);
+  const id = keys[0]!;
+  let load = moveLoads.get(id);
+  if (!load) {
+    load = Promise.all(keys.map((k) => loadArtKey(scene, k, scale))).then((ok) => {
+      if (!ok.every(Boolean)) moveLoads.delete(id);
+      return ok.every(Boolean);
+    });
+    moveLoads.set(id, load);
+  }
+  return load;
+}
+
+function owlScale(scene: Phaser.Scene): number {
+  const cfg = scene.registry.get('config') as ParkConfig | undefined;
+  return artScale('owl', cfg?.pixelRatio ?? 1, cfg?.artScaleMax ?? 1);
+}
+
+/** Load a painted kind's turned heads, at 1x: twenty pictures, each seen for a moment. */
+export function loadTurnArt(scene: Phaser.Scene, species: SpeciesId): Promise<boolean> {
+  return loadMoves(scene, turnArt(species), 1);
+}
+
+/** Load what a painted kind steps with: its body without feet, and its feet. */
+export function loadStepArt(scene: Phaser.Scene, species: SpeciesId): Promise<boolean> {
+  return loadMoves(scene, Object.values(stepArt(species)), owlScale(scene));
 }
 
 export interface LoadReport {

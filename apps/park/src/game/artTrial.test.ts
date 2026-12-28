@@ -2,7 +2,7 @@ import { existsSync } from 'node:fs';
 import { join } from 'node:path';
 import { describe, expect, it, vi } from 'vitest';
 import { ROOMS } from '../rooms';
-import { ART_TRIALS, DEFAULT_ART_TRIALS, HOLLOW_LIGHT, HOLLOW_PAINTS, TRIAL_DEPTH, artTrialFor, hidePaintedPieces, trialTint } from './artTrial';
+import { ART_TRIALS, DEFAULT_ART_TRIALS, HOLLOW_LIGHT, HOLLOW_PAINTS, TRIAL_DEPTH, artTrialFor, hidePaintedPieces, trialBeyond, trialTint } from './artTrial';
 import { BOWL_DEPTH } from './bowlView';
 import { EDGE_DEPTH } from './edgeView';
 

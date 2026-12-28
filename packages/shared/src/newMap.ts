@@ -19,9 +19,15 @@ export const NEW_MAP: Readonly<Record<string, string>> = {
  */
 export const NEW_MAP_HALL: readonly string[] = ['m3-hall'];
 
-/** Whether a room is one of the new map's own (NEW_MAP) or its Great Hollow (NEW_MAP_HALL). */
+/**
+ * The new lobby (rooms/newLobby.ts, the New Year's plan): where every owl starts once the nests are gone,
+ * behind the page's `nonests` flag. Seen from above, its gate leads into the Great Hollow.
+ */
+export const NEW_MAP_LOBBY = 'm3-lobby';
+
+/** Whether a room is one of the new map's own (NEW_MAP), its Great Hollow (NEW_MAP_HALL) or its new lobby (NEW_MAP_LOBBY). */
 export function isNewMapRoom(id: string | undefined): boolean {
-  return id !== undefined && (Object.hasOwn(NEW_MAP, id) || NEW_MAP_HALL.includes(id));
+  return id !== undefined && (Object.hasOwn(NEW_MAP, id) || NEW_MAP_HALL.includes(id) || id === NEW_MAP_LOBBY);
 }
 
 /**

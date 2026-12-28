@@ -6780,6 +6780,110 @@
       "format": "webp",
       "with_2x": true
     },
+    "m3-lobby-gate": {
+      "w": 640,
+      "h": 360,
+      "kind": "piece",
+      "key_colour": "#FF00FF",
+      "format": "webp",
+      "with_2x": true
+    },
+    "m3-lobby-eye-1": {
+      "w": 360,
+      "h": 200,
+      "kind": "piece",
+      "key_colour": "#FF00FF",
+      "format": "webp",
+      "with_2x": true
+    },
+    "m3-lobby-eye-2": {
+      "w": 360,
+      "h": 200,
+      "kind": "piece",
+      "key_colour": "#FF00FF",
+      "format": "webp",
+      "with_2x": true
+    },
+    "m3-lobby-eye-3": {
+      "w": 360,
+      "h": 200,
+      "kind": "piece",
+      "key_colour": "#FF00FF",
+      "format": "webp",
+      "with_2x": true
+    },
+    "m3-lobby-notice-board": {
+      "w": 320,
+      "h": 240,
+      "kind": "piece",
+      "key_colour": "#FF00FF",
+      "format": "webp",
+      "with_2x": true
+    },
+    "m3-lobby-park-map": {
+      "w": 320,
+      "h": 240,
+      "kind": "piece",
+      "key_colour": "#FF00FF",
+      "format": "webp",
+      "with_2x": true
+    },
+    "m3-lobby-rising-air": {
+      "w": 400,
+      "h": 400,
+      "kind": "piece",
+      "key_colour": "#FF00FF",
+      "format": "webp",
+      "with_2x": true
+    },
+    "m3-lobby-arrival": {
+      "w": 700,
+      "h": 420,
+      "kind": "piece",
+      "key_colour": "#FF00FF",
+      "format": "webp",
+      "with_2x": true
+    },
+    "m3-lobby-mirror": {
+      "w": 240,
+      "h": 360,
+      "kind": "piece",
+      "key_colour": "#FF00FF",
+      "format": "webp",
+      "with_2x": true
+    },
+    "m3-lobby-benches": {
+      "w": 520,
+      "h": 180,
+      "kind": "piece",
+      "key_colour": "#FF00FF",
+      "format": "webp",
+      "with_2x": true
+    },
+    "m3-lobby-leaves": {
+      "w": 420,
+      "h": 260,
+      "kind": "piece",
+      "key_colour": "#FF00FF",
+      "format": "webp",
+      "with_2x": true
+    },
+    "m3-lobby-crate": {
+      "w": 260,
+      "h": 200,
+      "kind": "piece",
+      "key_colour": "#FF00FF",
+      "format": "webp",
+      "with_2x": true
+    },
+    "m3-lobby-way-out": {
+      "w": 400,
+      "h": 120,
+      "kind": "piece",
+      "key_colour": "#FF00FF",
+      "format": "webp",
+      "with_2x": true
+    },
     "kit-glass-sign-hanging": {
       "w": 240,
       "h": 200,

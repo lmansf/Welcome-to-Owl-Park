@@ -90,6 +90,12 @@ export function artTrialFor(search: string, room: string): ArtTrial | null {
   return kept ?? null;
 }
 
+/** What shows past the room's edges with this page's painting (ArtTrial.beyond): none for a room without one, or where the build does not ship its file. */
+export function trialBeyond(search: string, room: string, shipped: (key: string) => boolean = (key) => publishedArtUrl(key) !== null): string | null {
+  const trial = artTrialFor(search, room);
+  return trial && shipped(trial.key) ? trial.beyond : null;
+}
+
 function loadPicture(url: string): Promise<HTMLImageElement | null> {
   return new Promise((resolve) => {
     const img = new Image();

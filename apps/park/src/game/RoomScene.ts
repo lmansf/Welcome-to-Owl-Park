@@ -94,6 +94,7 @@ import {
   type Raised,
   type Rect,
   type Shut,
+  lobbyPiece,
   type RoomDef,
   type RoomTile,
   type Vec2,
@@ -254,8 +255,9 @@ import { OWL_SCALE, OWL_W, Owl } from './Owl';
 import { QuestItemMarker, RisingLight, SpotGlow } from './QuestItem';
 import { PuzzleMarker, markKey, type PuzzleMarkKind, type PuzzleMarkLook } from './PuzzleMarker';
 import { StreetDoors, addNestsSign, addParkSign } from './street';
+import { FOUND_YOU, LOBBY_WORDS, LOOK_BEHIND, NO_NESTS_WORDS, roomWithNewLobby, roomWithoutNests, startWithoutNests } from './noNests';
 import { FOLLOW_EASE, cameraBounds, followEaseAt, followLead, rowAcross, type CoveredEdges } from './hudInset';
-import { RISE_HEAD, lookBetween, openingAt, restAt, riseBack, screenZoom, townZoom, wholeLook, wholeZoom, type Look } from './townView';
+import { LOBBY_OVER_ROW, RISE_HEAD, lookBetween, openingAt, restAt, riseBack, screenZoom, LOBBY_CAUGHT, LOBBY_LANDING, LOBBY_OPENING, LOBBY_VIEW, caughtLook, landingClose, coverZoom, townZoom, wholeLook, wholeZoom, type Look } from './townView';
 import { SizeLabels } from './sizeLabels';
 import { CourseTipSigns, type Box } from './courseTipSigns';
 import { courseTips, tipFor } from './courseTips';
@@ -269,7 +271,14 @@ import { airCues, type CueName } from './sfxCues';
 import { sideEdges, walkAim } from './sideEdges';
 import { drawWalkFloor } from './walkFloor';
 import { BOWL_BEYOND, BOWL_SHADOW, drawBowl } from './bowlView';
-import { artTrialFor, drawArtTrial, hidePaintedPieces } from './artTrial';
+import { artTrialFor, drawArtTrial, hidePaintedPieces, trialBeyond } from './artTrial';
+import { onCanvas } from './canvasTint';
+import { LOBBY3_BEYOND, LOBBY3_RISING, LOBBY_SHADOW, LobbyView, isPaintedLobby } from './lobbyView';
+import { LobbyShade } from './lobbyShade';
+import { LobbyGrass } from './lobbyGrass';
+import { LOBBY3_VENT, LobbyAir } from './lobbyAir';
+import { LobbySound } from './lobbySound';
+import { CAUGHT_MS } from './shyLamp';
 import { drawEdges } from './edgeView';
 import { drawSkirts } from './plazaSkirt';
 import { setVignette } from './vignette';
@@ -666,9 +675,22 @@ export class RoomScene extends Phaser.Scene {
   private riseWaits = false;
   /** The movers (OP-287, movers.ts): played and drawn on this page only behind its flag (flags.ts). Without it nothing below is touched. */
   private readonly moversOn = flagOn('movers');
+  /** Nests out (the New Year's plan): behind its flag, no nest, no nests' street, and Your owl where the owl stands. */
+  private readonly nestsGone = flagOn('nonests');
   private moversView: MoversView | null = null;
   /** How the owl came into this room, if by a mover of the room it left. */
   private cameBy: CameBy | null = null;
+  /** The new lobby's painting (lobbyView.ts) while in it, and whether the owl comes down into its ring as it arrives. */
+  private lobbyView: LobbyView | null = null;
+  /** The one light over that painting (lobbyShade.ts), and the room's own music and sounds (lobbySound.ts). */
+  private lobbyShade: LobbyShade | null = null;
+  /** What stands up in its grass (lobbyGrass.ts), and its warm air with what rides up on it (lobbyAir.ts). */
+  private lobbyGrass: LobbyGrass | null = null;
+  private lobbyAir: LobbyAir | null = null;
+  private lobbySound: LobbySound | null = null;
+  private landsInRing = false;
+  /** The camera is in on the owl as it finds its lamp out (frameCaught). */
+  private caughtCam = false;
   /** The downdraft that has taken the owl down, until it lands. */
   private diving: Downdraft | null = null;
   /**
@@ -821,10 +843,14 @@ export class RoomScene extends Phaser.Scene {
   }
 
   init(data: RoomStart): void {
+    // With the nests gone, a start in a nest or on the nests' street lands in the lobby instead.
+    if (this.nestsGone) data = startWithoutNests(data, walkingMap());
     // On the new map a realm whose idol now stands in the Great Hollow has none of its own (roomOnMap).
     this.room = roomOnMap(getRoom(data.room), walkingMap());
     // With the movers on (OP-287), the set pieces they stand in place of (the hatch's art) are not the room's.
     if (this.moversOn) this.room = roomWithMovers(this.room);
+    // And on the new map the Great Hollow's knothole leads back to the new lobby, where every owl now starts.
+    if (this.nestsGone) this.room = roomWithNewLobby(roomWithoutNests(this.room), walkingMap());
     this.ownRoom = this.room;
     this.painter = null;
     enteredRoom(this.room);
@@ -882,6 +908,14 @@ export class RoomScene extends Phaser.Scene {
     this.laneSlow = false;
     this.rodeFrom = null;
     this.cameBy = this.moversOn ? (data.came ?? null) : null;
+    this.lobbyView = null;
+    this.lobbyShade = null;
+    this.lobbyGrass = null;
+    this.lobbyAir = null;
+    this.lobbySound = null;
+    this.caughtCam = false;
+    // Every owl that starts in the new lobby comes down into its ring of roots, and the light comes on for it.
+    this.landsInRing = isPaintedLobby(this.room) && (data.spawn === undefined || data.spawn === 'default');
     this.cameFrom = data.from;
     this.backWaiting = data.from !== undefined;
     this.restsThen = data.rests ?? this.keys?.rests() ?? 0;
@@ -989,11 +1023,11 @@ export class RoomScene extends Phaser.Scene {
     // A spawn up on a perch (a landing of the hollow hall): the owl comes in standing on it, and its
     // height is told to the room after the welcome (retellAir).
     const arriveTop = spawnTop(this.room, this.registry.get('spawnName') as string | undefined);
-    if (this.cameBy) {
+    if (this.cameBy || (this.landsInRing && !this.calm())) {
       // Come by a mover of the room it left (OP-287): falling in from a dive, or hopping up out of a tunnel's
       // mouth, over where it comes in (the floor, or the perch its spawn stands on). A flight of its own,
       // begun here: nothing of the last room's flight is carried into it.
-      this.flier = { ...this.flier, air: arrivalAir(this.cameBy, 0, arriveTop) };
+      this.flier = { ...this.flier, air: arrivalAir(this.cameBy ?? 'dive', 0, arriveTop) };
       this.flown = { n: this.flown.n + 1, peak: this.flier.air.z, glided: false, lifted: false, ms: 0 };
       this.flownFrom = Date.now();
       this.flownOff = { pos: { x: spawn.x, y: spawn.y }, z: arriveTop };
@@ -1250,7 +1284,8 @@ export class RoomScene extends Phaser.Scene {
       }
     }
     // Seen from above, where an owl can walk reads at a glance: the floor edged, the rest veiled (walkFloor.ts).
-    this.floorShown = !seenFromSide(room) && !room.drawn && !!drawWalkFloor(this, room, this.cfg.sizes, -0.6);
+    // The new lobby's painting shows its own edge: the roots its floor runs along (lobbyPlan.ts).
+    this.floorShown = !seenFromSide(room) && !room.drawn && !(isPaintedLobby(room) && !this.cfg.sizes) && !!drawWalkFloor(this, room, this.cfg.sizes, -0.6);
     // On a skin trial (?skin=, skinTrial.ts), the backdrop sits back under a dark, flat veil, so what an owl plays on reads first.
     if (art.kit && trialBackdropVeiled() && drawsSkinTrial(art.id, art)) {
       this.add.rectangle(-2000, -2000, room.size.w + 4000, room.size.h + 4000, TRIAL_BACKDROP_VEIL.colour, TRIAL_BACKDROP_VEIL.alpha).setOrigin(0).setDepth(-0.98);
@@ -1272,6 +1307,7 @@ export class RoomScene extends Phaser.Scene {
     // A soft shade in the view's corners, so a room seems to run on past the screen instead of stopping in a box.
     setVignette(true);
     this.events.once(Phaser.Scenes.Events.SHUTDOWN, () => setVignette(false));
+    if (isPaintedLobby(room)) this.lightLobby();
     this.pieces = addSetPieces(this, room, (pointer, event, realm) => this.onIdolTap(pointer, event, realm));
     // The guardian at the heart of the Great Hollow (OP-359, on for every visitor): one more tall piece among the owls.
     if (room.id === GUARDIAN_ROOM && !this.sideView()) {
@@ -1351,7 +1387,8 @@ export class RoomScene extends Phaser.Scene {
     this.snowing = ambience.snowing;
     // What owls say shows in bubbles over everything in the room, the words the same size on any screen.
     this.bubbles = new SpeechBubbles(this, room.size.h + 150, () => this.cfg.pixelRatio / this.cameras.main.zoom);
-    if (this.cfg.sizes) this.sizeLabels = new SizeLabels(this, room.size.h + 140, () => this.cfg.pixelRatio / this.cameras.main.zoom);
+    // Labelled with ?sizes=1, and in a room laid out in size boxes until its art comes (the new lobby, sizeBoxes.ts boxedUntilArt).
+    if (this.cfg.sizes || roomArtKeys(room.id, art).some((k) => drawnAsSizeBox(k))) this.sizeLabels = new SizeLabels(this, room.size.h + 140, () => this.cfg.pixelRatio / this.cameras.main.zoom);
     this.doorSigns = new DoorSigns(this, room, () => this.cfg.pixelRatio / this.cameras.main.zoom, this.walking(), (id) => this.realmClosed(id), () => this.me.pos);
     // A course's tips for this room (OP-344), over everything in it: the one nearest the owl shows, where the thing it is about is.
     const courseDef = courseOfRoom(room, COURSES);
@@ -1360,7 +1397,8 @@ export class RoomScene extends Phaser.Scene {
       this,
       room.size.h + 135,
       () => this.cfg.pixelRatio / this.cameras.main.zoom,
-      () => promptPlace({ x: this.me.x, y: this.me.y - this.me.flightHeight() }, this.doorSigns?.shownBox() ?? null, this.cfg.pixelRatio / this.cameras.main.zoom),
+      // What it says of a find is about what lies beside the owl, not about the ring: that stays with the owl.
+      () => (this.actions[0]?.id === FOUND_YOU ? null : this.byTheRing()) ?? promptPlace({ x: this.me.x, y: this.me.y - this.me.flightHeight() }, this.doorSigns?.shownBox() ?? null, this.cfg.pixelRatio / this.cameras.main.zoom),
       () => this.rowFloor(),
     );
     // The Great Hollow's own tips (OP-347): how to hop up its roots and glide off them, until this device's owl has done it once.
@@ -1389,8 +1427,8 @@ export class RoomScene extends Phaser.Scene {
       });
       this.events.once(Phaser.Scenes.Events.SHUTDOWN, stop);
     }
-    this.edgeSigns = [...addNestsSign(this, room), ...addParkSign(this, room)];
-    if (isStreetRoom(room.id)) {
+    this.edgeSigns = this.nestsGone ? addParkSign(this, room) : [...addNestsSign(this, room), ...addParkSign(this, room)];
+    if (isStreetRoom(room.id) && !this.nestsGone) {
       this.streetSigns = new StreetDoors(this, room);
       this.streetSigns.show(this.street, nestLook(this.look));
     }
@@ -1419,7 +1457,9 @@ export class RoomScene extends Phaser.Scene {
     this.me = new Owl(this, this.playerId, this.look, spawn, itemScale(this.cfg.pixelRatio))
       .setRoomScale(room.owlScale ?? 1)
       .setRaisedBand(this.raisedBand())
-      .setShadowDepth(room.bowl ? BOWL_SHADOW : 1);
+      .setShadowDepth(room.bowl ? BOWL_SHADOW : isPaintedLobby(room) ? LOBBY_SHADOW : 1)
+      .setHops(isPaintedLobby(room))
+      .setStandsOut(isPaintedLobby(room));
     this.me.groundUnder = this.groundUnder;
     this.me.slopeUnder = this.slopeBelow;
     this.me.calm = () => this.calm();
@@ -1522,7 +1562,7 @@ export class RoomScene extends Phaser.Scene {
     // An owl that came by a mover (OP-287) is in the air as the room comes up, and a hop is over in a third of
     // a second: the room comes up in about half its time, so the hop and the fall are seen and not only their end.
     // In calm motion (OP-375, calmMotion.ts) the room comes up in a third of the time.
-    this.fadeInMs = this.cameBy ? (this.calm() ? MOTION.moverFadeIn.calm : MOVER_FADE_IN_MS) : motion('roomFadeIn', this.calm());
+    this.fadeInMs = this.cameBy || this.landsInRing ? (this.calm() ? MOTION.moverFadeIn.calm : MOVER_FADE_IN_MS) : motion('roomFadeIn', this.calm());
     this.cameras.main.fadeIn(this.fadeInMs, 12, 30, 54);
     this.built = true;
     this.startOpening(this.registry.get('spawnName') as string | undefined);
@@ -1619,6 +1659,18 @@ export class RoomScene extends Phaser.Scene {
       this.prefetchNear(now);
     }
     for (const owl of this.peers.values()) owl.tick(now);
+    if (this.lobbyView) {
+      if (this.flier.air.s === GROUNDED) this.lobbyView.landed(now);
+      this.lobbyView.watch(now, this.me);
+      this.frameCaught(now);
+      // On the Canvas renderer a light is baked into copies of an owl's layers (Owl.setLight): the visitor's own owl only.
+      const others = onCanvas(this) ? [] : [...this.peers.values(), ...[...this.npcs.values()].map((n) => n.owl)];
+      this.lobbyView.frame(now, [this.me, ...others]);
+      // A lamp on the tree for every other owl here: visitors, not the park's own.
+      this.lobbyView.lamps(now, [...this.peers.values()]);
+      this.tendLobby(now, this.lobbyView);
+      for (const l of this.risingLights) l.setShown(this.lobbyView.reached(l.pos.y, now));
+    }
     this.bubbles?.tick(now);
     this.fitOverlay?.draw();
     this.painter?.draw();
@@ -1914,7 +1966,8 @@ export class RoomScene extends Phaser.Scene {
       owl = new Owl(this, s.id, s.look, s.pos, itemScale(this.cfg.pixelRatio))
         .setRoomScale(this.room.owlScale ?? 1)
         .setRaisedBand(this.raisedBand())
-        .setShadowDepth(this.room.bowl ? BOWL_SHADOW : 1);
+        .setShadowDepth(this.room.bowl ? BOWL_SHADOW : isPaintedLobby(this.room) ? LOBBY_SHADOW : 1)
+        .setHops(isPaintedLobby(this.room));
       owl.groundUnder = this.groundUnder;
       owl.slopeUnder = this.slopeBelow;
       owl.calm = () => this.calm();
@@ -2320,6 +2373,10 @@ export class RoomScene extends Phaser.Scene {
    */
   async goHome(spawn = 'default', fadeMs = LEAVE_FADE_MS): Promise<boolean> {
     if (!this.built || this.leaving) return false;
+    if (this.nestsGone) {
+      this.hud.toast(NO_NESTS_WORDS.gone, 3500);
+      return false;
+    }
     const nestId = await this.collection.service.homeNest();
     if (!this.built || this.leaving) return false;
     const home = nestId ? nestRoomId(nestId) : null;
@@ -2715,9 +2772,50 @@ export class RoomScene extends Phaser.Scene {
     return true;
   }
 
+  /** Your owl, opened where the owl stands (the nests gone, and the new lobby's mirror): over any screen already open, nothing. */
+  private owlHere(): boolean {
+    if (!this.built || this.leaving || this.decorating || this.hud.isBlocking()) return false;
+    this.hud.toggleOwl();
+    return true;
+  }
+
+  /** The new lobby's painting, the light over it, and its sounds, which stop as the owl leaves. */
+  private lightLobby(): void {
+    const calm = () => this.calm();
+    const view = new LobbyView(this, { calm, look: () => this.look, waits: this.landsInRing });
+    const shade = new LobbyShade(this, { calm });
+    const sound = new LobbySound({ on: () => (this.registry.get('settings') as SettingsStore | undefined)?.get().sound ?? true });
+    view.shade = shade;
+    view.sound = { setMood: (m) => sound.setMood(m === 'carried' || m === 'home' ? 'friend' : m), play: (name, pan, loud) => void sound.play(name, pan, loud), giggle: (pan, loud) => void sound.giggle(pan, loud), found: (pan) => void sound.found(pan) };
+    sound.start();
+    this.events.once(Phaser.Scenes.Events.SHUTDOWN, () => sound.stop());
+    this.lobbyView = view;
+    this.lobbyShade = shade;
+    this.lobbyGrass = new LobbyGrass(this, { calm });
+    this.lobbyAir = new LobbyAir(this, { calm, reached: (place) => view.feed(place) });
+    this.lobbySound = sound;
+  }
+
+  /** One frame of the light over the new lobby, and of how near its owl is to what can be heard there. */
+  private tendLobby(now: number, view: LobbyView): void {
+    this.lobbyShade?.setLit(view.litNow(now));
+    this.lobbyShade?.tick(now);
+    this.lobbyGrass?.tick(now, this.me.pos, [...this.peers.values()].map((o) => o.pos), (y) => view.litTo(y, now));
+    this.lobbyAir?.tick(now, view.litTo(LOBBY3_VENT.y, now));
+    this.lobbyShade?.clearFor(this.me.pos, this.game.loop.delta / 1000);
+    const near = (id: string, far: number) => {
+      const c = rectCenter(lobbyPiece(id).rect);
+      return 1 - Math.min(1, Math.hypot(this.me.pos.x - c.x, this.me.pos.y - c.y) / far);
+    };
+    this.lobbySound?.setNear({ pool: near('mirror', 1300), gate: near('gate', 1500) });
+    this.lobbySound?.refresh();
+  }
+
   /** Q (OP-077): to the mirror. In a nest the owl walks up to it and looks in; anywhere else it goes home, landing before its own mirror. */
   toMirror(): boolean {
     if (!this.built || this.leaving || this.decorating) return false;
+    // With the nests gone there is no mirror to walk to: Your owl opens where the owl stands.
+    if (this.nestsGone) return this.owlHere();
     if (this.mirror) return this.goDo({ kind: 'mirror', id: 'mirror' });
     void this.goHome('mirror');
     return true;
@@ -2855,6 +2953,8 @@ export class RoomScene extends Phaser.Scene {
   interact(): boolean {
     if (!this.built || this.leaving) return false;
     const action = this.actions[0];
+    // The visitor's lamp is up behind it, whether or not its words are showing just now: a look round finds it.
+    if (!action && this.lobbyView?.lampUp(Date.now()) && !this.me.walking && this.flier.air.s === GROUNDED) return this.emote(LOOK_EMOTE);
     if (!action) return false;
     action.run();
     return true;
@@ -2872,9 +2972,13 @@ export class RoomScene extends Phaser.Scene {
     ...Object.fromEntries(CABINETS.filter((c) => c.live).map((c) => [c.spot, { label: `Play ${GAMES[c.game].name}`, run: () => void this.arcade?.play(c.game) }])),
     // The glass realm's portal: the climb, while the keepers' switch has the portal live.
     portal: { label: 'Climb', run: () => (this.realms.portal ? void this.climb?.play() : this.hud.toast(PORTAL_OFF)) },
-    mirror: { label: NEST_WORDS.mirror, run: () => this.lookInMirror() },
+    // A nest's mirror; and the new lobby's (rooms/newLobby.ts), where Your owl opens where the owl stands, as with the nests gone.
+    mirror: { label: NEST_WORDS.mirror, run: () => (this.lobbySound?.play('pool', -0.5), this.mirror ? this.lookInMirror() : this.owlHere()) },
     // The sealed hollow's doorway in the grove (OP-310).
     'escape-door': { label: ESCAPE_WORDS.door, run: () => void this.doorway?.open() },
+    // The new lobby's notice board and carved map (rooms/newLobby.ts): the Menu, open at the quests and at the map.
+    'notice-board': { label: LOBBY_WORDS.board, run: () => (this.lobbySound?.play('board', 0.3), this.hud.openMenuAt('quests')) },
+    'park-map': { label: LOBBY_WORDS.map, run: () => (this.lobbySound?.play('map', 0.4), this.hud.openMenuAt('map')) },
   };
 
   /**
@@ -3194,14 +3298,14 @@ export class RoomScene extends Phaser.Scene {
     const scale = itemScale(this.cfg.pixelRatio);
     for (const def of npcsIn(this.room.id, walkingMap())) this.npcs.set(def.id, new NpcOwl(this, def, scale, (npc, pointer, event) => this.onNpcTap(npc, pointer, event)));
     for (const def of interactablesIn(this.room.id)) {
-      if (def.kind === 'leaf-pile') this.piles.set(def.id, new LeafPile(this, def));
+      if (def.kind === 'leaf-pile') this.piles.set(def.id, new LeafPile(this, def, this.lobbyView?.leaves));
       else if (FLOOR_KINDS.has(def.kind)) {
         const thing = new FloorThing(this, def);
         this.things.set(def.id, thing);
         if (KIND_RULES[def.kind].shared) this.piles.set(def.id, thing);
       } else this.glows.set(def.id, new SpotGlow(this, def));
     }
-    for (const t of this.room.thermals ?? []) this.risingLights.push(new RisingLight(this, t.pos));
+    for (const t of this.room.thermals ?? []) this.risingLights.push(new RisingLight(this, t.pos, this.lobbyView ? LOBBY3_RISING : undefined));
   }
 
   /** Tapping an NPC owl: talk now if close enough, otherwise walk up and talk on arrival. */
@@ -3753,7 +3857,12 @@ export class RoomScene extends Phaser.Scene {
       return;
     }
     owl?.flop();
-    this.time.delayedCall(owl ? FLOP_LAND_MS : 0, () => pile.poof(until));
+    this.time.delayedCall(owl ? FLOP_LAND_MS : 0, () => {
+      pile.poof(until);
+      // The visitor's own light may be hiding in there: landed on, it is found.
+      if (by === null) this.lobbyView?.find(Date.now());
+      if (owl) this.lobbySound?.play('leaves', 0.6, by === null ? 1 : 0.5);
+    });
   }
 
   /** Standing on a quest item picks it up (the room server double-checks where the owl is). */
@@ -4207,6 +4316,7 @@ export class RoomScene extends Phaser.Scene {
       // What the step did is heard (OP-350): a jump, a flap, the wings spread, a landing.
       for (const c of airCues(before, air)) this.sfx.play(c.cue, c.strength);
       // Taken up by a thermal: the camera draws back with the owl's height from here until it is down again (frameRise).
+      if (warm !== null && air.s === LIFTED && !this.rise) this.lobbySound?.play('rise');
       if (warm !== null && air.s === LIFTED && !this.rise) this.rise = { from: air.z, top: warm, covered: this.hud.coveredEdges(), back: false };
       if (gust && air.s === LIFTED && air.h === gust.z) this.rideWind(gust, !wasLifted);
       // The lane that holds the owl up at this step (its carry is the step's last act, below).
@@ -4488,6 +4598,7 @@ export class RoomScene extends Phaser.Scene {
       if (up) this.upAt = 0;
       const nestDoor = isStreetRoom(this.room.id) ? nestDoorIndex(door.id) : null;
       if (nestDoor !== null) {
+        if (this.nestsGone) continue;
         if ((up || takesDoorway(doorRects(door), this.me.walk?.to ?? null, this.keyWalk, this.errand !== null, side)) && this.enterNest(nestDoor, said)) return;
         continue;
       }
@@ -4549,10 +4660,19 @@ export class RoomScene extends Phaser.Scene {
     const way = side ? null : doorPromptAt(this.room.doors, pos, (d) => d.id === this.signKept || !this.doorTo(d) || this.realmClosed(this.doorTo(d)?.room));
     const wayOut: Action[] = way ? [{ id: `way:${way.id}`, label: way.prompt!, run: () => void this.walkTo(rectCenter(way.rect)) }] : [];
     this.actions = [...goIn, ...wayOut, ...this.actionsHere(spots), ...(this.hollow?.actions() ?? [])];
-    this.hud.setActions(this.actions.map(({ id, label }) => ({ id, label })));
+    if (this.lobbyView?.ending()) this.actions = this.actions.filter((a) => a.label !== LOBBY_WORDS.board);
+    // It has come upon where its light hides: that before anything else here (the leaves it hides in can be flopped into after).
+    if (this.lobbyView?.canFind() && this.flier.air.s === GROUNDED) this.actions.unshift({ id: FOUND_YOU, label: this.lobbyView.canFind() === 'own' ? LOBBY_WORDS.found : LOBBY_WORDS.hang, run: () => void this.lobbyView?.find(Date.now()) });
+    // Its lamp is up behind its back, and it stands still with nothing else to do: how an owl finds out (shyLamp.ts).
+    if (this.lobbyView?.peeking(Date.now()) && this.actions.length === 0 && !this.me.walking && this.flier.air.s === GROUNDED) {
+      this.actions.push({ id: LOOK_BEHIND, label: LOBBY_WORDS.behind, run: () => this.emote(LOOK_EMOTE) });
+    }
+    // In the new lobby one prompt at a time (the owner's round one, Dec 26): over the owl on a computer, the button on a touch screen.
+    const once = this.lobbyView !== null;
+    this.hud.setActions(this.actions.slice(once && !TOUCH_SCREEN ? 1 : 0).map(({ id, label }) => ({ id, label })));
     // The same, over the owl itself (OP-344): not while it talks, sleeps, decorates, leaves, or says something of its own.
     const busy = this.talkingTo !== null || this.decorating || this.leaving || !!this.sleptAt || (this.bubbles?.showing().some((b) => b.id === this.me.id) ?? false);
-    this.reach?.show(busy ? null : promptWords(this.actions[0], TOUCH_SCREEN));
+    this.reach?.show(busy || (once && TOUCH_SCREEN) ? null : promptWords(this.actions[0], TOUCH_SCREEN));
     this.atIdol = spots.includes('idol');
     this.idolRealm = idolRealm;
     if (this.atIdol && walkFinished && this.pendingVote) {
@@ -5417,6 +5537,7 @@ export class RoomScene extends Phaser.Scene {
     // A plaza (seen from above, taller than a screen): the owl stands lower on screen, the back of the room in view (hudInset.ts).
     cam.setFollowOffset(0, this.leadOver(h / cam.zoom));
     for (const { t, img } of this.parallax) this.placeParallax(t, img);
+    this.lobbyView?.fit();
   }
 
   /** The visitor's own owl on the screen (CSS px from the window's top left), as drawn now; null before it has one. */
@@ -5466,9 +5587,23 @@ export class RoomScene extends Phaser.Scene {
     return cam.worldView.bottom - this.rowCovered * (this.cfg.pixelRatio / cam.zoom);
   }
 
+  /**
+   * Where any prompt goes while the owl stands in the new lobby's ring (room px): over the ring, so it
+   * covers neither the owl, nor the lamp behind it, nor the ring's front. Null: at the owl's feet, as any.
+   */
+  private byTheRing(): Vec2 | null {
+    if (!this.lobbyView) return null;
+    const ring = lobbyPiece('arrival').rect;
+    const { x, y } = this.me.pos;
+    if (x < ring.x || x > ring.x + ring.w || y < ring.y || y > ring.y + ring.h + 60) return null;
+    return { x: ring.x + ring.w / 2, y: ring.y - 44 * (this.cfg.pixelRatio / this.cameras.main.zoom) };
+  }
+
   /** How far above the owl the camera rests in a view `viewH` of the room tall (hudInset.ts, followLead): not at all in an oval with ways all round it. */
   private leadOver(viewH: number): number {
-    return followLead(this.room.size.h, seenFromSide(this.room), viewH, ROOM_H, this.room.bowl !== undefined);
+    // On a phone held upright the new lobby's ring comes up over the row of buttons along the foot.
+    const over = isPaintedLobby(this.room) && this.rowCovered > 0 ? LOBBY_OVER_ROW * this.rowCovered * (this.cfg.pixelRatio / this.cameras.main.zoom) : 0;
+    return followLead(this.room.size.h, seenFromSide(this.room), viewH, ROOM_H, this.room.bowl !== undefined, isPaintedLobby(this.room) ? LOBBY_VIEW.lead : undefined) - over;
   }
 
   /** Whether this room has the town view (OP-336, townView.ts): every room seen from above. */
@@ -5492,12 +5627,12 @@ export class RoomScene extends Phaser.Scene {
    * painting ends in.
    */
   private beyond(): string {
-    return artTrialFor(globalThis.location?.search ?? '', this.room.id)?.beyond ?? (this.room.bowl ? BOWL_BEYOND : PLAZA_BEYOND);
+    return trialBeyond(globalThis.location?.search ?? '', this.room.id) ?? (isPaintedLobby(this.room) ? LOBBY3_BEYOND : this.room.bowl ? BOWL_BEYOND : PLAZA_BEYOND);
   }
 
   /** The camera's zoom while it follows the owl on a screen this size (the game's own pixels). */
   private viewZoom(screen: { w: number; h: number }): number {
-    return this.townViewed() ? townZoom(this.room.size, screen, this.cfg.pixelRatio) : screenZoom(this.room.size, screen);
+    return this.townViewed() ? townZoom(this.room.size, screen, this.cfg.pixelRatio, isPaintedLobby(this.room) ? LOBBY_VIEW : undefined) : screenZoom(this.room.size, screen);
   }
 
   /**
@@ -5507,7 +5642,8 @@ export class RoomScene extends Phaser.Scene {
    * the room has faded in, so none of the look is spent under the fade.
    */
   private startOpening(spawn: string | undefined): void {
-    if (!this.townViewed() || !this.room.bowl || !walkedThroughGate(this.room.id, spawn)) return;
+    // The new lobby opens on its whole painting too, for an owl coming down into its ring: the light comes on in it.
+    if (!this.landsInRing && (!this.townViewed() || !this.room.bowl || !walkedThroughGate(this.room.id, spawn))) return;
     const cam = this.cameras.main;
     this.opening = { at: Date.now() + ROOM_FADE_IN_MS, cutAt: null, covered: this.hud.coveredEdges() };
     cam.stopFollow();
@@ -5544,8 +5680,9 @@ export class RoomScene extends Phaser.Scene {
     const cam = this.cameras.main;
     // Keys held since before the doorway are not a move (they brought the owl here); let go and pushed again, they are.
     const pushed = (this.keys?.direction() ?? null) !== null && (this.keys?.rests() ?? 0) !== this.restsThen;
-    if (pushed || this.flier.air.s !== GROUNDED) this.cutOpening();
-    const k = openingAt(now - o.at, o.cutAt);
+    // Coming down into the new lobby's ring is no move of the player's: only one after it has landed.
+    if (pushed || (this.flier.air.s !== GROUNDED && (!this.landsInRing || this.lobbyView?.hasLanded))) this.cutOpening();
+    const k = openingAt(now - o.at, o.cutAt, this.landsInRing ? LOBBY_OPENING : undefined);
     if (k <= 0) {
       this.opening = null;
       cam.setBackgroundColor('rgba(0,0,0,0)');
@@ -5553,10 +5690,28 @@ export class RoomScene extends Phaser.Scene {
       return;
     }
     const { width, height } = this.scale.gameSize;
-    const whole: Look = { zoom: wholeZoom(this.room.size, { w: width, h: height }), x: this.room.size.w / 2, y: this.room.size.h / 2 };
-    const look = lookBetween(this.nearLook(o.covered), whole, k);
+    // A painting fills the screen (an upright phone sees its middle); an oval is seen whole, with the dark round it.
+    const far = this.landsInRing ? coverZoom : wholeZoom;
+    const whole: Look = { zoom: far(this.room.size, { w: width, h: height }), x: this.room.size.w / 2, y: this.room.size.h / 2 };
+    let look = lookBetween(this.nearLook(o.covered), whole, k);
+    // Down into the new lobby's ring: close on the owl as it lands, then back as the light comes on, and there is the tree.
+    const close = this.landsInRing && !this.calm() ? landingClose(now - o.at) : 0;
+    if (close > 0) look = lookBetween({ zoom: this.viewZoom({ w: width, h: height }) * LOBBY_LANDING.closer, x: this.me.pos.x, y: this.me.pos.y - LOBBY_LANDING.over }, look, 1 - close);
     cam.setZoom(look.zoom);
     cam.centerOn(look.x, look.y);
+  }
+
+  /** Wherever the owl is as it finds its lamp out (lobbyView.ts), the camera comes in a little on the two of them, and back. */
+  private frameCaught(now: number): void {
+    const t = this.lobbyView?.caughtFor(now) ?? null;
+    if (this.opening || this.rise?.back || (t === null && !this.caughtCam)) return;
+    const cam = this.cameras.main;
+    const k = t === null || this.calm() ? 0 : caughtLook(t, CAUGHT_MS);
+    this.caughtCam = k > 0;
+    if (!this.caughtCam) return this.fitCamera();
+    cam.setZoom(this.viewZoom({ w: this.scale.gameSize.width, h: this.scale.gameSize.height }) * (1 + LOBBY_CAUGHT.closer * k));
+    // The same height over the owl on screen as before, so the tree stays in the picture as it blushes.
+    cam.setFollowOffset(0, this.leadOver(this.scale.gameSize.height / cam.zoom));
   }
 
   /**
@@ -5566,7 +5721,7 @@ export class RoomScene extends Phaser.Scene {
    * the first time the owl stands in a thermal here, a line says what it is for.
    */
   private frameRise(): void {
-    if (!this.thermalTold && this.flier.air.s === GROUNDED && thermalAt(this.room.thermals, this.me.pos, 0)) {
+    if (!this.thermalTold && !this.lobbyView?.busy && this.flier.air.s === GROUNDED && thermalAt(this.room.thermals, this.me.pos, 0)) {
       this.thermalTold = true;
       this.hud.toast(THERMAL_WORDS, 4200, '#FFD36A');
     }

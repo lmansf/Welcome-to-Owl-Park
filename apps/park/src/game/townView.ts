@@ -35,6 +35,22 @@ export const TOWN_VIEW = {
   minCss: 0.42,
 } as const;
 
+/** A room's own town view, where it has one: how deep and how far across a screen shows of it, and how high above the owl it rests (a share of the view, hudInset.ts). */
+export interface TownRules {
+  depth: number;
+  across: number;
+  lead: number;
+}
+
+/**
+ * The new lobby's: as close as it can be with an owl in its ring having the gate in front of it, the lamps hung round
+ * it, and the one that comes up out of the grass to either side, on a computer and on a phone.
+ */
+export const LOBBY_VIEW: TownRules = { depth: 1745, across: 1150, lead: 0.382 };
+
+/** On a phone held upright the lobby's view comes down by this much of the row of buttons along its foot: the ring clear of them, the lamps over the gate still under the top of the screen. */
+export const LOBBY_OVER_ROW = 0.6;
+
 export interface Size {
   w: number;
   h: number;
@@ -59,8 +75,8 @@ export function wholeZoom(room: Size, screen: Size): number {
  * The town view's zoom for a room seen from above. `screen` is the game's size in its own pixels and
  * `pixelRatio` how many of them make a CSS pixel (the page's config: 1 to 2).
  */
-export function townZoom(room: Size, screen: Size, pixelRatio: number): number {
-  const wide = Math.min(screen.h / Math.min(room.h, TOWN_VIEW.depth), screen.w / TOWN_VIEW.across);
+export function townZoom(room: Size, screen: Size, pixelRatio: number, rules: Pick<TownRules, 'depth' | 'across'> = TOWN_VIEW): number {
+  const wide = Math.min(screen.h / Math.min(room.h, rules.depth), screen.w / rules.across);
   const drawn = Math.max(coverZoom(room, screen), TOWN_VIEW.minCss * pixelRatio, wide);
   return Math.min(screenZoom(room, screen), drawn);
 }
@@ -83,6 +99,27 @@ export interface Look {
  */
 export const OPENING = { holdMs: 2400, easeMs: 1600, minMs: 1200, cutMs: 600 } as const;
 
+/** The new lobby's opening look: held while the light runs down the path and the tree wakes. */
+export const LOBBY_OPENING: OpeningTimes = { holdMs: 5800, easeMs: 1900, minMs: 1500, cutMs: 800 };
+
+/** Before that: close on the owl as it comes down (how many times its own view, and how far over it, room px), then back from it (ms since the room came in). */
+export const LOBBY_LANDING = { closer: 2.1, over: 150, holdMs: 1500, backMs: 1900 } as const;
+
+/** How close the camera still is to the landing owl, `ms` after the room came in: 1 on it, 0 drawn back. */
+export function landingClose(ms: number): number {
+  return 1 - ease((ms - LOBBY_LANDING.holdMs) / LOBBY_LANDING.backMs);
+}
+
+/** The lamp found out: how much closer the camera comes (a share of its zoom), and how long it takes each way (ms). */
+export const LOBBY_CAUGHT = { closer: 0.07, inMs: 700, outMs: 1100 } as const;
+
+/** How far in the camera is, `t` ms after it was caught, of `whole` ms: 0 to 1 and back. */
+export function caughtLook(t: number, whole: number): number {
+  return Math.min(ease(t / LOBBY_CAUGHT.inMs), ease((whole - t) / LOBBY_CAUGHT.outMs));
+}
+
+export type OpeningTimes = { readonly [K in keyof typeof OPENING]: number };
+
 /** Smooth at both ends. */
 function ease(t: number): number {
   const k = Math.min(1, Math.max(0, t));
@@ -96,12 +133,12 @@ function ease(t: number): number {
  * from wherever it was, but not before the whole room has shown for OPENING.minMs, and never slower
  * than it would have anyway.
  */
-export function openingAt(ms: number, cutAt: number | null = null): number {
-  const plain = (t: number) => 1 - ease((t - OPENING.holdMs) / OPENING.easeMs);
+export function openingAt(ms: number, cutAt: number | null = null, times: OpeningTimes = OPENING): number {
+  const plain = (t: number) => 1 - ease((t - times.holdMs) / times.easeMs);
   if (cutAt === null) return plain(ms);
-  const from = Math.max(cutAt, OPENING.minMs);
+  const from = Math.max(cutAt, times.minMs);
   if (ms <= from) return plain(ms);
-  return Math.min(plain(ms), plain(from) * (1 - ease((ms - from) / OPENING.cutMs)));
+  return Math.min(plain(ms), plain(from) * (1 - ease((ms - from) / times.cutMs)));
 }
 
 /** When the opening look is over, `ms` after the room came in. */

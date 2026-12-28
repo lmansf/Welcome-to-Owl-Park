@@ -33,6 +33,13 @@ describe('the front gate', () => {
     }
   });
 
+  it('lets every pass into the new lobby, where every owl starts with the nests gone, and keeps the Great Hollow past it the ticket’s', () => {
+    expect(isFreeRoom('m3-lobby')).toBe(true);
+    expect(mayEnter('ticket', { adm: false }, 'm3-lobby')).toBe(true);
+    expect(spectating('ticket', { adm: false }, 'm3-lobby')).toBe(false);
+    expect(mayEnter('ticket', { adm: false }, 'm3-hall')).toBe(false);
+  });
+
   it('keeps the way out of the park open to everyone, and lets a ticket holder who left come back in', () => {
     const wayOut = ROOMS['hub']!.doors.find((d) => d.id === WAY_OUT_DOOR)!;
     expect(wayOut.to?.room).toBe(LOBBY);

@@ -1,7 +1,9 @@
 import { describe, expect, it } from 'vitest';
-import { ROOM_H, seenFromSide } from '@owl-park/shared';
+import { LOBBY3_H, LOBBY3_LAMPS, LOBBY3_OWN_LAMP, LOBBY3_W, ROOM_H, seenFromSide } from '@owl-park/shared';
+import { LOBBY3_ROOM } from '@owl-park/shared/rooms';
 import { ROOMS } from '../rooms';
-import { OPENING, RISE_HEAD, TOWN_VIEW, coverZoom, lookBetween, openingAt, openingOver, restAt, riseBack, screenZoom, townZoom, wholeLook, wholeZoom, type Size } from './townView';
+import { LAMP } from './shyLamp';
+import { LOBBY_OPENING, LOBBY_CAUGHT, LOBBY_LANDING, caughtLook, landingClose, LOBBY_VIEW, OPENING, RISE_HEAD, TOWN_VIEW, coverZoom, lookBetween, openingAt, openingOver, restAt, riseBack, screenZoom, townZoom, wholeLook, wholeZoom, type Size } from './townView';
 
 const HALL = ROOMS['m3-hall']!.size;
 const LOBBY = ROOMS['lobby']!.size;
@@ -227,5 +229,54 @@ describe('the camera on an owl riding a thermal (OP-340)', () => {
     // An owl hovering at the top over the heart is on screen: drawn its height up the room from the heart.
     const heart = ROOMS['m3-hall']!.thermals![0]!.pos;
     expect(heart.y - top).toBeGreaterThan(-RISE_HEAD);
+  });
+});
+
+describe('the new lobby’s view', () => {
+  const ROOM = { w: LOBBY3_W, h: LOBBY3_H };
+  /** What a screen shows with the owl standing where it lands. */
+  const shown = (w: number, h: number) => {
+    const zoom = townZoom(ROOM, { w, h }, 1, LOBBY_VIEW);
+    const view = { w: w / zoom, h: h / zoom };
+    const at = LOBBY3_ROOM.spawns.default!;
+    const c = restAt({ x: at.x, y: at.y - view.h * LOBBY_VIEW.lead }, view, { x: 0, y: 0, ...ROOM });
+    return { left: c.x - view.w / 2, right: c.x + view.w / 2, top: c.y - view.h / 2, bottom: c.y + view.h / 2, zoom };
+  };
+
+  it('has the lamps round the gate, and the one in the grass on either side, in the picture with an owl that has just landed, on a computer, a tablet and an upright phone', () => {
+    for (const [w, h] of [[1440, 900], [1920, 1080], [1024, 768], [500, 860], [390, 844]] as const) {
+      const v = shown(w, h);
+      const bells = [LOBBY3_OWN_LAMP, ...LOBBY3_LAMPS.slice(0, 7)].map((p) => ({ x: p.x, top: p.y + 44 * p.size, half: 50 * p.size }));
+      const at = LOBBY3_ROOM.spawns.default!;
+      for (const side of [-1, 1]) bells.push({ x: at.x + side * (LAMP.far - 60), top: at.y - 240, half: 80 });
+      // The visitor's own hangs below the feather counter, which lies on the screen's top 45 px, whether its owl has just landed or stands at the gate (the room's top edge is as high as the view goes).
+      const own = LOBBY3_OWN_LAMP.y + 16 * LOBBY3_OWN_LAMP.size;
+      expect((own - v.top) * v.zoom, `${w}x${h}`).toBeGreaterThan(48);
+      expect(own * v.zoom, `${w}x${h}`).toBeGreaterThan(48);
+      for (const l of bells) {
+        // Whole, clear of the sides of the screen.
+        expect(l.x - l.half, `${w}x${h}`).toBeGreaterThan(v.left);
+        expect(l.x + l.half, `${w}x${h}`).toBeLessThan(v.right);
+        expect(l.top, `${w}x${h}`).toBeGreaterThan(v.top - 1);
+      }
+      // The owl is well clear of the foot of the screen, and still a good size.
+      expect((v.bottom - LOBBY3_ROOM.spawns.default!.y) * v.zoom, `${w}x${h}`).toBeGreaterThan(90);
+      expect(v.zoom, `${w}x${h}`).toBeGreaterThanOrEqual(0.42);
+    }
+  });
+});
+
+describe('the new lobby’s two moments for the camera', () => {
+  it('is close on the owl as it lands, then draws back before the whole room has been held long', () => {
+    expect(landingClose(-500)).toBe(1);
+    expect(landingClose(LOBBY_LANDING.holdMs)).toBe(1);
+    expect(landingClose(LOBBY_LANDING.holdMs + LOBBY_LANDING.backMs)).toBe(0);
+    expect(LOBBY_LANDING.holdMs + LOBBY_LANDING.backMs).toBeLessThan(LOBBY_OPENING.holdMs - 2000);
+  });
+
+  it('comes in a little as the lamp is found out, and goes back to where it was', () => {
+    expect([0, 4000].map((t) => caughtLook(t, 4000))).toEqual([0, 0]);
+    expect(caughtLook(2000, 4000)).toBe(1);
+    expect(LOBBY_CAUGHT.closer).toBeLessThan(0.12);
   });
 });

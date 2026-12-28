@@ -1709,3 +1709,18 @@ describe('no walk ends on top of another owl (OP-248)', () => {
     expect(walk('b', { x: 800 - gap, y: 700 }).to).toEqual({ x: 800 - gap, y: 700 }); // the spacing itself is clear
   });
 });
+
+describe('Room: the new lobby (m3-lobby, the New Year’s plan)', () => {
+  it('lets an owl in at every way it comes in, close to that spawn on its floor, never turned back out', () => {
+    const lobby = roomFor('m3-lobby')!;
+    expect(lobby).toBeDefined();
+    for (const spawn of [undefined, ...Object.keys(lobby.spawns)]) {
+      const room = new Room(lobby, { now: () => 1_000_000, random: () => 0.5, cap: 80 });
+      const a = new FakePeer();
+      expect(room.join(a, 'a', hello(spawn ? { spawn } : {})), String(spawn)).toBe('ok');
+      const at = a.last('welcome')!.you.pos;
+      expect(isWalkable(at, lobby.walkable), String(spawn)).toBe(true);
+      expect(distance(at, lobby.spawns[spawn ?? 'default']!), String(spawn)).toBeLessThanOrEqual(LIMITS.scatterDefault);
+    }
+  });
+});

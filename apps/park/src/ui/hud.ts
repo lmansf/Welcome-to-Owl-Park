@@ -138,6 +138,8 @@ export interface Hud {
   lockNote(text: string): void;
   /** The Menu button: open or close the Menu (closing the other screens). */
   toggleMenu(): void;
+  /** The Menu open at one of its tabs: the quests at a notice board, the map at a map in the park (the new lobby's). */
+  openMenuAt(tab: 'quests' | 'map'): void;
   /** M: open the Menu on its map (OP-130), or close it there. */
   toggleMap(): void;
   /** The Emotes button: open or close the emote wheel. */
@@ -1312,6 +1314,7 @@ export function createHud(parent: HTMLElement, initialLook: OwlLook, settings: S
     lockShowing: () => questUi?.lockShowing() ?? null,
     lockNote: (text) => questUi?.lockNote(text),
     toggleMenu: () => toggle('menu', () => menu.isOpen()),
+    openMenuAt: (tab) => openScreen(tab),
     toggleMap: () => toggle('map', () => menu.isOpen() && menu.tab() === 'map'),
     toggleEmotes: () => toggle('emotes', () => !!wheel?.isOpen()),
     toggleSay: () => toggle('say', () => sayWheel.isOpen()),
