@@ -76,6 +76,16 @@ describe("a course's tips (OP-344)", () => {
     expect(tip(canopy, 'pit').words).toContain('Bramble');
   });
 
+  it("Blackout Circuit's first pit tip names what stands over that drop: the footbridge, with no neon sign over it (OP-525)", () => {
+    const room = ROOMS['circuit-1']!;
+    const pit = [...room.course!.pits!].sort((a, b) => Math.min(...a.map((v) => v.x)) - Math.min(...b.map((v) => v.x)))[0]!;
+    const [x0, x1] = [Math.min(...pit.map((v) => v.x)), Math.max(...pit.map((v) => v.x))];
+    const over = (xs: number[]) => Math.max(...xs) > x0 && Math.min(...xs) < x1;
+    expect(over((room.perches ?? []).find((p) => p.id === 'bridge1')!.area.map((v) => v.x))).toBe(true);
+    expect((room.neonSigns ?? []).filter((s) => over([s.x0, s.x1])).map((s) => s.id)).toEqual([]);
+    expect(tip(tipsOf('circuit'), 'pit')).toMatchObject({ room: 'circuit-1', words: 'A fall to the street sends you back to your checkpoint. Cross on the footbridge.' });
+  });
+
   it("a course with no line of its own for a fall says the plain one, and a thing up high has its tip hung under it", () => {
     const plain = courseTips({ ...COURSES['canopy']!, id: 'another' }, rooms, groundOf, false);
     expect(tip(plain, 'pit').words).toBe(COURSE_WORDS.tips.fall);

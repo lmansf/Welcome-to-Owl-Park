@@ -156,6 +156,11 @@ test.describe('the parkour courses (OP-224)', () => {
     await expect.poll(async () => (await state(page)).tipShown, { timeout: 10_000 }).toContain('Find all 4 seals, then reach the finish.');
     await walkTo(page, 540, 770);
     await expect.poll(async () => (await state(page)).tipShown, { timeout: 10_000 }).toBe('Land on an ink stone and it paints a bridge. Cross before it fades.');
+    // The circuit's first drop to the street: its tip names the footbridge over it, not the signs either side (OP-525).
+    await openPark(page, { room: 'circuit-1', spawn: 'from-gate', kit: '1' });
+    await walkTo(page, 900, 770);
+    await walkTo(page, 1760, 770);
+    await expect.poll(async () => (await state(page)).tipShown, { timeout: 10_000 }).toBe(COURSE_WORDS.tips.pit['circuit']);
     // A room that is no course has no tip.
     await openPark(page);
     expect((await state(page)).tipShown).toBeNull();
