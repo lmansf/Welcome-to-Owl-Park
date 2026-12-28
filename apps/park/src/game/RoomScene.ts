@@ -1,5 +1,6 @@
 import Phaser from 'phaser';
 import {
+  ARCADE_ROOM,
   AIR_BURST,
   AIR_REFILL_PER_S,
   CABINETS,
@@ -211,7 +212,7 @@ import { BowlLayer, type BowlDebug } from './bowlLayer';
 import { flagOn } from '../flags';
 import { LOOK_EMOTE } from './headTurn';
 import { addAmbience, addSetPieces, ensureFxTextures, type SetPieces } from './ambience';
-import { arcadeFor, type Arcade } from './arcade';
+import { arcadeFor, arcadeWallTop, type Arcade } from './arcade';
 import { PORTAL_CLOSED_LABEL, PORTAL_OFF, climbFor, type Climb } from './climb';
 import { UpdraftLeaves } from './updraftLeaves';
 import { WindStreaks } from './windStreaks';
@@ -254,7 +255,7 @@ import { OWL_SCALE, OWL_W, Owl } from './Owl';
 import { QuestItemMarker, RisingLight, SpotGlow } from './QuestItem';
 import { PuzzleMarker, markKey, type PuzzleMarkKind, type PuzzleMarkLook } from './PuzzleMarker';
 import { StreetDoors, addNestsSign, addParkSign } from './street';
-import { FOLLOW_EASE, cameraBounds, followEaseAt, followLead, rowAcross, type CoveredEdges } from './hudInset';
+import { FOLLOW_EASE, cameraBounds, followEaseAt, followLead, rowAcross, wallLookTop, type CoveredEdges } from './hudInset';
 import { RISE_HEAD, lookBetween, openingAt, restAt, riseBack, screenZoom, townZoom, wholeLook, wholeZoom, type Look } from './townView';
 import { SizeLabels } from './sizeLabels';
 import { CourseTipSigns, type Box } from './courseTipSigns';
@@ -546,6 +547,8 @@ export class RoomScene extends Phaser.Scene {
   private guardian: GuardianView | null = null;
   /** The vote desk in the Great Hollow (OP-288): only there, for every visitor. */
   private desk: VoteDeskView | null = null;
+  /** When the arcade's view was last rested for its back wall (frameWallLook): it reads the HUD, so not every frame. */
+  private wallLookedAt = 0;
   /**
    * The camera near the guardian (guardian.ts, presence): how much it is the guardian's now (0 to 1, eased),
    * whether it has the camera, what the HUD covered as it took it, and when this was last worked out.
@@ -1576,6 +1579,7 @@ export class RoomScene extends Phaser.Scene {
     this.posOverlay?.frame(this.me.pos, now, this.room.id, pace);
     this.tag?.update(now);
     this.bowl?.update(now);
+    this.frameWallLook(now);
     // The guardian sorted for the owl first (OP-497): an owl it is drawn behind is not one it hides.
     this.guardian?.sortFor(this.me.pos);
     this.seeThrough?.frame(this.me.pos, this.flier.air.z);
@@ -5486,7 +5490,39 @@ export class RoomScene extends Phaser.Scene {
    * would show a bare band over it); the floor's front edge still comes out from under the HUD.
    */
   private viewEdges(covered: CoveredEdges): CoveredEdges {
+    // The arcade reads up its back wall (OP-535): the camera may come down past its top, under the HUD and the note.
+    if (this.wallLooks()) return { top: this.wallCover(covered.top), bottom: covered.bottom };
     return this.townViewed() ? { top: 0, bottom: covered.bottom } : covered;
+  }
+
+  /** Whether the view rests for the back wall here (OP-535): the arcade, on a screen narrower than it is tall; a computer's view shows the wall whole already. */
+  private wallLooks(): boolean {
+    return this.room.id === ARCADE_ROOM && arcadeWallTop(this.room.id) !== null && !seenFromSide(this.room) && rowAcross({ w: window.innerWidth, h: window.innerHeight });
+  }
+
+  /** What stands over the top of the screen (CSS px): the HUD's bar, and the keepers' note while it shows (OP-535). */
+  private wallCover(top: number): number {
+    const note = document.querySelector<HTMLElement>('#hud [data-ribbon]');
+    const r = note && note.offsetParent !== null ? note.getBoundingClientRect() : null;
+    return Math.max(top, r && r.height > 0 ? r.bottom + 8 : 0);
+  }
+
+  /**
+   * In the arcade, the view rests with the room's top just under the HUD while the owl is near the back wall
+   * (OP-535, hudInset.ts wallLookTop): the score wall and the cabinets' names read in full there. Elsewhere
+   * on the floor the camera follows the owl, its plaza lead as fitCamera set it.
+   */
+  private frameWallLook(now: number): void {
+    if (!this.wallLooks() || this.opening || this.mirrorFrame || now - this.wallLookedAt < 150) return;
+    this.wallLookedAt = now;
+    const cam = this.cameras.main;
+    const css = this.cfg.pixelRatio / cam.zoom;
+    const viewH = cam.height / cam.zoom;
+    const covered = this.hud.coveredEdges();
+    const top = wallLookTop(this.me.y, viewH, arcadeWallTop(this.room.id) ?? 0, this.wallCover(covered.top) * css, covered.bottom * css);
+    const lead = this.leadOver(viewH);
+    const off = top === null ? lead : this.me.y - (top + viewH / 2);
+    if (Math.abs(cam.followOffset.y - off) > 0.5) cam.followOffset.y = off;
   }
 
   /**

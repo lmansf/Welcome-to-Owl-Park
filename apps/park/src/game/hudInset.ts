@@ -148,3 +148,22 @@ export const FOLLOW_EASE = 0.12;
 export function followEaseAt(pace: number): number {
   return 1 / (1 + ((1 - FOLLOW_EASE) / FOLLOW_EASE) * (WALK_SPEED / pace));
 }
+
+/** How far above the HUD's bottom row the owl's feet stay, and how far under the HUD the wall's top stays (room px). */
+export const WALL_LOOK_CLEAR = 40;
+export const WALL_LOOK_GAP = 8;
+
+/**
+ * Where the view's top rests (room y) so that a room's back wall reads clear of what the HUD stands over the
+ * top of the screen, or null to follow the owl as ever (OP-535). In the arcade the score wall and the
+ * cabinets' names hang up the back wall (`wallTop`, room y), and on a narrow, upright screen the view stayed
+ * on the room's top edge, the owl count and the keepers' note over them (`topCover`, room px). The view
+ * rests with the wall's top just under them while that leaves the owl's feet above the bottom row
+ * (`bottomCover`); where it would not, the view follows the owl again.
+ */
+export function wallLookTop(owlY: number, viewH: number, wallTop: number, topCover: number, bottomCover: number): number | null {
+  if (!(viewH > 0)) return null;
+  const want = wallTop - Math.max(0, topCover) - WALL_LOOK_GAP;
+  const lowest = owlY + WALL_LOOK_CLEAR + Math.max(0, bottomCover) - viewH;
+  return lowest <= want ? want : null;
+}
