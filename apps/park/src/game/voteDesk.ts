@@ -9,6 +9,7 @@
  */
 import { type Vec2, VOTABLE_REALMS, placeName } from '@owl-park/shared';
 import { HALL_MIDDLE, HALL_ROOM, RUN_Y } from '@owl-park/shared/rooms';
+import { hiddenBehind } from './seeThrough';
 
 /** The room it stands in. */
 export const VOTE_DESK_ROOM = HALL_ROOM.id;
@@ -29,6 +30,15 @@ export const VOTE_DESK = {
 /** The board's box in the room, standing up from its foot. */
 export function deskBox(): { x: number; y: number; w: number; h: number } {
   return { x: VOTE_DESK.at.x - VOTE_DESK.w / 2, y: VOTE_DESK.at.y - VOTE_DESK.h, w: VOTE_DESK.w, h: VOTE_DESK.h };
+}
+
+/**
+ * Whether the visitor's own owl, its feet at `feet` and `z` up in the air, is hidden behind the desk
+ * (OP-528): the desk stands up from its foot like the tall art does, and an owl stopped behind it was
+ * gone from view, pet and all, so it goes see-through then as the tall art does (seeThrough.ts, OP-346).
+ */
+export function deskHides(feet: Vec2, z: number): boolean {
+  return hiddenBehind(feet, z, deskBox(), VOTE_DESK.at.y);
 }
 
 /** The desk's words. */
@@ -73,4 +83,6 @@ export interface DeskState {
   month: string | null;
   shares: Record<string, number> | null;
   lines: string[];
+  /** Whether it is see-through now, the visitor's own owl behind it (OP-528). */
+  faded: boolean;
 }
