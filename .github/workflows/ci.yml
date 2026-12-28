@@ -88,6 +88,8 @@ jobs:
       - run: node --test tools/preview/mark.test.mjs
       # The deploy's keeping of the live bundles (tools/deploy/keep-live-assets.mjs).
       - run: node --test tools/deploy/keep-live-assets.test.mjs
+      # The deploy's watch of the live park (tools/deploy/watch-live.mjs, E-001).
+      - run: node --test tools/deploy/watch-live.test.mjs
       # The merge rules' own tests: the flag-hidden check (merge gate class 3) and auto-merge's decisions.
       - run: node --test tools/flags/flag-check.test.mjs tools/merge/automerge.test.mjs
       # The ledge painter's pull script (OP-156): it reads the rooms and the draft's check from
