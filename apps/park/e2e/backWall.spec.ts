@@ -1,5 +1,5 @@
 import { expect, test } from './fixtures';
-import { BACK_FLOOR_Y } from '../../../packages/shared/rooms/hollowHall';
+import { BACK_FLOOR_Y, TELESCOPE_FEET_Y } from '../../../packages/shared/rooms/hollowHall';
 import { openPark, walkAndStop } from './helpers';
 
 /**
@@ -22,5 +22,9 @@ for (const size of [
       const stopped = await walkAndStop(page, x, BACK_FLOOR_Y - 220);
       expect(stopped.y, `at ${x}`).toBeGreaterThanOrEqual(BACK_FLOOR_Y - 12);
     }
+    // At the telescope's left side the floor runs up to its feet and no further (the QA walk, Dec 27, at 500 wide).
+    await walkAndStop(page, 2400, BACK_FLOOR_Y + 160);
+    const atScope = await walkAndStop(page, 2400, TELESCOPE_FEET_Y - 200);
+    expect(atScope.y, 'at the telescope').toBeGreaterThanOrEqual(TELESCOPE_FEET_Y - 12);
   });
 }
