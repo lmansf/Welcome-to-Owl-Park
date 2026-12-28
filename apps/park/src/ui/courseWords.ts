@@ -40,7 +40,8 @@ export const COURSE_WORDS = {
       // Over the first bramble the footholds are a mossy rock and boughs, with no leaf in reach (OP-525).
       canopy: 'Bramble sends you back to your checkpoint. Cross on the rock and the branches.',
       brush: 'Water sends you back to your checkpoint. Cross on the stones.',
-      circuit: 'A fall to the street sends you back to your checkpoint. Cross on the signs.',
+      // Over the first drop to the street the foothold is the footbridge with a bench on it; the nearest signs are either side of it (OP-525).
+      circuit: 'A fall to the street sends you back to your checkpoint. Cross on the footbridge.',
     } as Readonly<Record<string, string>>,
     fall: 'A fall sends you back to your checkpoint.',
     /** At the first column of rising air, the first wind, the first ink stone and the first neon sign. */
