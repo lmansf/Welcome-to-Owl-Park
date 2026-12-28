@@ -31,6 +31,24 @@ async function onCanvas(page: Page, p: { x: number; y: number }): Promise<boolea
   return page.evaluate(([x, y]) => document.elementFromPoint(x!, y!)?.tagName === 'CANVAS', [s.x, s.y]);
 }
 
+/** The room points of `points` that are on screen with the room under them, read in one look at the page. */
+async function allOnCanvas(page: Page, points: Array<{ x: number; y: number }>): Promise<Array<{ x: number; y: number }>> {
+  const size = page.viewportSize()!;
+  return page.evaluate(
+    ({ points, w, h }) => {
+      const cam = window.owlPark.camera();
+      if (!cam) return [];
+      return points.filter((p) => {
+        const x = ((p.x - cam.viewX) * cam.zoom) / cam.dpr;
+        const y = ((p.y - cam.viewY) * cam.zoom) / cam.dpr;
+        if (x < 24 || y < 90 || x > w - 24 || y > h - 160) return false;
+        return document.elementFromPoint(x, y)?.tagName === 'CANVAS';
+      });
+    },
+    { points, w: size.width, h: size.height },
+  );
+}
+
 /** Onto a plate by clicks or taps: on it when it shows, else on the farthest open floor toward it. */
 async function walkOnto(page: Page, isMobile: boolean, z: keyof typeof PLATES): Promise<void> {
   const r = PLATES[z];
@@ -43,14 +61,11 @@ async function walkOnto(page: Page, isMobile: boolean, z: keyof typeof PLATES): 
     } else {
       // The farthest open floor on the way, or a little to either side of it: the arcade's walk-there chip
       // and the feather at the idol's feet can stand over the whole of the straight way from the owl.
-      const shown: Array<{ x: number; y: number }> = [];
+      const way: Array<{ x: number; y: number }> = [];
       for (const side of [0, -120, 120, -240, 240]) {
-        for (let k = 20; k >= 1; k--) {
-          const p = { x: at.x + ((aim.x - at.x) * k) / 20 + (side * k) / 20, y: at.y + ((aim.y - at.y) * k) / 20 };
-          if (await onCanvas(page, p)) shown.push(p);
-        }
+        for (let k = 20; k >= 1; k--) way.push({ x: at.x + ((aim.x - at.x) * k) / 20 + (side * k) / 20, y: at.y + ((aim.y - at.y) * k) / 20 });
       }
-      const to = await openGround(page, shown);
+      const to = await openGround(page, await allOnCanvas(page, way));
       await press(page, isMobile, to);
     }
     await stood(page);
