@@ -47,7 +47,7 @@ import {
 } from '@owl-park/shared';
 import type { RoomConnection } from '../net/transport';
 import { ROOM_DOWN, roomReachable } from './roomDown';
-import { tagButtonTop } from './tagButton';
+import { overOwl, tagButtonTop } from './tagButton';
 import { PARK_KEYS_ATTR } from '../ui/keyboard';
 
 export interface TagLayerOpts {
@@ -62,6 +62,8 @@ export interface TagLayerOpts {
   standIn?(id: string, pos: Vec2 | null): void;
   /** The owl's feathers after a prize, and whether it won an item for its collection or nest (OP-434). */
   prized?(total: number, item: boolean): void;
+  /** This page's own owl on the screen (CSS px from the window's top left), for the button to keep off (OP-532). */
+  ownOwlOnScreen?(): { left: number; right: number; top: number; bottom: number } | null;
 }
 
 export interface TagAction {
@@ -89,6 +91,8 @@ export interface TagDebug {
   line: string;
   /** The Start or Join button's words, '' while it is hidden. */
   button: string;
+  /** Whether the button is faded and lets taps through, the visitor's own owl under it (OP-532). */
+  buttonFaded: boolean;
   /** Passes this page asked the room for, and steps the room turned down. */
   passesAsked: number;
   refused: TagRefusal[];
@@ -112,6 +116,7 @@ const CSS = `
 #hud .tag-line.you{border-color:#ffd36a;background:rgba(84,58,8,.94)}
 #hud .tag-btn{position:absolute;z-index:11;right:max(12px,env(safe-area-inset-right));top:calc(max(12px,env(safe-area-inset-top)) + 64px);min-height:44px;padding:8px 18px;border-radius:999px;background:rgba(12,30,54,.9);border:2px solid #ffd36a;color:#F6F1E3;font-size:15px;font-weight:700;pointer-events:auto;box-shadow:0 6px 22px rgba(0,0,0,.4)}
 #hud .tag-btn.call{background:#C9A227;color:#0C1E36}
+#hud .tag-btn.over-owl{opacity:.25;pointer-events:none}
 `;
 let styled = false;
 
@@ -314,6 +319,8 @@ export class TagLayer {
     const top = tagButtonTop({ left: btn.offsetLeft, top: this.ownTop, width: btn.offsetWidth, height: btn.offsetHeight }, above);
     const want = top === null ? '' : `${top}px`;
     if (btn.style.top !== want) btn.style.top = want;
+    // Over the visitor's own owl (OP-532): faded, and taps go through to the room.
+    btn.classList.toggle('over-owl', overOwl(btn.getBoundingClientRect(), this.o.ownOwlOnScreen?.() ?? null));
   }
 
   /** Start a game, or join the one calling (OP-434): from the button or the station. */
@@ -518,6 +525,7 @@ export class TagLayer {
       score: tagScore(g),
       line: this.lineText,
       button: this.btnText,
+      buttonFaded: this.btn?.classList.contains('over-owl') ?? false,
       passesAsked: this.passesAsked,
       refused: [...this.refused],
       server: !!this.conn?.tag,

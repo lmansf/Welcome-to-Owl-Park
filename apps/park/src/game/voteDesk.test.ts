@@ -2,7 +2,7 @@ import { describe, expect, it } from 'vitest';
 import { BOWLING_LANE, STUMP_AT, STUMP_REACH, STUMP_ROOM, TAG_RING, type Rect, type Vec2, VOTABLE_REALMS, interactablesIn, voteShares } from '@owl-park/shared';
 import { HALL_ROOM, ROOT_RUNS } from '@owl-park/shared/rooms';
 import { guardianShade } from './guardian';
-import { DESK_WORDS, VOTE_DESK, VOTE_DESK_ROOM, deskBox, deskLines, deskRows } from './voteDesk';
+import { DESK_WORDS, VOTE_DESK, VOTE_DESK_ROOM, deskBox, deskHides, deskLines, deskRows } from './voteDesk';
 
 /** How far a point lies from a box (0 inside it). */
 const fromBox = (p: Vec2, b: Rect) => Math.hypot(Math.max(b.x - p.x, 0, p.x - (b.x + b.w)), Math.max(b.y - p.y, 0, p.y - (b.y + b.h)));
@@ -74,5 +74,25 @@ describe('the vote desk in the Great Hollow (OP-288)', () => {
 
   it('has a board big enough for its words, standing up from its foot', () => {
     expect(box).toEqual({ x: VOTE_DESK.at.x - VOTE_DESK.w / 2, y: VOTE_DESK.at.y - VOTE_DESK.h, w: VOTE_DESK.w, h: VOTE_DESK.h });
+  });
+});
+
+describe('the desk goes see-through while the visitor\'s own owl is behind it (OP-528)', () => {
+  const { x, y } = VOTE_DESK.at;
+
+  it('an owl stopped behind the board, as the QA walk left it, is hidden by it', () => {
+    expect(deskHides({ x, y: y - 30 }, 0)).toBe(true);
+    // Only its left edge showing past the board's end.
+    expect(deskHides({ x: x - VOTE_DESK.w / 2 + 20, y: y - 30 }, 0)).toBe(true);
+  });
+
+  it('an owl in front of the desk, out past its ends or above its top is not', () => {
+    expect(deskHides({ x, y: y + 20 }, 0)).toBe(false);
+    expect(deskHides({ x: x + VOTE_DESK.w, y: y - 30 }, 0)).toBe(false);
+    expect(deskHides({ x, y: y - VOTE_DESK.h - 20 }, 0)).toBe(false);
+  });
+
+  it('an owl flying high over the desk from behind is not', () => {
+    expect(deskHides({ x, y: y - 30 }, 400)).toBe(false);
   });
 });

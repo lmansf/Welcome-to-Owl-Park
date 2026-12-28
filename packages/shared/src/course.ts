@@ -19,7 +19,7 @@
  * the room's (`course` on RoomDef); what the course is, its acts and its rewards, is the course's.
  */
 import { pointInPolygon, pointInRect, type Polygon, type Rect } from './geometry';
-import type { Raised } from './perches';
+import { groundAt, type Raised } from './perches';
 import type { Vec2 } from './protocol';
 import type { RoomDef } from './room';
 
@@ -244,12 +244,16 @@ export function thornsBetween(room: Pick<RoomDef, 'course'> | undefined, a: { x:
 export const HAZARD_STOP_PX = 40;
 
 /**
- * Where a walk from `from` to `to`, at `z` over the floor, stops so that it never walks the owl into a
- * hazard (OP-422): just short of the first pit it would walk over on the floor, or the first thorns it
+ * Where a walk from `from` to `to`, starting `z` over the floor, stops so that it never walks the owl into
+ * a hazard (OP-422): just short of the first pit it would walk over on the floor, or the first thorns it
  * would walk into, at their edge, where a jump crosses. Null when the way is clear. A walk there (a
  * chip at the screen's edge, as a kid on a phone moves) walks; only a jump crosses a hazard.
+ *
+ * The owl's height is followed along the way (OP-537): a walk that starts up on a ledge and goes off its
+ * end drops to what is under it there, the floor or a lower ledge, and a pit under that end is a pit it
+ * walks into. (Looked at from the starting height alone, a walk off a ledge over water never saw the water.)
  */
-export function walkStopsShort(room: Pick<RoomDef, 'course'> | undefined, from: Vec2, to: Vec2, z: number, stepPx = 4): Vec2 | null {
+export function walkStopsShort(room: Pick<RoomDef, 'course' | 'perches'> | undefined, from: Vec2, to: Vec2, z: number, stepPx = 4): Vec2 | null {
   const thorns = room?.course?.thorns ?? [];
   if (!room?.course?.pits?.length && !thorns.length) return null;
   const dx = to.x - from.x;
@@ -257,10 +261,15 @@ export function walkStopsShort(room: Pick<RoomDef, 'course'> | undefined, from: 
   const length = Math.hypot(dx, dy);
   if (length < 1) return null;
   const n = Math.ceil(length / stepPx);
+  // Where the owl stands as it sets off: on what is under it at its height (in the air, what it lands on).
+  const perches = room?.perches;
+  let h = groundAt(perches, from, z);
   for (let i = 1; i <= n; i++) {
     const t = i / n;
     const p = { x: from.x + dx * t, y: from.y + dy * t };
-    const hit = (z < 1 && inPit(room, p)) || thorns.some((h) => p.x >= h.x0 && p.x <= h.x1 && z >= h.z0 && z <= h.z1);
+    // Walking on at its height, or down off a ledge's end onto what is under it (OP-537).
+    h = groundAt(perches, p, h);
+    const hit = (h < 1 && inPit(room, p)) || thorns.some((th) => p.x >= th.x0 && p.x <= th.x1 && h >= th.z0 && h <= th.z1);
     if (!hit) continue;
     const back = Math.max(0, length * t - HAZARD_STOP_PX) / length;
     return { x: from.x + dx * back, y: from.y + dy * back };

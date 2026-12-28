@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { TAG_BUTTON_GAP, tagButtonTop } from './tagButton';
+import { TAG_BUTTON_GAP, overOwl, tagButtonTop } from './tagButton';
 
 /** The button at its own place in the top-right corner of a 390-wide phone. */
 const BTN = { left: 214, top: 76, width: 164, height: 44 };
@@ -37,5 +37,18 @@ describe("feather tag's button in the top-right corner (OP-466, OP-501)", () => 
     const ribbon = box(70, 62, 250, 42);
     const card = box(12, 112, 366, 80);
     expect(tagButtonTop(BTN, [ribbon, card])).toBe(card.bottom + TAG_BUTTON_GAP);
+  });
+});
+
+describe("feather tag's button keeps off the visitor's own owl (OP-532)", () => {
+  const btn = { left: 330, right: 488, top: 118, bottom: 162 };
+  it('counts the button over an owl it covers, or comes within a few px of', () => {
+    expect(overOwl(btn, { left: 400, right: 456, top: 100, bottom: 190 })).toBe(true);
+    expect(overOwl(btn, { left: 300, right: 327, top: 120, bottom: 160 })).toBe(true);
+  });
+  it('not over an owl clear of it, nor with no owl, nor while the button is not drawn', () => {
+    expect(overOwl(btn, { left: 100, right: 156, top: 300, bottom: 390 })).toBe(false);
+    expect(overOwl(btn, null)).toBe(false);
+    expect(overOwl({ left: 0, right: 0, top: 0, bottom: 0 }, { left: 0, right: 56, top: 0, bottom: 90 })).toBe(false);
   });
 });

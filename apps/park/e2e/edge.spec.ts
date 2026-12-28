@@ -70,14 +70,23 @@ const fastest = (page: Page) => page.evaluate(() => (window as unknown as { fast
 
 /** Where the other page has its one other owl, every 100 ms for `ms`: the room's walk of it, never that owl's page's word (OP-149). */
 async function watchPeer(page: Page, ms: number): Promise<Array<{ x: number; y: number }>> {
-  const seen: Array<{ x: number; y: number }> = [];
-  const until = Date.now() + ms;
-  while (Date.now() < until) {
-    const p = (await state(page)).peers[0];
-    if (p) seen.push(p.pos);
-    await page.waitForTimeout(100);
-  }
-  return seen;
+  // Looked at in the page itself, every 100 ms: from the test, each look is a round trip to a page that a busy
+  // runner answers slowly, and a run of 4 s came back with two looks (#358, Dec 28).
+  return page.evaluate(
+    (span) =>
+      new Promise<Array<{ x: number; y: number }>>((done) => {
+        const seen: Array<{ x: number; y: number }> = [];
+        const look = setInterval(() => {
+          const p = window.owlPark.state()?.peers[0];
+          if (p) seen.push({ x: p.pos.x, y: p.pos.y });
+        }, 100);
+        setTimeout(() => {
+          clearInterval(look);
+          done(seen);
+        }, span);
+      }),
+    ms,
+  );
 }
 
 /** On the hub's floor plan: x 140 to 4720, y 566 to 900 (packages/shared/rooms). */
