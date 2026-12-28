@@ -52,6 +52,8 @@ import {
   BACK_OPENINGS,
   BACK_TELESCOPE,
   backWallInset,
+  TRUNK_ROOTS_TOP,
+  rootsFloorY,
 } from './hollowHall';
 import { ANCHORS, HALL_IDOL_REALMS, ROOMS, TREE_REALMS, roomOnMap } from './index';
 
@@ -181,14 +183,15 @@ describe('the Great Hollow (Nov 7; an oval, Nov 8)', () => {
       expect(onFloor({ x: roots.x, y: roots.y }), id).toBe(false);
       // No owl stands behind them either: the mound is drawn up the screen from its foot, over an owl stood
       // further back, so none of the floor lies under its body (its lower two thirds, a little in from its sides).
-      // Not at the trunk's door: its roots fill a painted arch on the near wall's top, and the floor as deep
-      // as their body would cut off the bowling lane's end; an owl behind them sees them go see-through (OP-346).
+      // Not at the trunk's door: its roots fill a painted arch on the near wall's top, and the floor stops at
+      // their top instead, but under the bowling lane's end (OP-530, below).
       const art = KIT_ART[GROWN_ART]!;
       if (id !== 'to-party')
         for (let x = roots.x - art.w / 2 + 40; x <= roots.x + art.w / 2 - 40; x += 20)
           for (let y = roots.y - Math.round((art.h * 2) / 3); y <= roots.y; y += 20) expect(onFloor({ x, y }), `${id}: ${x},${y} behind the roots`).toBe(false);
       expect(onFloor(rimAt(wayS(id), GROWN_BASE - 30)), id).toBe(false);
-      expect(onFloor(rimAt(wayS(id), GROWN_BASE + 40)), id).toBe(true);
+      // The trunk's floor starts above its roots' top instead (OP-530, below).
+      if (id !== 'to-party') expect(onFloor(rimAt(wayS(id), GROWN_BASE + 40)), id).toBe(true);
       // No arrival spot is kept for a way nothing comes in by (the Party Grove's own door back still comes in at the trunk's).
       if (id !== 'to-party')
         expect(hall.spawns[id.startsWith('to-') ? fromRealm(id.slice(3) as HallLevel) : fromCourse(id.slice(7) as HallLevel)], id).toBeUndefined();
@@ -613,5 +616,38 @@ describe("the floor stops at the painted back wall's foot (OP-533)", () => {
     expect(Math.abs(scope.pos.y - BACK_TELESCOPE.y)).toBeLessThan(20);
     // And each arrival at the back stands on the floor.
     for (const id of ['from-lobby', 'from-grove', 'from-glass']) expect(onFloor(hall.spawns[id]!), id).toBe(true);
+  });
+});
+
+describe("the floor stops at the top of the roots over the trunk's arch (OP-530)", () => {
+  const roots = hall.pieces!.find((p) => p.id === 'to-party-grown')!;
+  const laneEnd = BOWLING_LANE.x + BOWLING_LANE.w;
+  it('sits on their art: their line runs from end to end of the piece, and their top is well up its height', () => {
+    const art = KIT_ART[GROWN_ART]!;
+    const half = (art.w * (roots.scale ?? 1)) / 2;
+    expect(TRUNK_ROOTS_TOP[0]!.x).toBeGreaterThanOrEqual(roots.x - half);
+    expect(TRUNK_ROOTS_TOP.at(-1)!.x).toBeLessThanOrEqual(roots.x + half);
+    expect(Math.min(...TRUNK_ROOTS_TOP.map((p) => p.y))).toBeLessThan(roots.y - art.h * (roots.scale ?? 1) * 0.8);
+  });
+
+  it('leaves no floor under their top, from the lane\'s end to their right end: an owl holding down stops on top of them', () => {
+    // Past a small step down at the lane's end, where the floor's edge comes up from under the lane to their top.
+    for (let x = laneEnd + 60; x <= TRUNK_ROOTS_TOP.at(-1)!.x; x += 10) {
+      const top = Math.min(...TRUNK_ROOTS_TOP.map((p, i, a) => (i > 0 && x >= a[i - 1]!.x && x <= p.x ? a[i - 1]!.y + ((p.y - a[i - 1]!.y) * (x - a[i - 1]!.x)) / (p.x - a[i - 1]!.x) : Number.POSITIVE_INFINITY)));
+      for (let y = Math.ceil(top) + 4; y <= roots.y; y += 8) expect(onFloor({ x, y }), `${x},${y} behind the roots`).toBe(false);
+      expect(onFloor({ x, y: rootsFloorY(x)! - 30 }), `${x}: just above the roots`).toBe(true);
+    }
+  });
+
+  it('keeps the lane and its pins on the floor where it runs out over their left shoulder', () => {
+    for (let x = TRUNK_ROOTS_TOP[0]!.x; x <= laneEnd; x += 10)
+      for (let y = BOWLING_LANE.y; y <= BOWLING_LANE.y + BOWLING_LANE.h; y += 10) expect(onFloor({ x, y }), `lane ${x},${y}`).toBe(true);
+  });
+
+  it('draws them whole, and brings the owls in by the trunk out on the floor above them', () => {
+    expect(roots.whole).toBe(true);
+    const spawn = hall.spawns['from-party']!;
+    expect(onFloor(spawn)).toBe(true);
+    expect(spawn.y).toBeLessThan(rootsFloorY(spawn.x)! - 30);
   });
 });

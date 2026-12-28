@@ -1288,8 +1288,10 @@ export class RoomScene extends Phaser.Scene {
     }
     // Seen from above, tall art an owl can stand behind goes see-through while the visitor's own owl is behind it (OP-346),
     // and so does a log or stump an owl walks up against from behind (OP-497).
+    // A piece drawn whole never does (OP-530): the roots over the hollow's closed trunk arch.
     const solidPerches = new Set((room.perches ?? []).filter((p) => p.solid).map((p) => p.id));
-    this.seeThrough = this.sideView() ? null : new SeeThrough(this, this.pieces.standing ?? [], solidPerches);
+    const whole = new Set((room.pieces ?? []).filter((p) => p.whole).map((p) => p.id));
+    this.seeThrough = this.sideView() ? null : new SeeThrough(this, this.pieces.standing ?? [], solidPerches, whole);
     this.setRealms(this.transport.kind === 'edge' ? this.realms : { open: [...GATED_ROOMS], portal: true, night: null });
     this.arcade = arcadeFor(room, {
       scene: this,

@@ -64,6 +64,7 @@ import type { Thermal } from '../src/thermal';
 import type { Downdraft } from '../src/movers';
 import { KIT_ART } from '../src/kitArt';
 import { FROM_STUMP_AT, FROM_STUMP_SPAWN } from '../src/party/ids';
+import { BOWLING_LANE } from '../src/party/tag';
 
 export {
   HALL_CX,
@@ -193,6 +194,17 @@ export const HALL_ROOTED: readonly HallWay[] = HALL_GROWN.filter((id) => !atFron
  * grown-over ways.
  */
 export const TRUNK_ROOTS = { dx: 9, dy: 80, scale: 1.5 } as const;
+/**
+ * The top of those roots (OP-530), read off their art (GROWN_ART, 320 px square: across, and how far down
+ * its first solid pixel is), end to end. The cut round them left the floor running on down over them, and
+ * an owl holding down walked in behind them from the floor above; they went see-through over it, and the
+ * lit, open arch showed again with no sign (the QA walk, Dec 28). They are drawn whole now (RoomPiece.whole),
+ * and the floor stops at their top (rootsInset).
+ */
+const ROOTS_ART_TOP: ReadonlyArray<readonly [number, number]> = [
+  [8, 275], [24, 221], [40, 180], [48, 133], [64, 108], [80, 77], [96, 71], [120, 56], [144, 46], [176, 45],
+  [208, 48], [232, 54], [248, 81], [264, 107], [280, 128], [288, 136], [296, 233], [312, 278],
+];
 /** Whether a way stands at one of the oval's two ends, the rim running up and down beside it. */
 const atEnd = (id: HallWay) => {
   const n = rimNormal(angleAt(wayS(id)));
@@ -208,9 +220,56 @@ function hollowFloor(): Polygon {
   const n = Math.round(RIM_LENGTH / 40);
   for (let i = 0; i < n; i++) {
     const s = (i / n) * RIM_LENGTH;
-    out.push(rimAt(s, Math.max(floorInset(s, IDOL_LEVELS, HALL_ROOTED), backWallInset(s))));
+    out.push(rimAt(s, rootsInset(s, Math.max(floorInset(s, IDOL_LEVELS, HALL_ROOTED), backWallInset(s)))));
   }
   return out;
+}
+
+/** The trunk's roots' top in the room (ROOTS_ART_TOP where TRUNK_ROOTS stands them), left to right. */
+export const TRUNK_ROOTS_TOP: readonly Vec2[] = (() => {
+  const at = wayAt('to-party');
+  const foot = { x: at.x + TRUNK_ROOTS.dx, y: at.y + TRUNK_ROOTS.dy };
+  const art = KIT_ART[GROWN_ART]!;
+  return ROOTS_ART_TOP.map(([ax, ay]) => ({
+    x: Math.round(foot.x + (ax - art.w / 2) * TRUNK_ROOTS.scale),
+    y: Math.round(foot.y - (art.h - ay) * TRUNK_ROOTS.scale),
+  }));
+})();
+
+/**
+ * How far down the floor runs over the trunk's roots at `x` (room y), or none where they don't stand: their
+ * top, but under the end of the bowling lane, which runs out over their left shoulder, no higher than just
+ * below the lane, so the lane and its pins stay on the floor.
+ */
+export function rootsFloorY(x: number): number | null {
+  const pts = TRUNK_ROOTS_TOP;
+  if (x < pts[0]!.x || x > pts[pts.length - 1]!.x) return null;
+  // The highest of their top a floor step either side (ROOTS_REACH): the floor's edge runs straight between
+  // its points, 40 px apart round the rim, and must not dip below their top between two of them.
+  let top = Number.POSITIVE_INFINITY;
+  for (let dx = -ROOTS_REACH; dx <= ROOTS_REACH; dx += 4) top = Math.min(top, rootsTopAt(x + dx));
+  top -= 6;
+  return x <= BOWLING_LANE.x + BOWLING_LANE.w + 30 ? Math.max(top, BOWLING_LANE.y + BOWLING_LANE.h + 15) : top;
+}
+/** How far either side rootsFloorY looks: a floor step round the rim (40 px) and a little over. */
+const ROOTS_REACH = 28;
+/** Their top at `x` (room y), along TRUNK_ROOTS_TOP; their end's height past either end. */
+function rootsTopAt(x: number): number {
+  const pts = TRUNK_ROOTS_TOP;
+  if (x <= pts[0]!.x) return pts[0]!.y;
+  for (let i = 1; i < pts.length; i++) {
+    const a = pts[i - 1]!;
+    const b = pts[i]!;
+    if (x <= b.x) return a.y + ((b.y - a.y) * (x - a.x)) / (b.x - a.x);
+  }
+  return pts[pts.length - 1]!.y;
+}
+
+/** The floor's inset at `s` round the rim, `inset` or as far further in as it takes to stand above the trunk's roots (rootsFloorY). */
+function rootsInset(s: number, inset: number): number {
+  let d = inset;
+  for (let p = rimAt(s, d), y = rootsFloorY(p.x); y !== null && p.y > y && d < inset + 600; p = rimAt(s, d), y = rootsFloorY(p.x)) d += 4;
+  return d;
 }
 
 /**
@@ -393,7 +452,7 @@ const PIECES: RoomPiece[] = HALL_WAYS.flatMap((id): RoomPiece[] => {
   // (at the front the wall's top runs on over it instead, HALL_ROOTED), but over the trunk's painted arch (TRUNK_ROOTS).
   if (!key && id === 'to-party') {
     const at = wayAt(id);
-    return [{ id: `${id}-grown`, key: GROWN_ART, x: at.x + TRUNK_ROOTS.dx, y: at.y + TRUNK_ROOTS.dy, scale: TRUNK_ROOTS.scale }];
+    return [{ id: `${id}-grown`, key: GROWN_ART, x: at.x + TRUNK_ROOTS.dx, y: at.y + TRUNK_ROOTS.dy, scale: TRUNK_ROOTS.scale, whole: true }];
   }
   if (!key) return HALL_ROOTED.includes(id) ? [{ id: `${id}-grown`, key: GROWN_ART, ...grownFoot(id) }] : [];
   if (id === 'down') {
@@ -614,7 +673,11 @@ const SPAWNS: Record<string, Vec2> = {
   default: { x: HALL_CX, y: HALL_CY + sized(260) },
   [STUMP_SPAWN]: { x: Math.round((Math.min(...WEST_STUMP.area.map((p) => p.x)) + Math.max(...WEST_STUMP.area.map((p) => p.x))) / 2), y: RUN_Y },
   'from-lobby': wayAt('up', ARRIVE),
-  'from-party': wayAt('to-party', arriveAt('to-party')),
+  // On the floor just above the trunk's roots (OP-530): the arrival spot in front of the way was in its arch, behind them.
+  'from-party': (() => {
+    const at = wayAt('to-party', arriveAt('to-party'));
+    return { x: at.x, y: Math.round(Math.min(at.y, (rootsFloorY(at.x) ?? at.y) - 50)) };
+  })(),
   'from-under': wayAt('down', 330),
   // Back from a party game (OP-314): in front of the Old Stump (src/party/ids.ts).
   [FROM_STUMP_SPAWN]: { ...FROM_STUMP_AT },
