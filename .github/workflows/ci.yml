@@ -294,7 +294,7 @@ jobs:
     # measured time, so the limit leaves room for that.
     timeout-minutes: 30
     strategy:
-      fail-fast: true
+      fail-fast: false # TEMPORARY on this branch only, to see every newly run test; reverted before merge
       matrix:
         shard: [1, 2, 3, 4, 5, 6, 7, 8, 9, 10, 11, 12, 13, 14, 15, 16, 17, 18, 19, 20]
     steps:
