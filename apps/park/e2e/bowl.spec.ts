@@ -83,28 +83,28 @@ test.describe('bowling on a narrow screen (OP-531)', () => {
           .map((el) => el.className || el.tagName);
       });
       expect(covered).toEqual([]);
-      await doAction(page, 'bowl:roll');
       // While the pins fall the camera aims along the lane so that every pin is in its view. Checked where it
-      // aims, from one look at the page: the camera eases a share of the way each frame, so a runner drawing
-      // a few frames a second could still be on its way when the pins settle (a very slow phone the same).
-      // One poll from the roll on, keeping what it saw while the pins fell: on a slow runner the 1.4 s of
-      // settling can pass between one look for it and the next.
+      // aims: the camera eases a share of the way each frame, so a runner drawing a few frames a second could
+      // still be on its way when the pins settle (a very slow phone the same). Watched from inside the page
+      // every 20 ms from just before the roll, keeping the first look at the pins falling: on a busy runner the
+      // 1.4 s of settling came and went between two of the test's own looks (#364, Dec 27 and 28).
       const pins = BOWL_PINS.map((p) => p.x);
+      await page.evaluate((xs) => {
+        const w = window as unknown as { bowlAimSeen?: string };
+        delete w.bowlAimSeen;
+        const look = setInterval(() => {
+          const cam = window.owlPark.camera();
+          const s = window.owlPark.state();
+          if (!cam || !s || s.bowl?.phase !== 'settling') return;
+          const centre = s.pos.x - cam.follow.x;
+          const out = xs.filter((x) => x < centre - cam.viewW / 2 || x > centre + cam.viewW / 2);
+          w.bowlAimSeen = out.length === 0 ? 'all pins in view' : `pins out of view at ${out.join(', ')} (aimed at ${Math.round(centre)}, view ${Math.round(cam.viewW)} wide)`;
+          clearInterval(look);
+        }, 20);
+      }, pins);
+      await doAction(page, 'bowl:roll');
       await expect
-        .poll(
-          () =>
-            page.evaluate((xs) => {
-              const w = window as unknown as { bowlAimSeen?: string };
-              const cam = window.owlPark.camera();
-              const s = window.owlPark.state();
-              if (!cam || !s || s.bowl?.phase !== 'settling') return w.bowlAimSeen ?? 'not settling yet';
-              const centre = s.pos.x - cam.follow.x;
-              const out = xs.filter((x) => x < centre - cam.viewW / 2 || x > centre + cam.viewW / 2);
-              w.bowlAimSeen = out.length === 0 ? 'all pins in view' : `pins out of view at ${out.join(', ')} (aimed at ${Math.round(centre)}, view ${Math.round(cam.viewW)} wide)`;
-              return w.bowlAimSeen;
-            }, pins),
-          { timeout: 10_000, intervals: [20] },
-        )
+        .poll(() => page.evaluate(() => (window as unknown as { bowlAimSeen?: string }).bowlAimSeen ?? 'not settling yet'), { timeout: 15_000 })
         .toBe('all pins in view');
     });
   }
