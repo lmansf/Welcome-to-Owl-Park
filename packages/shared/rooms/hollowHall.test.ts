@@ -51,6 +51,7 @@ import {
   BACK_FLOOR_Y,
   BACK_OPENINGS,
   BACK_TELESCOPE,
+  TELESCOPE_FEET_Y,
   backWallInset,
 } from './hollowHall';
 import { ANCHORS, HALL_IDOL_REALMS, ROOMS, TREE_REALMS, roomOnMap } from './index';
@@ -597,6 +598,15 @@ describe("the floor stops at the painted back wall's foot (OP-533)", () => {
       expect(onFloor(top), `${x}: up the painted wall`).toBe(false);
       expect(onFloor({ x, y: BACK_FLOOR_Y + 30 }), `${x}: the painted floor`).toBe(true);
     }
+  });
+
+  it('at the telescope the floor runs up to its feet, and not on up the wall behind it or onto the roots beside it', () => {
+    // From its left side to just past it: further right, the knothole's own way up begins.
+    for (let x = BACK_TELESCOPE.x - 120; x <= BACK_TELESCOPE.x + 20; x += 10) {
+      expect(onFloor({ x, y: TELESCOPE_FEET_Y - 20 }), `${x}: up the wall behind the telescope`).toBe(false);
+      expect(onFloor({ x, y: BACK_FLOOR_Y + 30 }), `${x}: the painted floor`).toBe(true);
+    }
+    expect(onFloor({ x: BACK_TELESCOPE.x, y: TELESCOPE_FEET_Y + 5 }), 'at its feet').toBe(true);
   });
 
   it('every way out at the back, the leaf piles by the knothole and the telescope can still be reached', () => {

@@ -221,15 +221,20 @@ function hollowFloor(): Polygon {
 export const BACK_FLOOR_Y = 490;
 /** The Party Grove's telescope beside the knothole (plazaFloor.ts, the hall-stars cluster; hollowHall.test.ts holds the two together). */
 export const BACK_TELESCOPE: Vec2 = { x: 2440, y: 380 };
+/** How far up the floor runs at the telescope: to its feet, just behind where an owl stands to look through it. */
+export const TELESCOPE_FEET_Y = BACK_TELESCOPE.y - 10;
 /**
  * The ways up the painted wall that stay: the back's doorways (the knothole up to the Treetop Commons, the
  * treehouse clearing's and the glass realm's doorways), each as wide as its doorway, and the telescope
  * beside the knothole, which stands up on the wall's roots. `s` round the rim, `flat` how far either side
- * the floor runs right up to the rim, `ease` how far past that it comes back down to the painted line.
+ * the floor runs right up to the rim (or up to `y`, where one is given), `ease` how far past that it comes
+ * back down to the painted line.
  */
-export const BACK_OPENINGS: ReadonlyArray<{ id: string; s: number; flat: number; ease: number }> = [
+export const BACK_OPENINGS: ReadonlyArray<{ id: string; s: number; flat: number; ease: number; y?: number }> = [
   ...(['up', 'to-grove', 'to-glass'] as const).map((id) => ({ id, s: wayS(id), flat: id === 'up' ? 120 : 170, ease: 150 })),
-  { id: 'telescope', s: nearestS(BACK_TELESCOPE), flat: 60, ease: 100 },
+  // Up to the telescope's feet and no further (OP-533, the QA walk of Dec 27): run up to the rim there, the
+  // floor took an owl on up the wall behind the telescope, half hidden by it, and onto the roots beside it.
+  { id: 'telescope', s: nearestS(BACK_TELESCOPE), flat: 40, ease: 80, y: TELESCOPE_FEET_Y },
 ];
 
 /** Where along the rim (s) lies nearest `p`, to 10 px. */
@@ -253,14 +258,16 @@ export function backWallInset(s: number): number {
   const rim = rimAt(s);
   const up = -rimNormal(t).y;
   if (up < 0.8 || rim.y >= BACK_FLOOR_Y) return 0;
-  let open = 0;
+  // The painted line, raised at each opening toward the rim, or toward the opening's own height where it has one.
+  let line = BACK_FLOOR_Y;
   for (const o of BACK_OPENINGS) {
     let d = Math.abs(s - o.s);
     d = Math.min(d, RIM_LENGTH - d);
     const k = d <= o.flat ? 1 : d < o.flat + o.ease ? (1 + Math.cos((Math.PI * (d - o.flat)) / o.ease)) / 2 : 0;
-    open = Math.max(open, k);
+    const top = Math.max(o.y ?? rim.y, rim.y);
+    line = Math.min(line, BACK_FLOOR_Y - k * (BACK_FLOOR_Y - top));
   }
-  return ((BACK_FLOOR_Y - rim.y) / up) * (1 - open);
+  return Math.max(0, (line - rim.y) / up);
 }
 
 /** How far in from the rim a way's arrivals stand, and its marker. */
