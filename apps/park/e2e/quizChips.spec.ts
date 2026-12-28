@@ -24,28 +24,28 @@ async function stood(page: Page): Promise<void> {
 }
 
 /** Whether a room point is on screen, with the room (not the HUD) under it. */
-async function onCanvas(page: Page, p: { x: number; y: number }): Promise<boolean> {
+async function onCanvas(page: Page, p: { x: number; y: number }, foot: number): Promise<boolean> {
   const s = await toScreen(page, p.x, p.y);
   const size = page.viewportSize()!;
-  if (s.x < 24 || s.y < 90 || s.x > size.width - 24 || s.y > size.height - 160) return false;
+  if (s.x < 24 || s.y < 90 || s.x > size.width - 24 || s.y > size.height - foot) return false;
   return page.evaluate(([x, y]) => document.elementFromPoint(x!, y!)?.tagName === 'CANVAS', [s.x, s.y]);
 }
 
 /** The room points of `points` that are on screen with the room under them, read in one look at the page. */
-async function allOnCanvas(page: Page, points: Array<{ x: number; y: number }>): Promise<Array<{ x: number; y: number }>> {
+async function allOnCanvas(page: Page, points: Array<{ x: number; y: number }>, foot: number): Promise<Array<{ x: number; y: number }>> {
   const size = page.viewportSize()!;
   return page.evaluate(
-    ({ points, w, h }) => {
+    ({ points, w, h, foot }) => {
       const cam = window.owlPark.camera();
       if (!cam) return [];
       return points.filter((p) => {
         const x = ((p.x - cam.viewX) * cam.zoom) / cam.dpr;
         const y = ((p.y - cam.viewY) * cam.zoom) / cam.dpr;
-        if (x < 24 || y < 90 || x > w - 24 || y > h - 160) return false;
+        if (x < 24 || y < 90 || x > w - 24 || y > h - foot) return false;
         return document.elementFromPoint(x, y)?.tagName === 'CANVAS';
       });
     },
-    { points, w: size.width, h: size.height },
+    { points, w: size.width, h: size.height, foot },
   );
 }
 
@@ -53,10 +53,12 @@ async function allOnCanvas(page: Page, points: Array<{ x: number; y: number }>):
 async function walkOnto(page: Page, isMobile: boolean, z: keyof typeof PLATES): Promise<void> {
   const r = PLATES[z];
   const aim = { x: r.x + r.w / 2, y: r.y + r.h / 2 };
+  // How far up from the screen's foot to keep: over a phone's thumbstick, and over a computer's bottom row only.
+  const foot = isMobile ? 160 : 80;
   for (let i = 0; i < 14; i++) {
     const at = (await state(page)).pos;
     if (Math.abs(at.x - aim.x) < r.w / 2 - 10 && Math.abs(at.y - aim.y) < r.h / 2 - 10) return;
-    if (await onCanvas(page, aim)) {
+    if (await onCanvas(page, aim, foot)) {
       await press(page, isMobile, aim);
     } else {
       // The farthest open floor on the way, or a little to either side of it: the arcade's walk-there chip
@@ -65,7 +67,10 @@ async function walkOnto(page: Page, isMobile: boolean, z: keyof typeof PLATES): 
       for (const side of [0, -120, 120, -240, 240]) {
         for (let k = 20; k >= 1; k--) way.push({ x: at.x + ((aim.x - at.x) * k) / 20 + (side * k) / 20, y: at.y + ((aim.y - at.y) * k) / 20 });
       }
-      const to = await openGround(page, await allOnCanvas(page, way));
+      const open = await allOnCanvas(page, way, foot);
+      const to = await openGround(page, open).catch((e: Error) => {
+        throw new Error(`${e.message}: the owl at ${Math.round(at.x)},${Math.round(at.y)}, plate ${z}, ${open.length} of ${way.length} points on screen`);
+      });
       await press(page, isMobile, to);
     }
     await stood(page);
