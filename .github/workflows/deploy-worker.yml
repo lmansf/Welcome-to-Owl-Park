@@ -88,6 +88,11 @@ jobs:
           VITE_TICKETS_URL: ${{ vars.VITE_TICKETS_URL || 'https://nvzhyb-kr.myshopify.com/products/day-ticket' }}
       - name: Check the page holds no database client or key (OP-150)
         run: pnpm security:bundle
+      # The live page's bundles go up with the new ones (tools/deploy/keep-live-assets.mjs): a page opened before
+      # the deploy, or one an old copy of the Worker answers while the new one spreads, still finds its own.
+      # It never fails the deploy.
+      - name: Keep the live park's script bundles for one more deploy
+        run: node tools/deploy/keep-live-assets.mjs apps/park/dist "${{ vars.VITE_SITE_URL || 'https://exploreowlpark.com' }}"
       - name: Deploy Worker, Durable Object and static assets
         uses: cloudflare/wrangler-action@v3
         with:
