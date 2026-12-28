@@ -93,6 +93,18 @@ jobs:
       # It never fails the deploy.
       - name: Keep the live park's script bundles for one more deploy
         run: node tools/deploy/keep-live-assets.mjs apps/park/dist "${{ vars.VITE_SITE_URL || 'https://exploreowlpark.com' }}"
+      # E-001 (the loading gap after one deploy of Dec 28): reads the live page and the main script it names
+      # every 5 s, from here until three minutes after the page names the new build's (tools/deploy/watch-live.mjs).
+      # It runs in the background inside this job, so it waits for no other machine and holds up no step. It
+      # sends and prints no secret, and never fails the deploy. Its log is shown by the last step.
+      - name: Start watching the live park through the deploy (reads only)
+        continue-on-error: true
+        env:
+          QUEUED_SINCE: ${{ github.event.head_commit.timestamp }}
+        run: |
+          nohup node tools/deploy/watch-live.mjs apps/park/dist "${{ vars.VITE_SITE_URL || 'https://exploreowlpark.com' }}" \
+            > "$RUNNER_TEMP/watch-live.log" 2>&1 &
+          echo $! > "$RUNNER_TEMP/watch-live.pid"
       - name: Deploy Worker, Durable Object and static assets
         uses: cloudflare/wrangler-action@v3
         with:
@@ -211,3 +223,21 @@ jobs:
           accountId: ${{ secrets.CLOUDFLARE_ACCOUNT_ID }}
           workingDirectory: apps/edge
           command: secret list
+      # The watch above: waits for it to finish (at most four minutes, then stops it), then shows its log here
+      # and in the run's summary. Runs even when a step failed. Never fails the run.
+      - name: Show what the live park answered through the deploy
+        if: always()
+        continue-on-error: true
+        timeout-minutes: 5
+        run: |
+          pid=$(cat "$RUNNER_TEMP/watch-live.pid" 2>/dev/null || true)
+          if [ -n "$pid" ]; then
+            for _ in $(seq 1 240); do kill -0 "$pid" 2>/dev/null || break; sleep 1; done
+            kill "$pid" 2>/dev/null && echo "watch-live: stopped at the four-minute limit." >> "$RUNNER_TEMP/watch-live.log" || true
+          fi
+          if [ -f "$RUNNER_TEMP/watch-live.log" ]; then
+            cat "$RUNNER_TEMP/watch-live.log"
+            { echo '### The live park through the deploy'; echo '```'; tail -n 200 "$RUNNER_TEMP/watch-live.log"; echo '```'; } >> "$GITHUB_STEP_SUMMARY"
+          else
+            echo "watch-live: no log (the watch did not start)."
+          fi
