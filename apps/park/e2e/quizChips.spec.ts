@@ -41,10 +41,15 @@ async function walkOnto(page: Page, isMobile: boolean, z: keyof typeof PLATES): 
     if (await onCanvas(page, aim)) {
       await press(page, isMobile, aim);
     } else {
-      const way: Array<{ x: number; y: number }> = [];
-      for (let k = 20; k >= 1; k--) way.push({ x: at.x + ((aim.x - at.x) * k) / 20, y: at.y + ((aim.y - at.y) * k) / 20 });
+      // The farthest open floor on the way, or a little to either side of it: the arcade's walk-there chip
+      // and the feather at the idol's feet can stand over the whole of the straight way from the owl.
       const shown: Array<{ x: number; y: number }> = [];
-      for (const p of way) if (await onCanvas(page, p)) shown.push(p);
+      for (const side of [0, -120, 120, -240, 240]) {
+        for (let k = 20; k >= 1; k--) {
+          const p = { x: at.x + ((aim.x - at.x) * k) / 20 + (side * k) / 20, y: at.y + ((aim.y - at.y) * k) / 20 };
+          if (await onCanvas(page, p)) shown.push(p);
+        }
+      }
       const to = await openGround(page, shown);
       await press(page, isMobile, to);
     }

@@ -40,7 +40,8 @@ test.describe('when the park cannot connect (OP-406, OP-407)', () => {
     await alongTheHall(page, CABINET.flight.x, CABINET.flight.y);
     await doAction(page, 'cabinet-flight');
     await expect(page.getByText(ROOM_DOWN)).toBeVisible({ timeout: 3_000 });
-    await expect(page.locator('.arcade [data-howto]')).toHaveCount(0);
+    // The arcade's screen is built with the HUD; its how-to card shows only once a run starts.
+    await expect(page.locator('.arcade [data-howto]')).toBeHidden();
   });
 
   test('Talk to a quest owl says the park could not connect', async ({ page }) => {
