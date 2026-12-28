@@ -1470,6 +1470,7 @@ export class RoomScene extends Phaser.Scene {
           this.collection.setFeathers(total);
           if (item) void this.collection.refresh();
         },
+        ownOwlOnScreen: () => this.ownOwlOnScreen(),
       });
     }
     if (room.id === TAG_ROOM && !this.sideView()) {
@@ -5413,11 +5414,16 @@ export class RoomScene extends Phaser.Scene {
     for (const { t, img } of this.parallax) this.placeParallax(t, img);
   }
 
-  /**
-   * The visitor's own owl as drawn now (room px): from its feet, up in the air as it flies, to the top
-   * of its head or hat, and as wide as its body or two thirds of its height, whichever is more. Null
-   * before it has one. What a course's tips keep off (OP-512).
-   */
+  /** The visitor's own owl on the screen (CSS px from the window's top left), as drawn now; null before it has one. */
+  private ownOwlOnScreen(): { left: number; right: number; top: number; bottom: number } | null {
+    const owl = this.ownOwlBox();
+    const v = this.cameras.main.worldView;
+    if (!owl || !(v.width > 0 && v.height > 0)) return null;
+    const sx = window.innerWidth / v.width;
+    const sy = window.innerHeight / v.height;
+    return { left: (owl.left - v.x) * sx, top: (owl.top - v.y) * sy, right: (owl.right - v.x) * sx, bottom: (owl.bottom - v.y) * sy };
+  }
+
   /**
    * The visitor's own owl on the screen (CSS px), for the chips to keep off (OP-527): on an upright
    * phone the arcade's chip at the Great Hollow's top edge lay over the owl arriving at the knothole.
@@ -5432,6 +5438,11 @@ export class RoomScene extends Phaser.Scene {
     return [{ left: snap((owl.left - v.x) * sx), top: snap((owl.top - v.y) * sy), right: snap((owl.right - v.x) * sx), bottom: snap((owl.bottom - v.y) * sy) }];
   }
 
+  /**
+   * The visitor's own owl as drawn now (room px): from its feet, up in the air as it flies, to the top
+   * of its head or hat, and as wide as its body or two thirds of its height, whichever is more. Null
+   * before it has one. What a course's tips keep off (OP-512).
+   */
   private ownOwlBox(): Box | null {
     if (!this.me) return null;
     const feet = this.me.y - this.me.flightHeight();
