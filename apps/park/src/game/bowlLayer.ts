@@ -31,6 +31,7 @@ import {
   type BowlRoll,
   type Vec2,
 } from '@owl-park/shared';
+import { bowlLookX } from './bowlCamera';
 import { laneArt } from './standIn';
 import { workBoxesShown } from './workBoxes';
 
@@ -67,7 +68,7 @@ export interface BowlDebug {
 }
 
 const CSS = `
-#hud .bowl-line{position:absolute;z-index:11;left:50%;transform:translateX(-50%);top:calc(max(12px,env(safe-area-inset-top)) + 64px);max-width:min(460px,calc(calc(100vw/var(--vz,1)) - 24px));padding:8px 14px;border-radius:999px;background:rgba(12,30,54,.92);border:1px solid rgba(255,211,106,.6);color:#F6F1E3;font-size:15px;line-height:1.3;text-align:center;pointer-events:none;box-shadow:0 6px 22px rgba(0,0,0,.4)}
+#hud .bowl-line{position:absolute;z-index:11;left:50%;transform:translateX(-50%);top:var(--bowl-top,calc(max(12px,env(safe-area-inset-top)) + 64px));max-width:min(460px,calc(calc(100vw/var(--vz,1)) - 24px));padding:8px 14px;border-radius:999px;background:rgba(12,30,54,.92);border:1px solid rgba(255,211,106,.6);color:#F6F1E3;font-size:15px;line-height:1.3;text-align:center;pointer-events:none;box-shadow:0 6px 22px rgba(0,0,0,.4)}
 `;
 let styled = false;
 
@@ -270,6 +271,11 @@ export class BowlLayer {
       root.appendChild(this.line);
     }
     this.line.textContent = text;
+  }
+
+  /** The x the camera centres on while a game is on, for a view `viewW` room px wide; null to follow the owl (OP-531). */
+  lookX(viewW: number): number | null {
+    return bowlLookX(this.phase, this.o.myPos().x, this.ball.visible ? this.ball.x : null, viewW);
   }
 
   state(): BowlDebug {

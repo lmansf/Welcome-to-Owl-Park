@@ -1228,6 +1228,19 @@ export class RoomScene extends Phaser.Scene {
     this.camAt.y = this.sideCam.y;
   }
 
+  /**
+   * While a game of pinecone bowling is on, the camera looks along the lane (OP-531, bowlCamera.ts): the
+   * owl and the pins both in view where they fit, else the owl, the rolling pinecone and the falling pins
+   * in turn. The engine's follow eases there, as it eases after the owl.
+   */
+  private frameBowlCam(): void {
+    if (seenFromSide(this.room)) return;
+    const cam = this.cameras.main;
+    const look = this.bowl?.lookX(cam.width / cam.zoom) ?? null;
+    const off = look === null ? 0 : this.me.x - look;
+    if (cam.followOffset.x !== off) cam.followOffset.x = off;
+  }
+
   /** Whether the owl stands still: no walk under way, no key or stick held, on the ground. */
   private still(): boolean {
     return !this.me.walking && !this.keys?.direction() && this.flier.air.s === GROUNDED;
@@ -1581,6 +1594,7 @@ export class RoomScene extends Phaser.Scene {
     this.posOverlay?.frame(this.me.pos, now, this.room.id, pace);
     this.tag?.update(now);
     this.bowl?.update(now);
+    this.frameBowlCam();
     this.frameWallLook(now);
     // The guardian sorted for the owl first (OP-497): an owl it is drawn behind is not one it hides.
     this.guardian?.sortFor(this.me.pos);

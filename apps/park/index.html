@@ -22,21 +22,30 @@
         }, true);
         addEventListener('unhandledrejection', function () { report('rejection'); });
       })();
-      // A page kept from an earlier deploy points at a script bundle that is gone: fetch the page
-      // afresh, at most once a minute, instead of staying blank.
+      // A page kept from an earlier deploy points at a script bundle that is gone, and for a few minutes
+      // after a deploy a new page can ask for a bundle that has not reached this part of the network yet
+      // (Dec 28): fetch the page afresh, waiting longer each time, before the recovery card shows. The
+      // tries are counted for five minutes, so a page that keeps failing gets the card, not a loop.
       addEventListener('error', function (e) {
         var t = e.target;
-        if (!t || t.tagName !== 'SCRIPT' || !/\/assets\//.test(t.src || '')) return;
+        // The built page's bundles are under /assets/; the dev server's page loads /src/main.ts instead.
+        if (!t || t.tagName !== 'SCRIPT' || !/\/assets\/|\/src\/main\.ts$/.test(t.src || '')) return;
+        var waits = [2000, 6000, 15000, 30000, 60000];
+        var tries;
         try {
-          var last = Number(sessionStorage.getItem('owl-park:refetched') || 0);
-          if (Date.now() - last < 60000) return;
-          sessionStorage.setItem('owl-park:refetched', String(Date.now()));
+          var kept = JSON.parse(sessionStorage.getItem('owl-park:refetched') || 'null');
+          tries = kept && typeof kept.n === 'number' && Date.now() - kept.at < 300000 ? kept.n : 0;
+          if (tries >= waits.length) return;
+          sessionStorage.setItem('owl-park:refetched', JSON.stringify({ n: tries + 1, at: Date.now() }));
         } catch (_) {
           return;
         }
-        var u = new URL(location.href);
-        u.searchParams.set('fresh', String(Date.now()));
-        location.replace(u.toString());
+        window.__owlParkRefetching = true;
+        setTimeout(function () {
+          var u = new URL(location.href);
+          u.searchParams.set('fresh', String(Date.now()));
+          location.replace(u.toString());
+        }, waits[tries]);
       }, true);
     </script>
     <meta name="viewport" content="width=device-width, initial-scale=1, maximum-scale=1, user-scalable=no, viewport-fit=cover" />
@@ -220,6 +229,10 @@
         var card = loader.querySelector('[data-load-recovery]');
         var watch = new MutationObserver(function () {
           if (!loader.hidden && !loader.classList.contains('out')) return;
+          // Loaded: a later failure starts its tries afresh.
+          try {
+            sessionStorage.removeItem('owl-park:refetched');
+          } catch (_) {}
           clearTimeout(timer);
           watch.disconnect();
           removeEventListener('error', failed, true);
@@ -229,6 +242,8 @@
         });
         function show() {
           if (loader.hidden || loader.classList.contains('out')) return;
+          // The page is about to be fetched afresh (the script above): the load screen stays until then.
+          if (window.__owlParkRefetching) return;
           loader.classList.add('stuck');
           card.hidden = false;
         }

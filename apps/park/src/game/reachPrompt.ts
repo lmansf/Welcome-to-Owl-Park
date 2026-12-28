@@ -44,6 +44,20 @@ export function promptPlace(feet: { x: number; y: number }, sign: { left: number
   return { x: feet.x, y: inWay ? sign.bottom + UNDER_SIGN_PX * s : y };
 }
 
+/** How far in from the screen's sides the prompt keeps (CSS px). */
+const SIDE_PX = 8;
+
+/**
+ * Where the middle of a prompt `wide` across goes (room px) so it reads whole on screen (OP-540): at `x`,
+ * or moved in from a side of the view (`left` to `right`) it would run off, by at least `margin`. A
+ * prompt wider than the view keeps its middle on the view's.
+ */
+export function keptInside(x: number, wide: number, left: number, right: number, margin: number): number {
+  const half = wide / 2;
+  if (wide + 2 * margin >= right - left) return (left + right) / 2;
+  return Math.min(Math.max(x, left + margin + half), right - margin - half);
+}
+
 export class ReachPrompt {
   private readonly text: Phaser.GameObjects.Text;
   private words: string | null = null;
@@ -110,6 +124,9 @@ export class ReachPrompt {
     }
     if (this.words === null && this.text.alpha === 0) return;
     const at = this.at();
-    this.text.setPosition(at.x, keptAbove(at.y, this.text.displayHeight, this.floor()));
+    // Kept whole across the screen (OP-540): by the room's edge, "E: Climb (closed for now)" ran off it.
+    const view = this.scene.cameras.main.worldView;
+    const x = view.width > 0 ? keptInside(at.x, this.text.displayWidth, view.left, view.right, SIDE_PX * s) : at.x;
+    this.text.setPosition(x, keptAbove(at.y, this.text.displayHeight, this.floor()));
   }
 }
