@@ -1,5 +1,6 @@
 import type { Page } from '@playwright/test';
 import { expect, test } from './fixtures';
+import { COURSE_WORDS } from '../src/ui/courseWords';
 import { openPark, state } from './helpers';
 
 /**
@@ -149,7 +150,7 @@ test.describe('the parkour courses (OP-224)', () => {
     // At the bank where the walk first ends, past the fern hollow (OP-361): what a fall does. One tip at a time.
     await walkTo(page, 1000, 770);
     await walkTo(page, 1960, 770);
-    await expect.poll(async () => (await state(page)).tipShown, { timeout: 10_000 }).toBe('Bramble sends you back to your checkpoint. Cross on the leaves.');
+    await expect.poll(async () => (await state(page)).tipShown, { timeout: 10_000 }).toBe(COURSE_WORDS.tips.pit['canopy']);
     // The ink course's own first things: its stones.
     await openPark(page, { room: 'brush-1', spawn: 'from-gate', kit: '1' });
     await expect.poll(async () => (await state(page)).tipShown, { timeout: 10_000 }).toContain('Find all 4 seals, then reach the finish.');
