@@ -76,10 +76,14 @@ async function watchPeer(page: Page, ms: number): Promise<Array<{ x: number; y: 
     (span) =>
       new Promise<Array<{ x: number; y: number }>>((done) => {
         const seen: Array<{ x: number; y: number }> = [];
-        const look = setInterval(() => {
+        const sample = () => {
           const p = window.owlPark.state()?.peers[0];
           if (p) seen.push({ x: p.pos.x, y: p.pos.y });
-        }, 100);
+        };
+        // The first look at once, before the move it watches for gets here: a first look 100 ms in came after the
+        // walk had started, and a walk of a few owl lengths then read as too short (#364, Dec 28).
+        sample();
+        const look = setInterval(sample, 100);
         setTimeout(() => {
           clearInterval(look);
           done(seen);
