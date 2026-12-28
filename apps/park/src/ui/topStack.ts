@@ -54,6 +54,8 @@ const STANDING = '[data-ribbon], .spectator.show, .welcome.show, .nest-welcome.s
 /** What is placed in the middle, in the order it is placed: the course's objective strip, then the notices. */
 const STRIP = '#objective-strip';
 const NOTICES = '.notices';
+/** Pinecone bowling's line (bowlLayer.ts): under an activity's cards and the keepers' ribbon, not over them (OP-531). */
+const BOWL_LINE = '.bowl-line';
 
 const onScreen = (el: Element): Box | null => {
   const r = el.getBoundingClientRect();
@@ -85,6 +87,15 @@ export function watchTopStack(root: HTMLElement): { place(): void } {
       root.style.setProperty('--strip-top', `${top}px`);
       others.push({ left: mid - wide / 2, right: mid + wide / 2, top, bottom: top + tall });
     }
+    const bowl = root.querySelector<HTMLElement>(BOWL_LINE);
+    const bowlBox = bowl ? onScreen(bowl) : null;
+    if (bowlBox) {
+      const wide = bowlBox.right - bowlBox.left;
+      const tall = bowlBox.bottom - bowlBox.top;
+      const top = clearTop({ left: mid - wide / 2, wide, tall }, base, others);
+      root.style.setProperty('--bowl-top', `${top}px`);
+      others.push({ left: mid - wide / 2, right: mid + wide / 2, top, bottom: top + tall });
+    }
     const notices = root.querySelector<HTMLElement>(NOTICES);
     const noticesBox = notices ? onScreen(notices) : null;
     // No notice up just now: where the next one will come is set from a notice's usual size.
@@ -98,7 +109,7 @@ export function watchTopStack(root: HTMLElement): { place(): void } {
   const moves = new MutationObserver(place);
   const watched = new Set<Element>();
   const watch = () => {
-    for (const el of root.querySelectorAll(`.bar, [data-ribbon], .spectator, .welcome, .nest-welcome, .cards, .tag-btn, ${STRIP}, ${NOTICES}`)) {
+    for (const el of root.querySelectorAll(`.bar, [data-ribbon], .spectator, .welcome, .nest-welcome, .cards, .tag-btn, ${STRIP}, ${BOWL_LINE}, ${NOTICES}`)) {
       if (watched.has(el)) continue;
       watched.add(el);
       sizes.observe(el);

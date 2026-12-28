@@ -257,7 +257,7 @@ declare global {
       /** `asKeys`: walk there as the held keys walk, which never take a doorway by themselves (OP-212). */
       walkTo(x: number, y: number, asKeys?: boolean): void;
       /** The room camera: what of the room it shows, and where on the canvas it draws it (`port`, game pixels). */
-      camera(): { viewX: number; viewY: number; viewW: number; viewH: number; zoom: number; dpr: number; port: { x: number; y: number; w: number; h: number } } | null;
+      camera(): { viewX: number; viewY: number; viewW: number; viewH: number; zoom: number; dpr: number; port: { x: number; y: number; w: number; h: number }; follow: { x: number; y: number } } | null;
       /** Texture resolution actually loaded for an art key (tests check per-device rasterization). */
       textureSize(key: string): { w: number; h: number } | null;
       /** The visitor's collection as this page knows it (null until loaded). */
@@ -895,7 +895,8 @@ window.owlPark = {
     if (!s) return null;
     const c = s.cameras.main;
     const v = c.worldView;
-    return { viewX: v.x, viewY: v.y, viewW: v.width, viewH: v.height, zoom: c.zoom, dpr, port: { x: c.x, y: c.y, w: c.width, h: c.height } };
+    // `follow`: the follow offset, where the camera aims off the owl (OP-531, a game of bowling looking along its lane).
+    return { viewX: v.x, viewY: v.y, viewW: v.width, viewH: v.height, zoom: c.zoom, dpr, port: { x: c.x, y: c.y, w: c.width, h: c.height }, follow: { x: c.followOffset.x, y: c.followOffset.y } };
   },
   textureSize: (key) => {
     if (!game.textures.exists(key)) return null;
