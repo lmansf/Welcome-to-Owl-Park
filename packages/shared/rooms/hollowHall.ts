@@ -208,7 +208,7 @@ function hollowFloor(): Polygon {
   const n = Math.round(RIM_LENGTH / 40);
   for (let i = 0; i < n; i++) {
     const s = (i / n) * RIM_LENGTH;
-    out.push(rimAt(s, Math.max(floorInset(s, IDOL_LEVELS, HALL_ROOTED), backWallInset(s))));
+    out.push(rimAt(s, Math.max(floorInset(s, IDOL_LEVELS, HALL_ROOTED), backWallInset(s), frontEdgeInset(s))));
   }
   return out;
 }
@@ -268,6 +268,61 @@ export function backWallInset(s: number): number {
     line = Math.min(line, BACK_FLOOR_Y - k * (BACK_FLOOR_Y - top));
   }
   return Math.max(0, (line - rim.y) / up);
+}
+
+/**
+ * Where the painted floor ends at the front (room x, room y; OP-539, read off the same painting): below the
+ * bowling lane and either side of the arcade's hatch the planks give way to raised roots and mushrooms, and
+ * past them the dark lower rim. The rim runs on down through all of that, and an owl holding down walked on
+ * over the roots and along the dark rim. The floor stops on this line instead, the front twin of
+ * BACK_FLOOR_Y; between its points the line runs straight, and past either end it keeps the end's height.
+ */
+export const FRONT_FLOOR: readonly Vec2[] = [
+  { x: 1300, y: 2040 },
+  { x: 1500, y: 2010 },
+  { x: 1700, y: 2020 },
+  { x: 1900, y: 2045 },
+  { x: 2400, y: 2085 },
+  { x: 2900, y: 2095 },
+  { x: 3500, y: 2095 },
+  { x: 3800, y: 2075 },
+  { x: 4100, y: 2060 },
+];
+
+/** How far down the painted floor runs at the front at `x` (FRONT_FLOOR). */
+export function frontFloorY(x: number): number {
+  const pts = FRONT_FLOOR;
+  if (x <= pts[0]!.x) return pts[0]!.y;
+  for (let i = 1; i < pts.length; i++) {
+    const a = pts[i - 1]!;
+    const b = pts[i]!;
+    if (x <= b.x) return a.y + ((b.y - a.y) * (x - a.x)) / (b.x - a.x);
+  }
+  return pts[pts.length - 1]!.y;
+}
+
+/**
+ * The ways down past the painted floor's edge that stay: the front's doorways (Brushstroke Bridges' gate,
+ * the arcade's hatch and Blackout Circuit's gate), each as wide as its doorway (BACK_OPENINGS has the fields).
+ */
+export const FRONT_OPENINGS: ReadonlyArray<{ id: string; s: number; flat: number; ease: number }> = (
+  ['course-ink', 'down', 'course-market'] as const
+).map((id) => ({ id, s: wayS(id), flat: id === 'down' ? 100 : 120, ease: 90 }));
+
+/** How far in from the rim the floor stops at `s` for the front's painted edge: up to frontFloorY, but at the openings. */
+export function frontEdgeInset(s: number): number {
+  const rim = rimAt(s);
+  const down = rimNormal(angleAt(s)).y;
+  const line = frontFloorY(rim.x);
+  if (down < 0.5 || rim.y <= line) return 0;
+  let open = 0;
+  for (const o of FRONT_OPENINGS) {
+    let d = Math.abs(s - o.s);
+    d = Math.min(d, RIM_LENGTH - d);
+    const k = d <= o.flat ? 1 : d < o.flat + o.ease ? (1 + Math.cos((Math.PI * (d - o.flat)) / o.ease)) / 2 : 0;
+    open = Math.max(open, k);
+  }
+  return ((rim.y - line) / down) * (1 - open);
 }
 
 /** How far in from the rim a way's arrivals stand, and its marker. */

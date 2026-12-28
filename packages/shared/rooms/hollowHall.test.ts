@@ -53,8 +53,12 @@ import {
   BACK_TELESCOPE,
   TELESCOPE_FEET_Y,
   backWallInset,
+  FRONT_OPENINGS,
+  frontEdgeInset,
+  frontFloorY,
 } from './hollowHall';
 import { ANCHORS, HALL_IDOL_REALMS, ROOMS, TREE_REALMS, roomOnMap } from './index';
+import { BOWL_SPOT } from '../src/party/bowling';
 
 const hall = ROOMS[HALL_ID]!;
 /** The Commons at the back, whose plazas reach the painted back wall (OP-533). */
@@ -90,12 +94,18 @@ describe('the Great Hollow (Nov 7; an oval, Nov 8)', () => {
     expect(HALL_BOWL.face).toBeLessThan(HALL_CY - HALL_RY);
     expect(HALL_CY + HALL_RY + HALL_BOWL.lip).toBeLessThan(hall.size.h);
     // The floor is the oval, but where it is cut in round an idol's base or the roots over a grown-over way,
-    // and along the back, where it stops at the painted wall's foot (OP-533).
+    // and along the back and the front, where it stops at the painted wall's foot (OP-533) and the painted
+    // floor's edge (OP-539).
     for (const p of hall.walkable[0]!) expect(ovalR(p), `${p.x},${p.y}`).toBeLessThanOrEqual(1.001);
-    const offBack = hall.walkable[0]!.filter((p) => p.y > BACK_FLOOR_Y + 2 || ovalR(p) > 0.995);
-    // Mostly the rim: the cuts round the idols' bases and the grown-over ways' roots (the trunk's among
-    // them since OP-530) are the rest.
-    expect(offBack.filter((p) => ovalR(p) > 0.995).length / offBack.length).toBeGreaterThan(0.75);
+    // Where neither of those two stops it, the floor is the rim but for the cuts: its points are taken round
+    // the rim every 40 px, so each one's place along the rim says whether the back or the front stops it there.
+    const pts = hall.walkable[0]!;
+    const free = pts.filter((_, i) => {
+      const s = (i / pts.length) * RIM_LENGTH;
+      return backWallInset(s) === 0 && frontEdgeInset(s) === 0;
+    });
+    expect(free.length).toBeGreaterThan(pts.length / 2);
+    expect(free.filter((p) => ovalR(p) > 0.995).length / free.length).toBeGreaterThan(0.8);
     // Each way out at the front has its opening in the near wall's top.
     for (const id of HALL_WAYS.filter((w) => atFront(w) && w !== 'down' && !HALL_GROWN.includes(w)))
       expect(
@@ -155,8 +165,9 @@ describe('the Great Hollow (Nov 7; an oval, Nov 8)', () => {
     expect(hall.doors.filter((d) => d.closedSign)).toEqual([]);
     for (const d of hall.doors) expect(d.to !== undefined || d.id.startsWith('idol-'), d.id).toBe(true);
     // At the front the near wall's top runs on over a grown-over way: no opening in it, no roots standing up
-    // over the floor in front, and the floor running to the rim as along any wall. Except the trunk's door,
-    // which the hollow's painting still paints as an open arch: roots stand over it (OP-530).
+    // over the floor in front, and the floor running to the painted floor's edge as along the rest of the
+    // front (OP-539). Except the trunk's door, which the hollow's painting still paints as an open arch:
+    // roots stand over it (OP-530).
     expect([...HALL_ROOTED]).toEqual(['course-glass', 'to-party']);
     for (const id of HALL_GROWN.filter((w) => atFront(w) && !HALL_ROOTED.includes(w))) {
       expect(
@@ -167,7 +178,8 @@ describe('the Great Hollow (Nov 7; an oval, Nov 8)', () => {
         HALL_BOWL.gaps!.some((g) => Math.hypot(g.x - rimAt(wayS(id)).x, g.y - rimAt(wayS(id)).y) < 300),
         id,
       ).toBe(false);
-      expect(onFloor(rimAt(wayS(id), 30)), id).toBe(true);
+      const at = rimAt(wayS(id));
+      expect(onFloor({ x: at.x, y: frontFloorY(at.x) - 30 }), id).toBe(true);
       for (const p of hall.pieces!)
         expect(Math.hypot(p.x - rimAt(wayS(id)).x, p.y - rimAt(wayS(id)).y), `${id}: ${p.id}`).toBeGreaterThan(200);
     }
@@ -623,5 +635,39 @@ describe("the floor stops at the painted back wall's foot (OP-533)", () => {
     expect(Math.abs(scope.pos.y - BACK_TELESCOPE.y)).toBeLessThan(20);
     // And each arrival at the back stands on the floor.
     for (const id of ['from-lobby', 'from-grove', 'from-glass']) expect(onFloor(hall.spawns[id]!), id).toBe(true);
+  });
+});
+
+describe("the floor stops at the painted floor's edge at the front (OP-539)", () => {
+  /** Whether `p` lies at one of the front's doorways, where the floor still runs down to the rim. */
+  const atOpening = (p: { x: number; y: number }) =>
+    FRONT_OPENINGS.some((o) => Math.abs(p.x - rimAt(o.s).x) < o.flat + o.ease + 40);
+
+  it('along the front, the floor runs no further down than the painted floor, but at the doorways', () => {
+    let checked = 0;
+    for (let x = 1300; x <= 4100; x += 20) {
+      const edge = { x, y: frontFloorY(x) };
+      if (atOpening(edge)) continue;
+      expect(onFloor({ x, y: edge.y + 30 }), `${x}: over the painted roots`).toBe(false);
+      // In front of the trunk's door the floor stops shorter still, round the roots over it (OP-530).
+      if (Math.abs(x - rimAt(wayS('to-party')).x) < 120) continue;
+      expect(onFloor({ x, y: edge.y - 30 }), `${x}: the painted floor`).toBe(true);
+      checked += 1;
+    }
+    expect(checked).toBeGreaterThan(60);
+  });
+
+  it('every way out at the front, the bowling lane and its spot, and the leaf piles can still be reached', () => {
+    for (const id of ['course-ink', 'down', 'course-market'] as const) {
+      // The floor runs right down to the rim at the doorway, as it did.
+      expect(onFloor(rimAt(wayS(id), 30)), id).toBe(true);
+      expect(frontEdgeInset(wayS(id)), id).toBe(0);
+    }
+    for (const x of [BOWLING_LANE.x + 10, BOWLING_LANE.x + BOWLING_LANE.w - 10])
+      for (const y of [BOWLING_LANE.y, BOWLING_LANE.y + BOWLING_LANE.h]) expect(onFloor({ x, y }), `lane ${x},${y}`).toBe(true);
+    expect(onFloor(BOWL_SPOT), 'the bowling spot').toBe(true);
+    for (const l of INTERACTABLES.filter((i) => i.room === HALL_ID && i.kind === 'leaf-pile')) expect(onFloor(l.pos), l.id).toBe(true);
+    // And each arrival at the front stands on the floor.
+    for (const id of ['from-ink-course', 'from-market-course', 'from-under', 'from-party', 'default']) expect(onFloor(hall.spawns[id]!), id).toBe(true);
   });
 });
