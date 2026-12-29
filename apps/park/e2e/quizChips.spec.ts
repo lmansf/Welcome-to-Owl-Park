@@ -24,28 +24,53 @@ async function stood(page: Page): Promise<void> {
 }
 
 /** Whether a room point is on screen, with the room (not the HUD) under it. */
-async function onCanvas(page: Page, p: { x: number; y: number }): Promise<boolean> {
+async function onCanvas(page: Page, p: { x: number; y: number }, foot: number): Promise<boolean> {
   const s = await toScreen(page, p.x, p.y);
   const size = page.viewportSize()!;
-  if (s.x < 24 || s.y < 90 || s.x > size.width - 24 || s.y > size.height - 160) return false;
+  if (s.x < 24 || s.y < 90 || s.x > size.width - 24 || s.y > size.height - foot) return false;
   return page.evaluate(([x, y]) => document.elementFromPoint(x!, y!)?.tagName === 'CANVAS', [s.x, s.y]);
+}
+
+/** The room points of `points` that are on screen with the room under them, read in one look at the page. */
+async function allOnCanvas(page: Page, points: Array<{ x: number; y: number }>, foot: number): Promise<Array<{ x: number; y: number }>> {
+  const size = page.viewportSize()!;
+  return page.evaluate(
+    ({ points, w, h, foot }) => {
+      const cam = window.owlPark.camera();
+      if (!cam) return [];
+      return points.filter((p) => {
+        const x = ((p.x - cam.viewX) * cam.zoom) / cam.dpr;
+        const y = ((p.y - cam.viewY) * cam.zoom) / cam.dpr;
+        if (x < 24 || y < 90 || x > w - 24 || y > h - foot) return false;
+        return document.elementFromPoint(x, y)?.tagName === 'CANVAS';
+      });
+    },
+    { points, w: size.width, h: size.height, foot },
+  );
 }
 
 /** Onto a plate by clicks or taps: on it when it shows, else on the farthest open floor toward it. */
 async function walkOnto(page: Page, isMobile: boolean, z: keyof typeof PLATES): Promise<void> {
   const r = PLATES[z];
   const aim = { x: r.x + r.w / 2, y: r.y + r.h / 2 };
+  // How far up from the screen's foot to keep: over a phone's thumbstick, and over a computer's bottom row only.
+  const foot = isMobile ? 160 : 80;
   for (let i = 0; i < 14; i++) {
     const at = (await state(page)).pos;
     if (Math.abs(at.x - aim.x) < r.w / 2 - 10 && Math.abs(at.y - aim.y) < r.h / 2 - 10) return;
-    if (await onCanvas(page, aim)) {
+    if (await onCanvas(page, aim, foot)) {
       await press(page, isMobile, aim);
     } else {
+      // The farthest open floor on the way, or a little to either side of it: the arcade's walk-there chip
+      // and the feather at the idol's feet can stand over the whole of the straight way from the owl.
       const way: Array<{ x: number; y: number }> = [];
-      for (let k = 20; k >= 1; k--) way.push({ x: at.x + ((aim.x - at.x) * k) / 20, y: at.y + ((aim.y - at.y) * k) / 20 });
-      const shown: Array<{ x: number; y: number }> = [];
-      for (const p of way) if (await onCanvas(page, p)) shown.push(p);
-      const to = await openGround(page, shown);
+      for (const side of [0, -120, 120, -240, 240]) {
+        for (let k = 20; k >= 1; k--) way.push({ x: at.x + ((aim.x - at.x) * k) / 20 + (side * k) / 20, y: at.y + ((aim.y - at.y) * k) / 20 });
+      }
+      const open = await allOnCanvas(page, way, foot);
+      const to = await openGround(page, open).catch((e: Error) => {
+        throw new Error(`${e.message}: the owl at ${Math.round(at.x)},${Math.round(at.y)}, plate ${z}, ${open.length} of ${way.length} points on screen`);
+      });
       await press(page, isMobile, to);
     }
     await stood(page);
@@ -82,25 +107,30 @@ async function chipsClear(page: Page, label: string): Promise<void> {
 
 test.describe('the stage quiz in the Great Hollow keeps its answers in sight (OP-435)', () => {
   test('on each plate, by clicks at 1440 and 1024 wide and by taps on a phone, no walk-there chip covers an answer or a plate', async ({ page, isMobile }) => {
-    // A question every 90 seconds on the park clock: up to two waits for one, and the walk there.
-    test.setTimeout(260_000);
+    // A question every 90 seconds on the park clock: a wait for one, and another whenever the walks between
+    // the plates outlast it, and the walks there.
+    test.setTimeout(600_000);
     await page.setViewportSize(isMobile ? { width: 390, height: 844 } : { width: 1440, height: 813 });
     await openPark(page, { room: 'm3-hall', newmap: '1', collector: 'e2e-quiz-chips', tz: 'UTC' });
     await walkOnto(page, isMobile, 'b');
     const card = page.locator('.play-card.quiz');
     await expect(card).toBeVisible();
-    // A question showing, with time left to stand on all three plates.
-    await expect
-      .poll(async () => {
-        const q = (await state(page)).play?.quiz;
-        return (await card.getAttribute('data-phase')) === 'open' && !!q && q.revealAt - Date.now() > 12_000;
-      }, { timeout: 190_000, intervals: [500] })
-      .toBe(true);
+    // A question showing, with time left (`left`, ms) to stand on a plate and look.
+    const asking = (left: number) =>
+      expect
+        .poll(async () => {
+          const q = (await state(page)).play?.quiz;
+          return (await card.getAttribute('data-phase')) === 'open' && !!q && q.revealAt - Date.now() > left;
+        }, { timeout: 190_000, intervals: [500] })
+        .toBe(true);
+    await asking(12_000);
     const sizes = isMobile ? ['phone'] : ['1440', '1024'];
     for (const size of sizes) {
       if (size === '1024') await page.setViewportSize({ width: 1024, height: 768 });
       for (const z of ['b', 'a', 'c'] as const) {
         await walkOnto(page, isMobile, z);
+        // The walks can outlast a question: on the plate, the next one is waited for.
+        await asking(1_500);
         await page.waitForTimeout(400); // the chips are laid a few times a second
         await chipsClear(page, `${size}, on ${z.toUpperCase()}`);
       }

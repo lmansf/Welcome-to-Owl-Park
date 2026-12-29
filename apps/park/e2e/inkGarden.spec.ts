@@ -19,7 +19,7 @@ test.describe('the ink garden (OP-402)', () => {
   test('opens with its two ways and a quest from its owl, and its doorway leads back into the Great Hollow', async ({ page, isMobile }) => {
     test.slow(); // a quest run and a room change, on a slow phone runner too
     if (isMobile) await page.setViewportSize({ width: 390, height: 844 });
-    await openPark(page, { room: 'ink', newmap: '1', spawn: 'from-hub', collector: 'e2e-ink-garden', tz: 'UTC' });
+    await openPark(page, { room: 'ink', keeper: '1', newmap: '1', spawn: 'from-hub', collector: 'e2e-ink-garden', tz: 'UTC' });
     await expect.poll(async () => (await state(page)).room, { timeout: 20_000 }).toBe('ink');
     const first = await state(page);
     expect(first.doors.map((d) => d.id)).toEqual(['to-hub', 'to-course']);

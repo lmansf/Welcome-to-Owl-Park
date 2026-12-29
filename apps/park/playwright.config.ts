@@ -46,10 +46,12 @@ export default defineConfig({
     screenshot: 'only-on-failure',
   },
   // OP-218: the level specs must join tree.spec.ts on both devices; CI shards use this discovery list.
+  // Every spec here is in a project (src/e2eProjects.test.ts checks it): fifteen were in none, so CI never ran
+  // them (found Dec 28). Each one's own sizes are in the spec; the desktop project runs them.
   projects: [
     // Collectibles run on the desktop project only: the phone project repeats the park suite's layout checks.
     // So does the row along a narrow computer window's foot (bottomRow.spec.ts, OP-496): a phone has no row there.
-    { name: 'desktop', testMatch: /(park|collect|lobby|activities|escape|party|nests|arcade|climb|chat|leave|home|feedback|pad|mirror|sleep|flight|perches|loader|travel|tree(?:L[2-5])?|whichOwl|course|air|realmStart|sizes|skin|trail|wayBack|townView|thermal|guardian|movers|look|snow|bowl|calm|textSize|goLink|eggCode|bottomRow|promptEdge|trunkRoots|frontEdge|scoreWall)\.spec\.ts/, use: { ...devices['Desktop Chrome'], viewport: { width: 1280, height: 800 } } },
+    { name: 'desktop', testMatch: /(park|collect|lobby|activities|escape|party|nests|arcade|climb|chat|leave|home|feedback|pad|mirror|sleep|flight|perches|loader|travel|tree(?:L[2-5])?|whichOwl|course|air|realmStart|sizes|skin|trail|wayBack|townView|thermal|guardian|movers|look|snow|bowl|calm|textSize|goLink|eggCode|bottomRow|backWall|frontEdge|trunkRoots|hollowLogs|deskSeeThrough|chipsOwl|quizChips|stripClear|scoreWall|tagOwl|promptEdge|edgeSigns|fountain|inkGarden|kitRooms|offline)\.spec\.ts/, use: { ...devices['Desktop Chrome'], viewport: { width: 1280, height: 800 } } },
     // Zooming by touch (OP-104) and the thumbstick letting go under two thumbs (stick.spec.ts, OP-242) are checked on the phone only.
     { name: 'phone', testMatch: /(park|lobby|escape|party|nests|arcade|climb|chat|leave|home|feedback|pad|mirror|zoom|stick|sleep|flight|perches|loader|travel|tree(?:L[2-5])?|whichOwl|course|air|realmStart|sizes|skin|trail|wayBack|townView|thermal|guardian|movers|look|snow|bowl|calm|textSize|goLink)\.spec\.ts/, use: { ...devices['Pixel 7'], browserName: 'chromium' } },
     // The room server suite: the built client served by the Worker (wrangler dev), real WebSockets.
@@ -60,7 +62,7 @@ export default defineConfig({
     // store (storecard.spec.ts, OP-153), whose ways need the store's pages, the keepers' entries
     // setting (entries.spec.ts, OP-156), which the Worker reads when it writes a pass, and spectators
     // (spectator.spec.ts, OP-191), and the vote desk, which moves when a vote lands (voteDesk.spec.ts, OP-288).
-    { name: 'edge', testMatch: /(edge|opening|gate|turnstiles|checkout|overflow|climb|accounts|travel|policy|paint|feedback|storecard|restart|entries|spectator|setup|hudStack|voteDesk|tag|eggCode)\.spec\.ts/, timeout: 90_000, use: { ...devices['Desktop Chrome'], viewport: { width: 1280, height: 800 }, baseURL: 'http://localhost:8787' } },
+    { name: 'edge', testMatch: /(edge|opening|gate|turnstiles|checkout|overflow|climb|accounts|travel|policy|paint|feedback|storecard|restart|entries|spectator|setup|hudStack|voteDesk|tag|eggCode|offline)\.spec\.ts/, timeout: 90_000, use: { ...devices['Desktop Chrome'], viewport: { width: 1280, height: 800 }, baseURL: 'http://localhost:8787' } },
   ],
   webServer: [
     {
